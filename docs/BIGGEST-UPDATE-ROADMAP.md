@@ -1,3 +1,5 @@
+> **ECLIPSE RESTART NOTE — authoritative scope:** This roadmap contains historical implementation notes and status snapshots. The newer [Rebuild Priorities](REBUILD-PRIORITIES.md) defines the current product direction and build order. Re-audit every previously listed feature against the restart requirements before calling it complete. Phase 1 is the original ECLIPSE identity and core console home, stable library/scanning, multi-provider scraping and artwork rendering, controller navigation, customization foundations, and reported crash/overflow/platform bugs. Dedicated PS5-, PS4-, and Switch-inspired home experiences and the expanded Fire TV-style entertainment experience are deferred to later design phases. Planned features are not implemented or device-verified until evidence is recorded.
+
 # ECLIPSE — Biggest Update Roadmap
 
 **Project version:** 11.4.0 — Your Gaming Universe  
