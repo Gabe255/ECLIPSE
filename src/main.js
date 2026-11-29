@@ -6,6 +6,7 @@ import { mountExperience } from './experience.js';
 import { mountControlCenter } from './controls.js';
 import { enrichLibraryArtwork } from './library-artwork.js';
 import { enrichLibraryMetadata } from './library-metadata.js';
+import { enrichLibraryScreenScraper } from './library-screenscraper.js';
 import { mountPlatformSuite } from './systems/platform-suite.js';
 import { decorateSystemArtwork } from './systems/artwork-pack.js';
 import { mountAchievements } from './systems/achievements.js';
@@ -269,7 +270,7 @@ document.querySelector('#app').innerHTML = `
           <article class="settings-card folder-card"><h3>GAME FOLDERS</h3><p class="settings-note">Choose the parent folder that contains your platform folders. On Android, ECLIPSE uses the system folder picker, keeps your folder permission, and scans nested files. Only recognized game files enter your library.</p><div class="folder-add-row"><button class="primary-btn" id="addFolderPath">CHOOSE GAME FOLDER</button></div><div id="folderList" class="folder-list"></div><button class="primary-btn" id="rescanFolders">↻ RESCAN FOLDERS</button><div id="scanResult" class="update-result">Choose a folder to scan your game files. Unsupported files are ignored.</div></article>
           <article class="settings-card"><p class="eyebrow">LIBRARY ARTWORK</p><h3>FETCH MISSING ARTWORK</h3><p class="settings-note">Scan up to eight games at a time using exact SteamGridDB title matches. Existing artwork stays untouched; unclear matches are left for manual selection. Requires your saved SteamGridDB API key.</p><button class="primary-btn" id="bulkFetchArtwork">FETCH MISSING ARTWORK</button><div id="bulkArtworkStatus" class="update-result" role="status" aria-live="polite">Ready when you are. This only adds artwork; it does not download game files.</div></article>
           <article class="settings-card"><p class="eyebrow">GAME METADATA</p><h3>ROM METADATA SCRAPER</h3><label>RAWG API key<input id="rawgApiKey" type="password" autocomplete="off" placeholder="Paste your RAWG API key"></label><div class="sgdb-settings-actions"><button class="primary-btn" id="saveRawgKey">SAVE KEY</button><button class="subtle-btn" id="clearRawgKey">CLEAR</button></div><p class="settings-note" id="rawgKeyStatus">The key stays in local app storage. Exact-title matching only; uncertain matches are skipped.</p><button class="primary-btn" id="bulkFetchMetadata">FETCH GAME METADATA</button><div id="bulkMetadataStatus" class="update-result" role="status" aria-live="polite">Adds descriptions, release dates, developers, genres, platforms and ratings where RAWG returns an exact match. Requires your own RAWG API key.</div></article>
-          <article class="settings-card"><p class="eyebrow">IMPORT STATUS</p><h3>SCAN RESULTS</h3><p class="settings-note">Android folder selection and recursive scanning are connected. ECLIPSE stores game details and file references, not copies of your game files. SteamGridDB artwork enrichment and RAWG metadata scraping are available when you provide your own API keys. Per-game player assignment and emulator handoff are available in supported Android setups.</p></article>
+          <article class="settings-card"><p class="eyebrow">SCREENSCAPER PROVIDER</p><h3>SCREENSCAPER</h3><label>Developer ID<input id="screenScraperDevId" autocomplete="off" placeholder="Your ScreenScraper developer ID"></label><label>Developer password<input id="screenScraperDevPassword" type="password" autocomplete="off" placeholder="Your ScreenScraper developer password"></label><label>Account username (optional)<input id="screenScraperUsername" autocomplete="username" placeholder="ScreenScraper username"></label><label>Account password (optional)<input id="screenScraperPassword" type="password" autocomplete="off" placeholder="ScreenScraper account password"></label><div class="sgdb-settings-actions"><button class="primary-btn" id="saveScreenScraperCredentials">SAVE CREDENTIALS</button><button class="subtle-btn" id="clearScreenScraperCredentials">CLEAR</button></div><p class="settings-note" id="screenScraperStatus">Developer credentials are required. Account credentials are optional. Credentials stay in local app storage and are not included in ECLIPSE backups.</p><button class="primary-btn" id="bulkFetchScreenScraper">FETCH SCREENSCAPER DATA</button><div id="screenScraperResult" class="update-result" role="status" aria-live="polite">Fetches exact-title metadata and available cover, hero, screenshot, and logo artwork. Requires ScreenScraper developer access.</div></article><article class="settings-card"><p class="eyebrow">IMPORT STATUS</p><h3>SCAN RESULTS</h3><p class="settings-note">Android folder selection and recursive scanning are connected. ECLIPSE stores game details and file references, not copies of your game files. SteamGridDB artwork enrichment and RAWG metadata scraping are available when you provide your own API keys. Per-game player assignment and emulator handoff are available in supported Android setups.</p></article>
         </div>
         <div class="settings-panel hidden" id="settingsControls">
           <div class="settings-panel-head"><div><p class="eyebrow">NAVIGATION</p><h3>CONTROLS</h3></div></div>
@@ -1129,6 +1130,41 @@ $('#scanAppsPage')?.addEventListener('click',()=>scanInstalledApps());
 $('#appLibrarySearch')?.addEventListener('input',renderAndroidApps);
 $('#saveSgdbKey')?.addEventListener('click',()=>{const value=$('#sgdbApiKey')?.value.trim();if(!value){notify('Paste your SteamGridDB API key first.');return;}localStorage.setItem('eclipse-steamgriddb-key',value);$('#sgdbKeyStatus').textContent='API key saved on this device.';notify('SteamGridDB key saved locally.');});
 $('#clearSgdbKey')?.addEventListener('click',()=>{localStorage.removeItem('eclipse-steamgriddb-key');if($('#sgdbApiKey'))$('#sgdbApiKey').value='';if($('#sgdbKeyStatus'))$('#sgdbKeyStatus').textContent='No API key saved yet.';notify('SteamGridDB key cleared.');});
+const screenScraperCredentials=()=>{try{return JSON.parse(localStorage.getItem('eclipse-screenscraper-credentials')||'{}')||{};}catch{return {};}};
+const savedScreenScraper=screenScraperCredentials();
+if($('#screenScraperDevId'))$('#screenScraperDevId').value=savedScreenScraper.devId||'';
+if($('#screenScraperDevPassword'))$('#screenScraperDevPassword').value=savedScreenScraper.devPassword||'';
+if($('#screenScraperUsername'))$('#screenScraperUsername').value=savedScreenScraper.username||'';
+if($('#screenScraperPassword'))$('#screenScraperPassword').value=savedScreenScraper.password||'';
+$('#saveScreenScraperCredentials')?.addEventListener('click',()=>{
+ const credentials={devId:$('#screenScraperDevId')?.value.trim()||'',devPassword:$('#screenScraperDevPassword')?.value||'',username:$('#screenScraperUsername')?.value.trim()||'',password:$('#screenScraperPassword')?.value||''};
+ if(!credentials.devId||!credentials.devPassword){notify('ScreenScraper developer ID and password are required.');return;}
+ try{localStorage.setItem('eclipse-screenscraper-credentials',JSON.stringify(credentials));$('#screenScraperStatus').textContent='ScreenScraper credentials saved locally.';notify('ScreenScraper credentials saved.');}
+ catch(error){$('#screenScraperStatus').textContent='Could not save credentials. Check device storage.';notify('ScreenScraper credentials could not be saved.');}
+});
+$('#clearScreenScraperCredentials')?.addEventListener('click',()=>{
+ localStorage.removeItem('eclipse-screenscraper-credentials');
+ ['screenScraperDevId','screenScraperDevPassword','screenScraperUsername','screenScraperPassword'].forEach(id=>{if($('#'+id))$('#'+id).value='';});
+ if($('#screenScraperStatus'))$('#screenScraperStatus').textContent='ScreenScraper credentials cleared.';
+ notify('ScreenScraper credentials cleared.');
+});
+$('#bulkFetchScreenScraper')?.addEventListener('click',async()=>{
+ const button=$('#bulkFetchScreenScraper'),status=$('#screenScraperResult');if(!button||!status)return;
+ button.disabled=true;button.textContent='SCRAPING…';status.textContent='Preparing ScreenScraper lookups…';
+ try{
+  const result=await enrichLibraryScreenScraper({
+   games,credentials:screenScraperCredentials(),limit:8,
+   save:()=>localStorage.setItem('eclipse-games',JSON.stringify(games)),
+   onProgress:progress=>{status.textContent='Checking '+progress.processed+' of '+progress.total+': '+(progress.currentTitle||'Finishing…')+' · '+progress.updated+' updated · '+progress.skipped+' skipped · '+progress.failed+' failed';}
+  });
+  renderKonsoruHome();renderHomeHero();renderLibrary();
+  const summary='ScreenScraper finished: '+result.updated+' updated, '+result.skipped+' skipped, '+result.failed+' failed.'+(result.paused?' Scan paused because ScreenScraper limits were reached.':'');
+  status.textContent=summary+(result.errors.length?' '+result.errors.slice(0,2).map(item=>item.title+': '+item.reason).join(' · '):'');
+  notify(summary);
+ }catch(error){status.textContent=error?.message||'ScreenScraper could not start.';notify(status.textContent);}
+ finally{button.disabled=false;button.textContent='FETCH SCREENSCAPER DATA';}
+});
+
 $('#autoFetchArtwork')?.addEventListener('click',autoFetchSgdbArtwork);
 $('#fetchGameMetadata')?.addEventListener('click',async()=>{const game=games.find(item=>item.id===selectedGameDetailId);if(!game)return;const button=$('#fetchGameMetadata');button.disabled=true;button.textContent='FETCHING…';try{const result=await enrichLibraryMetadata({games,apiKey:localStorage.getItem('eclipse-rawg-key')||'',limit:1,gameId:game.id,save:()=>localStorage.setItem('eclipse-games',JSON.stringify(games))});showGameDetails(game);notify(result.updated?'Metadata updated for '+game.title:result.errors[0]?.reason||'No exact metadata match found.');}catch(error){notify(error.message||'Metadata fetch failed.');}finally{button.disabled=false;button.textContent='FETCH / RETRY GAME METADATA';}});
 $('#openArtworkBrowser')?.addEventListener('click',openSgdbBrowser);
