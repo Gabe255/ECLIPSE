@@ -1036,3 +1036,68 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .game-achievement-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.game-achievement-metrics article{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#ffffff08}.game-achievement-metrics small{font:8px ui-monospace,monospace;color:#94a69b}.game-achievement-metrics b{font-size:15px;color:var(--accent)}
 .game-detail-achievements>a{width:max-content;color:#c7b6ff;font:8px ui-monospace,monospace;text-decoration:none}.game-achievement-unlocks{display:grid;gap:5px}.game-achievement-unlocks p{margin:0;color:#b5c7bc;font-size:9px}
 @media(max-width:500px){.game-achievement-metrics b{font-size:12px}.game-achievements-form button{width:100%}}
+
+
+/* Artwork must fill its cover frame instead of expanding the card layout. */
+.konsoru-cover,
+.cocoon-game-cover,
+.game-card .game-art,
+.system-game-card .game-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.konsoru-cover .sgdb-cover-image,
+.cocoon-game-cover .sgdb-cover-image,
+.game-card .game-art .sgdb-cover-image,
+.system-game-card .game-art .sgdb-cover-image {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+}
+.konsoru-cover > i,
+.konsoru-cover > small,
+.cocoon-game-cover > i,
+.cocoon-game-cover > small,
+.game-card .game-art > .art-glow,
+.game-card .game-art > .art-mark,
+.game-card .game-art > .art-caption,
+.system-game-card .game-art > .art-glow,
+.system-game-card .game-art > .art-mark,
+.system-game-card .game-art > .art-caption {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 2px 8px #000;
+}
+.game-card .game-art .art-caption,
+.system-game-card .game-art .art-caption {
+  max-width: calc(100% - 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-card,
+.game-card .game-meta,
+.game-card .game-meta > div,
+.main,
+.view,
+.world-shell,
+.settings-layout,
+.settings-panel,
+.settings-card {
+  min-width: 0;
+}
+@media(max-width:760px) {
+  .view { overflow-x: clip; }
+  .feature-hero,
+  .world-dual-panels,
+  .system-featured,
+  .settings-layout { min-width: 0; }
+}
