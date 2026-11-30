@@ -278,7 +278,7 @@ document.querySelector('#app').innerHTML = `
         </div>
         <div class="settings-panel hidden" id="settingsControls">
           <div class="settings-panel-head"><div><p class="eyebrow">NAVIGATION</p><h3>CONTROLS</h3></div></div>
-          <article class="settings-card"><h3>CONTROLLER & KEYBOARD</h3><p class="settings-note">Controller detection is automatic and stays in the background. Standard gamepads use the D-pad or left stick to move, A / Cross to select, and B / Circle to go back. Arrow keys, Enter and Escape also work. No separate controller setup screen is needed for basic navigation.</p><span class="feature-tag">GAMEPAD + KEYBOARD NAVIGATION</span><p class="settings-note" id="controllerStatus" aria-live="polite">Controller status updates automatically while ECLIPSE is running. Basic navigation is configured without opening a separate hub.</p></article>
+          <article class="settings-card"><h3>CONTROLLER & KEYBOARD</h3><p class="settings-note">Controller detection is automatic and stays in the background. Standard gamepads use the D-pad or left stick to move, A / Cross to select, B / Circle to go back, and click L3 on Home to switch between grid and rows. Arrow keys, Enter and Escape also work. No separate controller setup screen is needed for basic navigation.</p><span class="feature-tag">GAMEPAD + KEYBOARD NAVIGATION</span><p class="settings-note" id="controllerStatus" aria-live="polite">Controller status updates automatically while ECLIPSE is running. Basic navigation is configured without opening a separate hub.</p></article>
         </div>
         <div class="settings-panel hidden" id="settingsPlayers">
           <div class="settings-panel-head"><div><p class="eyebrow">EMULATOR & APP ROUTING</p><h3>YOUR PLAYERS</h3></div><button class="primary-btn" id="scanInstalledPlayers">SCAN INSTALLED APPS</button></div>
@@ -703,7 +703,7 @@ $('#autoSystemPlayer').addEventListener('click',()=>autoSelectPlayer(name));
  $('#systemHome').querySelectorAll('[data-system-art]').forEach(cover=>{const url=sgdbSafeUrl(games[Number(cover.dataset.systemArt)]?.artwork?.grid);if(url){const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.className='sgdb-cover-image';img.addEventListener('error',()=>img.remove(),{once:true});cover.prepend(img);}});
  $('#systemHome').querySelectorAll('[data-system-game]').forEach(button=>button.addEventListener('click',()=>{const game=games[Number(button.dataset.systemGame)];if(game)showGameDetails(game);}));
  $('#systemHome').querySelectorAll('[data-system-folder]').forEach(button=>button.addEventListener('click',()=>$('#systemHome').querySelector('.system-shelf')?.scrollIntoView({behavior:'smooth'})));
- $('#systemHome').querySelector('[data-go-scan]')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
+ $('#systemHome').querySelector('[data-go-scan]')?.addEventListener('click',beginHomeScan);
  $('#systemHome').querySelectorAll('[data-system-menu]').forEach(button=>button.addEventListener('click',()=>{
   const action=button.dataset.systemMenu;
   $('#systemMenu').querySelector('[data-system-menu="'+action+'"]')?.click();
@@ -716,7 +716,7 @@ $('#autoSystemPlayer').addEventListener('click',()=>autoSelectPlayer(name));
   if(action==='overview'){window.scrollTo({top:0,behavior:'smooth'});}
   if(action==='games')$('#systemHome').querySelector('.system-shelf')?.scrollIntoView({behavior:'smooth',block:'start'});
   if(action==='players')$('#emulatorPanel').scrollIntoView({behavior:'smooth',block:'start'});
-  if(action==='scan'){showView('library');chooseGameFolder();}
+  if(action==='scan'){beginHomeScan();}
   if(action==='settings'){showView('settings');document.querySelector('[data-settings-tab="players"]')?.click();}
  }));
 }
@@ -1183,7 +1183,7 @@ $('#rescanFolders').addEventListener('click',rescanGameFolder);
 $('#chooseDataFolder').addEventListener('click',chooseEclipseDataFolder);
 $('#saveDataBackup').addEventListener('click',saveEclipseDataBackup);
 $('#restoreDataBackup').addEventListener('click',restoreEclipseDataBackup);
-$('#resetAllDefaults').addEventListener('click',()=>{if(!confirm('Restore ECLIPSE default settings?'))return;activeTheme='violet';localStorage.setItem('eclipse-theme',activeTheme);document.documentElement.dataset.theme=activeTheme;$('#themeSelect').value=activeTheme;widgets=['recent','systems','favorites'];pageNames=['Home','Discover','Collections'];currentPage=0;preferences={showHero:true,compactRows:false,systemCounts:true,startPage:'home'};localStorage.setItem('eclipse-preferences',JSON.stringify(preferences));saveLayout();renderWidgets();renderSettings();document.querySelector('.feature-hero').classList.remove('hidden');notify('Default settings restored.');});
+$('#resetAllDefaults').addEventListener('click',()=>{if(!confirm('Restore ECLIPSE default settings?'))return;homeSystemLayout='grid';localStorage.setItem('eclipse-home-system-layout','grid');setHomeSystemLayout('grid');activeTheme='violet';localStorage.setItem('eclipse-theme',activeTheme);document.documentElement.dataset.theme=activeTheme;$('#themeSelect').value=activeTheme;widgets=['recent','systems','favorites'];pageNames=['Home','Discover','Collections'];currentPage=0;preferences={showHero:true,compactRows:false,systemCounts:true,startPage:'home'};localStorage.setItem('eclipse-preferences',JSON.stringify(preferences));saveLayout();renderWidgets();renderSettings();document.querySelector('.feature-hero').classList.remove('hidden');notify('Default settings restored.');});
 document.querySelectorAll('[data-settings-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-settings-tab]').forEach(x=>x.classList.toggle('active',x===b));['personal','library','controls','players','system'].forEach(k=>$('#settings'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden',k!==b.dataset.settingsTab));}));
 $('#scanInstalledPlayers').addEventListener('click',()=>scanInstalledApps());
 $('#scanAppsPage')?.addEventListener('click',()=>scanInstalledApps());
