@@ -1,41 +1,87 @@
-# ECLIPSE 11.4.0 — Your Gaming Universe
+# ECLIPSE — Your Gaming Universe
 
-**ECLIPSE is an Android-first gaming frontend evolving into one unified gaming home.** The goal is to bring together the strongest parts of NeoStation, Pegasus, and iiSU in a single ECLIPSE experience—not three separate apps.
+**ECLIPSE is an Android-first gaming frontend being rebuilt into an original, polished, console-style gaming home.** It is one ECLIPSE product with its own identity, interface, library, metadata layer, and Android integration—not a reskin or repackaging of another frontend.
 
-## Integration direction
+## Restart direction
 
-- **NeoStation — candidate foundation:** evaluate its Android/game-library architecture as the core for the unified frontend.
-- **Pegasus — customization and navigation:** port or rebuild compatible layout, theme, and navigation capabilities.
-- **iiSU — visual system:** adapt its icon and theme direction, and reuse assets only where their licenses and permissions allow.
-- **ECLIPSE — the finished product:** one identity, one home screen, one settings system, one APK, and a consistent console-first experience.
+This is a deliberate ECLIPSE experience rebuild. The current application and its useful working foundations remain the starting point, but the installed experience is not considered finished. The restart prioritizes product identity, stability, library reliability, scraping, artwork, and a genuinely usable console-first interface.
 
-ECLIPSE remains a Vite + Capacitor Android app. Pegasus is a Qt/QML application, so its QML runtime cannot be dropped into this frontend. ECLIPSE now includes an independently implemented Pegasus-inspired slide-in navigation layer and retains its own horizontal collection shelves, theme customization, and controller navigation. This is a compatible UI port, not a merge of Pegasus' C++/QML runtime or assets. The upstream fork is [Gabe255/pegasus-frontend](https://github.com/Gabe255/pegasus-frontend); Pegasus is GPLv3, and no upstream QML source or theme assets are copied into this UI layer.
+- ECLIPSE owns its name, icon, logo, artwork, visual language, animations, layouts, and navigation.
+- Remove legacy third-party branding and leftover interface identity from the shipped ECLIPSE experience.
+- Build original ECLIPSE code and assets. Other frontends may be studied as references for interaction patterns and capabilities; do not copy their source code or proprietary assets.
+- Keep the existing emulator/player integration and Android functionality. Improve and validate them rather than replacing them with a generic launcher.
+- Clearly separate planned, implemented, CI/build-verified, and real-device-verified features.
 
-## Current ECLIPSE experience
+## Build order
 
-- Console-inspired home with 37 system categories and dedicated system landing pages.
-- Game library with folder scanning, system assignment, search, favorites, and user-managed entries.
-- Android Apps Library with installed-app discovery and launching, pin-to-Home shortcuts, Treat as Game labels, and manual session/playtime tracking.
-- ECLIPSE orb mascot and first-run setup for storage, display layout, and Android's default Home-app chooser.
-- Single-screen responsive layout and dual-screen/foldable layout support, using AndroidX WindowManager detection in the Android APK where a separating fold feature is available.
-- Experience Studio: theme presets, custom accent, local wallpaper, per-system themes, local profiles, motion preferences, and JSON backup/restore.
-- Control Center: top-edge swipe-down or button access to Wi-Fi and Bluetooth settings, volume panel, app-window brightness, battery status, display settings, and Do Not Disturb settings.
-- ECLIPSE Game Mode reduces interface effects; it does not change the phone's CPU/GPU performance profile.
-- Android native folder access, installed-app discovery, default-launcher request, foldable display detection, and system-control bridges.
+The first milestone is the ECLIPSE foundation: its identity and core console experience, reliable game library, scanning, metadata and artwork, stable navigation, customization foundations, and fixes for the problems reported from the installed APK.
 
-## Important limitations
+Large platform-specific home experiences—such as dedicated PlayStation 5, PlayStation 4, and Nintendo Switch-inspired dashboards—and the expanded Fire TV-style entertainment experience are later design phases. Their layouts and behavior will be discussed and specified after the foundation is stable. They are not release-one blockers and must not delay core reliability work.
 
-- The Pegasus-inspired navigation pattern is implemented in `src/pegasus-ui.js` and `src/pegasus-ui.css`. Full Pegasus Qt/QML runtime integration is not part of this Vite/Capacitor app. NeoStation and iiSU code/assets are not merged.
-- Android controls the final confirmation when ECLIPSE is selected as the default Home app.
-- Wi-Fi, Bluetooth, rotation, and Do Not Disturb shortcuts open Android settings or system panels. ECLIPSE does not bypass Android restrictions to silently toggle them.
-- Brightness adjusts the ECLIPSE app window, not global device brightness.
-- Treat as Game labels and playtime are local. Session timing is manual; ECLIPSE does not yet observe other apps' foreground/background state.
-- Emulator/player assignment and system pages are organizational UI. End-to-end game launching into third-party emulators is not yet implemented.
-- Automatic metadata and artwork scraping, online theme marketplace, achievement-service integrations, and cloud sync are not included yet.
-- Foldable auto-detection requires Android to report a separating fold feature. Browser preview may not expose the same hardware information; the layout can be selected manually in that case.
-- A successful build does not replace testing on a real phone or foldable.
+See [the ECLIPSE Rebuild Priorities](docs/REBUILD-PRIORITIES.md) for the authoritative scope and phased order.
 
-ECLIPSE does not include ROMs, BIOS files, emulator cores, or copyrighted game artwork. Only add game files and apps you have the right to use.
+## Core product direction
+
+- **Original ECLIPSE home:** a polished, controller-first gaming home with a distinct purple-black cosmic identity, artwork-led browsing, horizontal shelves, and smooth transitions.
+- **Library and platform worlds:** scan user-selected folders, organize games by platform, show meaningful game information, and support platform-specific presentation rather than forcing every system into one generic grid.
+- **Customization:** configurable home sections, widgets, manual folders, smart-folder capability, themes, per-platform styling, and adjustable browsing layouts. The grid should support a user-selected one-to-five-row presentation.
+- **Cocoon-inspired interaction ideas:** investigate and design ECLIPSE's own implementation of pods, a dock, flexible shelves, and fluid controller navigation.
+- **Broad system support:** build toward broad multi-system coverage, using ES-DE's breadth as a reference point. The actual supported list must be documented and tested; do not advertise an unverified system count.
+- **Dual-screen support:** retain and improve responsive phone, tablet, foldable, and dual-display behavior where Android hardware exposes the required information.
+- **Emulator continuity:** preserve the existing emulator/player assignment and launch-handoff foundation. Validate compatibility by player, file type, and device.
+
+## Scraping and artwork
+
+The built-in scraper is a core requirement, not an optional polish feature. The planned provider architecture includes:
+
+- **SteamGridDB:** game grids, hero images, logos, and icons.
+- **ScreenScraper:** box art, screenshots, descriptions, videos, and game metadata.
+- A configurable provider system with credentials, enable/disable controls, provider priority, fallback behavior, and per-game overrides.
+
+The complete target workflow includes filename normalization, accurate matching, region choice, duplicate detection, scrape preview, manual match selection, remembered corrections, custom artwork import, bulk/background jobs, missing-artwork scans, cache controls, per-game status, error history, retry, and a useful scan summary.
+
+Scraped artwork must actually appear in the game library, game details, platform browsing, and ECLIPSE home—not merely be downloaded or stored. A failed match for one title must never crash the app or stop the rest of the library. Provider integrations and crash fixes are requirements until they have been implemented and verified.
+
+## Known issues to fix
+
+The rebuild must investigate and resolve the real-device problems reported by the user, including:
+
+- Legacy launcher identity or branding appearing in the installed app.
+- Missing or incomplete ECLIPSE console-home experience.
+- Scraped game artwork not appearing in the actual home/library UI.
+- Scraping causing the app to crash.
+- Flutter-style bottom-overflow warnings and clipped content on Home and Steam screens.
+- Incomplete Wii presentation and a pointer that behaves like an ordinary mouse rather than a Wii-style pointer.
+- Inconsistent platform layouts and unfinished system screens.
+
+These are reported symptoms, not claims that the cause has already been diagnosed. Reproduce, fix, and test each issue on the target Android hardware.
+
+## Later experience phases
+
+After the foundation is stable, separately design and scope:
+- Dedicated PlayStation 5-inspired home experience.
+- Dedicated PlayStation 4-inspired home experience.
+- Dedicated Nintendo Switch-inspired home experience.
+- Expanded Fire TV-style entertainment home for supported installed media apps.
+
+These are original ECLIPSE experiences informed by familiar interaction patterns, not copied interfaces. Their exact navigation, visuals, animations, and feature behavior will be decided in a later design phase.
+
+## Existing application foundation
+
+The repository is an Android-first Vite + Capacitor application. Existing code includes a game library and folder-scanning foundation, Android installed-app discovery and launch handoff, theme/customization foundations, controller-compatible navigation, Control Center shortcuts, Game Mode UI behavior, and native Android bridges. These foundations must be audited against the restart requirements; their presence in code does not prove they work correctly on every device.
+
+See the roadmap for the distinction between implemented, build-verified, and device-verified work.
+
+## Technical foundation
+
+- Frontend: Vite + vanilla JavaScript.
+- Android integration: Capacitor with native Java plugins.
+- Android application ID: `com.eclipse.launcher`.
+- App display name: `ECLIPSE`.
+- Node.js 22 is used by the GitHub Actions workflows.
+- Java 21 is used by the Android APK workflow.
+
+ECLIPSE does not include ROMs, BIOS files, emulator cores, or copyrighted game artwork. Users should add only game files and apps they have the right to use.
 
 ## Run locally
 
@@ -53,10 +99,10 @@ npm run build
 
 ## Android APK
 
-The `.github/workflows/android-apk.yml` workflow creates a Capacitor Android project, installs the native plugins, builds an APK, and uploads it as a GitHub Actions artifact. Release branches also build test APK artifacts; stable tagged releases require persistent signing secrets and device validation. Feature branches also build test APKs.
+The `.github/workflows/android-apk.yml` workflow generates the Capacitor Android project, installs the native plugins, builds an APK, and uploads it as a GitHub Actions artifact. Stable tagged releases require the persistent Android signing secrets configured in GitHub Actions. Do not publish a stable release using a temporary debug signing key.
 
-Stable tagged releases require the persistent Android signing secrets configured in GitHub Actions. Do not publish a stable release using a temporary debug signing key. The Android application ID is `com.eclipse.launcher`.
+The `.github/workflows/ci.yml` workflow validates the web build. Check both workflows and test the APK on real Android hardware before calling a release ready.
 
 ## Project status
 
-See [the Biggest Update Roadmap](docs/BIGGEST-UPDATE-ROADMAP.md) for implemented work, remaining integrations, and the release definition of done.
+See [the ECLIPSE Rebuild Priorities](docs/REBUILD-PRIORITIES.md) and [the Biggest Update Roadmap](docs/BIGGEST-UPDATE-ROADMAP.md). The rebuild plan defines what should be built first; the roadmap records implementation and verification status.

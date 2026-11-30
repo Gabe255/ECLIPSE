@@ -30,7 +30,6 @@ export function mountPegasusNavigation({ navigate }) {
       </header>
       <nav class="pegasus-nav-links" aria-label="Main navigation">
         <button type="button" data-menu-view="home"><span>⌂</span><b>Home</b><small>Featured games and shelves</small><i>↗</i></button>
-        <button type="button" data-menu-view="library"><span>▤</span><b>Game library</b><small>Browse every collection</small><i>↗</i></button>
         <button type="button" data-menu-view="android"><span>▣</span><b>Android apps</b><small>Installed games and apps</small><i>↗</i></button>
         <button type="button" data-menu-view="settings"><span>⚙</span><b>Settings</b><small>Customize your setup</small><i>↗</i></button>
       </nav>
