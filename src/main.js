@@ -522,8 +522,13 @@ function canonicalSystemName(value){
 }
 function gamesForExactSystem(name){
  const key=normalizeSystemKey(name);
- const aliases={'FINALBURN NEO':'FBNEO','FBNEO':'FINALBURN NEO','PLAYSTATION':'PSX','PLAYSTATION 2':'PS2'};
- const accepted=new Set([key,aliases[key]].filter(Boolean));
+ const aliases={
+  'FINALBURN NEO':['FBNEO'],'FBNEO':['FINALBURN NEO'],
+  'PLAYSTATION':['PSX','PS1'],'PLAYSTATION 2':['PS2'],
+  'NINTENDO 64':['N64'],'GAME BOY ADVANCE':['GBA'],
+  'NINTENDO DS':['NDS'],'NINTENDO 3DS':['3DS']
+ };
+ const accepted=new Set([key,...(aliases[key]||[])]);
  return games.filter(game=>accepted.has(normalizeSystemKey(game.system)));
 }
 function getPopulatedSystems(){
