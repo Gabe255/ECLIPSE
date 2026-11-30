@@ -508,7 +508,7 @@ function openOnboarding(){
 }
 function finishOnboarding(){localStorage.setItem('eclipse-onboarding-complete','true');$('#onboardingModal')?.classList.add('hidden');}
 function normalizeSystemKey(value){
- return String(value||'').trim().toUpperCase().replace(/\\s+/g,' ');
+ return String(value||'').trim().toUpperCase().replace(/\s+/g,' ');
 }
 function inferSystemFamily(key){
  if(/NINTENDO|GAME BOY|GAMECUBE|^WII|^NES$|^SNES$/.test(key))return 'Nintendo';
