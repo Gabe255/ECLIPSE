@@ -235,11 +235,14 @@ document.querySelector('#app').innerHTML = `
       </section>
     </section>
     <section id="libraryView" class="view hidden">
-      <div class="section-head"><div><p class="eyebrow">THE VAULT</p><h2>YOUR LIBRARY</h2></div><div class="library-actions"><span class="collection-count" id="libraryCount">0 GAMES</span><input id="librarySearch" type="search" placeholder="Search your games…" aria-label="Search your games"><button class="primary-btn" id="scanGamesBtn">＋ ADD GAME FOLDER</button><input id="gameFolderPicker" type="file" webkitdirectory directory multiple hidden></div></div>
-      <div class="scan-status" id="scanStatus" aria-live="polite">Choose the folder that contains your game folders. ECLIPSE only adds files it can identify.</div>
-      <div class="console-strip" id="consoleStrip"></div>
-      <nav class="systems" id="systemFilters" aria-label="Filter games"></nav>
-      <div class="game-grid" id="gameGrid"></div>
+      <div class="section-head"><div><p class="eyebrow">EXPAND YOUR UNIVERSE</p><h2>GAME SOURCES</h2><p class="settings-note">Add a folder and ECLIPSE will discover the systems represented by your games. Your systems will appear on Home automatically.</p></div><button class="subtle-btn" id="backToSystems">← HOME · SYSTEMS</button></div>
+      <div class="scan-status" id="scanStatus" aria-live="polite">Choose a folder that contains your game files. ECLIPSE will only add supported files and will keep empty systems off Home.</div>
+      <div class="folder-add-row"><button class="primary-btn" id="scanGamesBtn">＋ ADD GAME FOLDER</button><span class="feature-tag" id="libraryCount">0 GAMES</span></div>
+      <input id="gameFolderPicker" type="file" webkitdirectory directory multiple hidden>
+      <input id="librarySearch" type="search" hidden>
+      <div id="consoleStrip" class="hidden"></div>
+      <nav class="systems hidden" id="systemFilters" aria-label="Hidden system filters"></nav>
+      <div class="game-grid hidden" id="gameGrid"></div>
     </section>
     <section id="consoleView" class="view hidden">
       <div class="console-detail-top"><button class="subtle-btn" id="backToLibrary">← HOME · SYSTEMS</button><span class="collection-count" id="consoleGeneration">PLATFORM</span></div>
@@ -1133,6 +1136,7 @@ $('#settingsTheme').addEventListener('change',e=>setTheme(e.target.value));
 document.querySelectorAll('.rail-btn').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 $('#backToLibrary').addEventListener('click',()=>showView('home'));
 $('#scanGamesBtn').addEventListener('click',chooseGameFolder);
+$('#backToSystems')?.addEventListener('click',()=>showView('home'));
 $('#librarySearch').addEventListener('input',renderGames);
 $('#homeScanBtn').addEventListener('click',()=>{showView('library');chooseGameFolder();});
 $('#gameFolderPicker').addEventListener('change',e=>{if(e.target.files?.length)scanSelectedFolder(e.target.files,'browser');e.target.value='';});
