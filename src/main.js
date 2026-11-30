@@ -168,6 +168,8 @@ if (!['console', 'konsoru', 'cocoon', 'hybrid'].includes(interfaceMode)) interfa
 document.documentElement.dataset.interfaceMode = interfaceMode;
 let systemFolders = load('eclipse-system-folders', {});
 let preferences = load('eclipse-preferences', {showHero:true,compactRows:false,systemCounts:true,startPage:'home'});
+if (!['home', 'android'].includes(preferences.startPage)) preferences.startPage = 'home';
+let returnToSystemHomeAfterScan = false;
 let installedApps = load('eclipse-installed-apps', []);
 let emulatorAssignments = load('eclipse-emulator-assignments', {});
 let favorites = load('eclipse-favorites', []);
@@ -261,7 +263,7 @@ document.querySelector('#app').innerHTML = `
           <div class="settings-panel-head"><div><p class="eyebrow">MAKE ECLIPSE YOURS</p><h3>PERSONALIZE</h3></div><button class="subtle-btn" id="resetAllDefaults">RESTORE DEFAULTS</button></div>
           <div class="settings-grid">
             <article class="settings-card"><p class="eyebrow">APPEARANCE</p><h3>THEME</h3><label>Built-in theme<select id="settingsTheme">${themes.map(([id,name])=>`<option value="${id}" ${id===activeTheme?'selected':''}>${name}</option>`).join('')}</select></label><p class="settings-note">Choose a visual preset. Your selection is saved on this device.</p></article>
-            <article class="settings-card"><p class="eyebrow">HOME SCREEN</p><h3>LAYOUT OPTIONS</h3><label class="setting-toggle"><input type="checkbox" id="showHeroSetting" checked><span>Show featured hero</span></label><label class="setting-toggle"><input type="checkbox" id="compactRowsSetting"><span>Compact home rows</span></label><label class="setting-toggle"><input type="checkbox" id="systemCountsSetting" checked><span>Show game counts on systems</span></label><label>Start page<select id="startPageSetting"><option value="home">Home</option><option value="library">Library</option><option value="android">Android games</option></select></label><p class="settings-note">ECLIPSE uses one integrated home: Cocoon-inspired system browsing, KONSORU-inspired system environments, and ES-DE-inspired organization and metadata.</p><label>Games per shelf row<select id="systemShelfRowsSetting"><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option><option value="5">5 rows</option></select></label><label>Display layout<select id="settingsDisplayLayout"><option value="auto">Auto detect</option><option value="single">Single screen</option><option value="dual">Dual screen / foldable</option></select></label></article>
+            <article class="settings-card"><p class="eyebrow">HOME SCREEN</p><h3>LAYOUT OPTIONS</h3><label class="setting-toggle"><input type="checkbox" id="showHeroSetting" checked><span>Show featured hero</span></label><label class="setting-toggle"><input type="checkbox" id="compactRowsSetting"><span>Compact home rows</span></label><label class="setting-toggle"><input type="checkbox" id="systemCountsSetting" checked><span>Show game counts on systems</span></label><label>Start page<select id="startPageSetting"><option value="home">Home · Systems</option><option value="android">Android apps</option></select></label><p class="settings-note">ECLIPSE uses one integrated home: Cocoon-inspired system browsing, KONSORU-inspired system environments, and ES-DE-inspired organization and metadata.</p><label>Games per shelf row<select id="systemShelfRowsSetting"><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option><option value="5">5 rows</option></select></label><label>Display layout<select id="settingsDisplayLayout"><option value="auto">Auto detect</option><option value="single">Single screen</option><option value="dual">Dual screen / foldable</option></select></label></article>
             <article class="settings-card"><p class="eyebrow">ARTWORK PROVIDER</p><h3>STEAMGRIDDB</h3><label>API key<input id="sgdbApiKey" type="password" autocomplete="off" placeholder="Paste your SteamGridDB API key"></label><div class="sgdb-settings-actions"><button class="primary-btn" id="saveSgdbKey">SAVE API KEY</button><button class="subtle-btn" id="clearSgdbKey">CLEAR</button></div><p class="settings-note" id="sgdbKeyStatus">Your key is saved only in this browser's local app storage. Don't put it in the GitHub source code.</p><p class="settings-note">Get your own key from your SteamGridDB profile preferences. Artwork is optional; the rest of ECLIPSE works without it.</p></article><article class="settings-card"><p class="eyebrow">HOME PAGES</p><h3>YOUR PAGES</h3><p class="settings-note">Add up to five pages and arrange the widgets on each page.</p><button class="subtle-btn" id="settingsAddPage">+ ADD PAGE</button><div id="settingsPageList" class="settings-page-list"></div></article>
             <article class="settings-card"><p class="eyebrow">WIDGETS</p><h3>HOME CONTENT</h3><p class="settings-note">Choose which shelves appear and change their order.</p><button class="primary-btn" id="settingsEditWidgets">EDIT HOME WIDGETS</button><button class="subtle-btn" id="resetWidgets">RESET WIDGETS</button></article>
           </div>
@@ -372,7 +374,7 @@ function renderWidgetChoices(){
  $('#widgetChoices').innerHTML=widgetCatalog.map(([id,name,desc])=>`<label class="widget-choice"><input type="checkbox" value="${id}" ${widgets.includes(id)?'checked':''}><span><b>${name}</b><small>${desc}</small></span></label>`).join('');
  $('#widgetChoices').querySelectorAll('input').forEach(input=>input.addEventListener('change',()=>{widgets=input.checked?[...widgets,input.value]:widgets.filter(x=>x!==input.value);saveLayout();}));
 }
-const ECLIPSE_BACKUP_KEYS=['eclipse-games','eclipse-widgets','eclipse-pages','eclipse-theme','eclipse-preferences','eclipse-installed-apps','eclipse-emulator-assignments','eclipse-favorites','eclipse-folders','eclipse-system-folders','eclipse-system-shelf-rows','eclipse-play-count','eclipse-onboarding-complete','eclipse-folder-uri','eclipse-mascot-muted' ,'eclipse-continue-playing','eclipse-boot-designer'];
+const ECLIPSE_BACKUP_KEYS=['eclipse-games','eclipse-widgets','eclipse-pages','eclipse-theme','eclipse-preferences','eclipse-home-system-layout','eclipse-installed-apps','eclipse-emulator-assignments','eclipse-favorites','eclipse-folders','eclipse-system-folders','eclipse-system-shelf-rows','eclipse-play-count','eclipse-onboarding-complete','eclipse-folder-uri','eclipse-mascot-muted' ,'eclipse-continue-playing','eclipse-boot-designer'];
 function eclipseBackupSnapshot(){const values={};ECLIPSE_BACKUP_KEYS.forEach(key=>{const value=localStorage.getItem(key);if(value!==null)values[key]=value;});return JSON.stringify({format:'eclipse-backup',version:1,savedAt:new Date().toISOString(),values});}
 async function chooseEclipseDataFolder(){const status=$('#dataFolderStatus');if(!Capacitor.isNativePlatform()){status.textContent='External folder selection is available in the Android APK. Browser data remains stored locally.';return;}status.textContent='Choose where ECLIPSE should keep its backup…';try{const result=await FolderAccess.pickDataFolder();status.textContent='Backup folder: '+(result.name||'Selected folder')+'. Saving your current ECLIPSE data…';const saved=await FolderAccess.saveData({data:eclipseBackupSnapshot()});status.textContent='Backup folder: '+(result.name||saved.name||'Selected folder')+'. Your current library and settings are backed up.';notify('ECLIPSE data folder connected.');}catch(error){const message=String(error?.message||error||'');if(!message.toLowerCase().includes('cancel'))status.textContent='Could not select the data folder: '+message;}}
 async function saveEclipseDataBackup(){const status=$('#dataFolderStatus');if(!Capacitor.isNativePlatform()){status.textContent='Open the Android APK to save a backup to a chosen folder.';return;}status.textContent='Saving ECLIPSE backup…';try{const result=await FolderAccess.saveData({data:eclipseBackupSnapshot()});status.textContent='Backup saved as '+result.name+'.';notify('ECLIPSE backup saved.');}catch(error){status.textContent='Backup not saved: '+(error?.message||'Choose a data folder first.');}}
@@ -567,6 +569,11 @@ function setHomeSystemLayout(layout){
 function toggleHomeSystemLayout(){
  setHomeSystemLayout(homeSystemLayout==='grid'?'rows':'grid');
 }
+function beginHomeScan(){
+ returnToSystemHomeAfterScan=true;
+ showView('library');
+ chooseGameFolder();
+}
 function renderKonsoruHome(){
  const root=$('#konsoruHome');if(!root)return;
  const populated=getPopulatedSystems();
@@ -588,8 +595,8 @@ function renderKonsoruHome(){
   </div>`;
  root.querySelectorAll('[data-eclipse-system]').forEach(button=>button.addEventListener('click',()=>openConsolePage(button.dataset.eclipseSystem)));
  $('#homeLayoutToggle')?.addEventListener('click',toggleHomeSystemLayout);
- $('#homeAddGames')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
- $('#homeEmptyAddGames')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
+ $('#homeAddGames')?.addEventListener('click',beginHomeScan);
+ $('#homeEmptyAddGames')?.addEventListener('click',beginHomeScan);
  setHomeSystemLayout(homeSystemLayout);
 }
 function renderHomeHero(){
@@ -885,8 +892,9 @@ function scanSelectedFolder(fileList,folderUri='browser'){
    return;
   }
  }
- status.textContent=matched?'Found '+matched+' supported game file(s); added '+found.length+' new game(s). '+files.length+' total file(s) checked.':'No supported game files were found in that folder. Nothing was added to Home or your library.';
- notify(found.length?'Added '+found.length+' games to your library.':'No new games found — your library was left unchanged.');
+ status.textContent=matched?'Found '+matched+' supported game file(s); added '+found.length+' new game(s). '+files.length+' total file(s) checked.':'No supported game files were found in that folder. Nothing was added to Home.';
+ notify(found.length?'Added '+found.length+' games to Home.':'No new games found — your collection was left unchanged.');
+ if(returnToSystemHomeAfterScan){returnToSystemHomeAfterScan=false;showView('home');}
 }
 async function chooseGameFolder(){
  const status=$('#scanStatus');
@@ -907,6 +915,7 @@ async function chooseGameFolder(){
   }catch(error){
    const message=String(error?.message||error||'');
    if(!message.toLowerCase().includes('cancel'))status.textContent='Folder scan failed: '+message;
+   if(returnToSystemHomeAfterScan&&message.toLowerCase().includes('cancel')){returnToSystemHomeAfterScan=false;showView('home');}
   }
  }else{
   $('#gameFolderPicker').click();
@@ -1125,6 +1134,7 @@ $('#scanGamesBtn').addEventListener('click',chooseGameFolder);
 $('#librarySearch').addEventListener('input',renderGames);
 $('#homeScanBtn').addEventListener('click',()=>{showView('library');chooseGameFolder();});
 $('#gameFolderPicker').addEventListener('change',e=>{if(e.target.files?.length)scanSelectedFolder(e.target.files,'browser');e.target.value='';});
+$('#gameFolderPicker').addEventListener('cancel',()=>{if(returnToSystemHomeAfterScan){returnToSystemHomeAfterScan=false;showView('home');}});
 
 $('#editWidgets').addEventListener('click',()=>{$('#widgetModal').classList.remove('hidden');renderWidgetChoices();});
 $('#closeWidgetModal').addEventListener('click',()=>{$('#widgetModal').classList.add('hidden');renderWidgets();});
