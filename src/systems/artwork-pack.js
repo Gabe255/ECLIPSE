@@ -32,15 +32,16 @@ export function systemArtwork(system) {
 
 export function decorateSystemArtwork(root, systems) {
   if (!root) return;
-  root.querySelectorAll('[data-pick-system], [data-console], [data-konsoru-family]').forEach(card => {
-    const name = card.dataset.pickSystem || card.dataset.console || '';
+  root.querySelectorAll('[data-pick-system], [data-console], [data-konsoru-family], [data-eclipse-system]').forEach(card => {
+    const name = card.dataset.pickSystem || card.dataset.console || card.dataset.eclipseSystem || '';
     const familyName = card.dataset.konsoruFamily || systems.find(item => item.name === name)?.family || name;
     const art = systemArtwork(systems.find(item => item.name === name) || { name, family:familyName });
     card.dataset.eclipseFamily = art.family.toLowerCase().replace(/[^a-z]+/g,'-');
     card.style.setProperty('--system-art-accent', art.accent);
     card.style.setProperty('--system-art-secondary', art.secondary);
     card.style.setProperty('--system-art-mark', '"' + art.mark + '"');
-    const mark = card.querySelector('.cube-front, .konsoru-world-symbol, .console-card > span');
+    card.style.setProperty('--system-accent', art.accent);
+    const mark = card.querySelector('.cube-front, .konsoru-world-symbol, .console-card > span, .eclipse-system-art > b');
     if (mark) mark.textContent = art.mark;
   });
 }
