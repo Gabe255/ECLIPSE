@@ -641,10 +641,11 @@ function openConsolePage(name){
  if(!gamesForExactSystem(system.name).length){notify('Add games for this system before opening its world.');return;}
  renderConsoleHome(system);
  showView('console');
- const view=$('#consoleView');
- view?.classList.remove('system-environment-enter');
- if(view){void view.offsetWidth;view.classList.add('system-environment-enter');window.setTimeout(()=>view.classList.remove('system-environment-enter'),760);}
- startSystemBoot({root:$('#systemBoot'),system,config:getSystemConfig(system)});
+ startSystemBoot({root:$('#systemBoot'),system,config:getSystemConfig(system),onComplete:()=>{
+  const view=$('#consoleView');
+  view?.classList.remove('system-environment-enter');
+  if(view){void view.offsetWidth;view.classList.add('system-environment-enter');window.setTimeout(()=>view.classList.remove('system-environment-enter'),760);}
+ }});
 }
 function buildConsoleWorldHome({system,titles,featured,artFor,cardFor,name}){
  const family=system.family;
