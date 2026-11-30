@@ -20,6 +20,9 @@ This document is the scope baseline for the rebuild. It records desired behavior
 - Ensure the installed app name, icon, launch experience, in-app branding, and navigation all identify as ECLIPSE.
 - Remove leftover third-party logos, labels, screens, and branding from the shipped experience.
 - Build a polished original console-first home rather than a generic app grid.
+- Home is the user's system collection, not a mixed game shelf: show only systems with at least one detected game and keep empty systems out of Home.
+- Selecting a system transitions into its dedicated system environment; game browsing and system-specific options live inside that environment rather than a separate Game Library tab.
+- Clicking the left analog stick (L3) on Home smoothly switches the system collection between grid and horizontal-row layouts; provide an equivalent touch control.
 - Use wide horizontal shelves, clear hierarchy, smooth transitions, strong focus states, and controller-first navigation.
 - Make touch and controller navigation work together without requiring an unnecessary setup wizard.
 
