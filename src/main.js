@@ -1358,7 +1358,7 @@ mountControlCenter({ notify });
 const platformSuite = mountPlatformSuite({ $, notify, games, getInstalledApps:()=>installedApps, launchApp:launchInstalledApp, openGame:showGameDetails, showView, onWidgetsReorder:order=>{widgets=[...order,...widgets.filter(id=>!order.includes(id))];saveLayout();renderWidgets();} });
 const achievementsCenter = mountAchievements({ showView, notify });
 mountPegasusNavigation({ navigate: showView });
-decorateSystemArtwork(document,systems);renderWidgets();renderLibrary();renderAndroidApps();renderHomeHero();
+renderAndroidApps();renderHomeHero();
 // Polished launcher startup: keep the first frame intentional while local UI initializes.
 (function showLauncherBoot(){
  const boot=document.createElement('div');boot.className='eclipse-launch-boot';boot.innerHTML='<div class="launch-boot-mark">E<span>.</span></div><p class="eyebrow">YOUR WORLD IS LOADING</p><h1>ECLIPSE</h1><div class="launch-boot-track"><i></i></div><small>PREPARING YOUR SYSTEMS</small>';
