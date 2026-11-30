@@ -858,8 +858,14 @@ async function launchSelectedGame(){
 function inferGameSystem(file){
  const path=(file.webkitRelativePath||file.relativePath||file.name).toLowerCase().replace(/\\/g,'/');
  const ext=(file.name.split('.').pop()||'').toLowerCase();
- const dirMatch=supportedGameTypes.find(item=>item.dirs.some(dir=>path.includes('/'+dir+'/')||path.startsWith(dir+'/')));
- if(dirMatch&&dirMatch.ext.includes(ext))return dirMatch.system;
+ // Prefer the deepest matching platform folder. A broad parent like "PlayStation"
+ // must not override a nested "PS2" directory for ambiguous .iso files.
+ const directories=path.split('/').filter(Boolean).slice(0,-1);
+ for(let index=directories.length-1;index>=0;index--){
+  const segment=directories[index].trim().replace(/\s+/g,' ');
+  const match=supportedGameTypes.find(item=>item.dirs.includes(segment));
+  if(match&&match.ext.includes(ext))return match.system;
+ }
  const extensionMatches=supportedGameTypes.filter(item=>item.ext.includes(ext));
  return extensionMatches.length===1?extensionMatches[0].system:null;
 }
