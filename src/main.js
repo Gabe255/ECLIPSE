@@ -161,6 +161,9 @@ let playCount = load('eclipse-play-count', 0);
 let folderPaths = load('eclipse-folders', []);
 let systemShelfRows = Math.max(1, Math.min(5, Number(load('eclipse-system-shelf-rows', 2)) || 2));
 let interfaceMode = load('eclipse-interface-mode', 'cocoon');
+let homeSystemLayout = localStorage.getItem('eclipse-home-system-layout') || 'grid';
+if (!['grid', 'rows'].includes(homeSystemLayout)) homeSystemLayout = 'grid';
+document.documentElement.dataset.homeSystemLayout = homeSystemLayout;
 if (!['console', 'konsoru', 'cocoon', 'hybrid'].includes(interfaceMode)) interfaceMode = 'cocoon';
 document.documentElement.dataset.interfaceMode = interfaceMode;
 let systemFolders = load('eclipse-system-folders', {});
@@ -179,7 +182,6 @@ document.querySelector('#app').innerHTML = `
   <aside class="rail">
     <div class="brand-mark">E<span>.</span></div>
     <button class="rail-btn active" data-view="home" aria-label="Home">⌂</button>
-    <button class="rail-btn" data-view="library" aria-label="Library">▤</button>
     <button class="rail-btn" data-view="android" aria-label="Android games">▣</button>
     <button class="rail-btn" data-view="settings" aria-label="Settings">⚙</button>
     <div class="rail-bottom">v${VERSION}</div>
@@ -238,7 +240,7 @@ document.querySelector('#app').innerHTML = `
       <div class="game-grid" id="gameGrid"></div>
     </section>
     <section id="consoleView" class="view hidden">
-      <div class="console-detail-top"><button class="subtle-btn" id="backToLibrary">← ALL SYSTEMS</button><span class="collection-count" id="consoleGeneration">PLATFORM</span></div>
+      <div class="console-detail-top"><button class="subtle-btn" id="backToLibrary">← HOME · SYSTEMS</button><span class="collection-count" id="consoleGeneration">PLATFORM</span></div>
       <section class="console-banner" id="consoleBanner"></section>
       <nav class="system-menu" id="systemMenu" aria-label="System menu"></nav>
       <section class="emulator-panel" id="emulatorPanel"></section>
@@ -259,7 +261,7 @@ document.querySelector('#app').innerHTML = `
           <div class="settings-panel-head"><div><p class="eyebrow">MAKE ECLIPSE YOURS</p><h3>PERSONALIZE</h3></div><button class="subtle-btn" id="resetAllDefaults">RESTORE DEFAULTS</button></div>
           <div class="settings-grid">
             <article class="settings-card"><p class="eyebrow">APPEARANCE</p><h3>THEME</h3><label>Built-in theme<select id="settingsTheme">${themes.map(([id,name])=>`<option value="${id}" ${id===activeTheme?'selected':''}>${name}</option>`).join('')}</select></label><p class="settings-note">Choose a visual preset. Your selection is saved on this device.</p></article>
-            <article class="settings-card"><p class="eyebrow">HOME SCREEN</p><h3>LAYOUT OPTIONS</h3><label class="setting-toggle"><input type="checkbox" id="showHeroSetting" checked><span>Show featured hero</span></label><label class="setting-toggle"><input type="checkbox" id="compactRowsSetting"><span>Compact home rows</span></label><label class="setting-toggle"><input type="checkbox" id="systemCountsSetting" checked><span>Show game counts on systems</span></label><label>Start page<select id="startPageSetting"><option value="home">Home</option><option value="library">Library</option><option value="android">Android games</option></select></label><label>Interface experience<select id="interfaceModeSetting"><option value="cocoon">Cocoon — artwork-led shelves</option><option value="konsoru">Konsoru — console home</option><option value="console">Console — system-first layout</option><option value="hybrid">Hybrid — combined layout</option></select></label><p class="settings-note">Choose your home experience. Your selection is saved on this device and should remain active after restarting ECLIPSE.</p><label>Games per shelf row<select id="systemShelfRowsSetting"><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option><option value="5">5 rows</option></select></label><label>Display layout<select id="settingsDisplayLayout"><option value="auto">Auto detect</option><option value="single">Single screen</option><option value="dual">Dual screen / foldable</option></select></label></article>
+            <article class="settings-card"><p class="eyebrow">HOME SCREEN</p><h3>LAYOUT OPTIONS</h3><label class="setting-toggle"><input type="checkbox" id="showHeroSetting" checked><span>Show featured hero</span></label><label class="setting-toggle"><input type="checkbox" id="compactRowsSetting"><span>Compact home rows</span></label><label class="setting-toggle"><input type="checkbox" id="systemCountsSetting" checked><span>Show game counts on systems</span></label><label>Start page<select id="startPageSetting"><option value="home">Home</option><option value="library">Library</option><option value="android">Android games</option></select></label><p class="settings-note">ECLIPSE uses one integrated home: Cocoon-inspired system browsing, KONSORU-inspired system environments, and ES-DE-inspired organization and metadata.</p><label>Games per shelf row<select id="systemShelfRowsSetting"><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option><option value="5">5 rows</option></select></label><label>Display layout<select id="settingsDisplayLayout"><option value="auto">Auto detect</option><option value="single">Single screen</option><option value="dual">Dual screen / foldable</option></select></label></article>
             <article class="settings-card"><p class="eyebrow">ARTWORK PROVIDER</p><h3>STEAMGRIDDB</h3><label>API key<input id="sgdbApiKey" type="password" autocomplete="off" placeholder="Paste your SteamGridDB API key"></label><div class="sgdb-settings-actions"><button class="primary-btn" id="saveSgdbKey">SAVE API KEY</button><button class="subtle-btn" id="clearSgdbKey">CLEAR</button></div><p class="settings-note" id="sgdbKeyStatus">Your key is saved only in this browser's local app storage. Don't put it in the GitHub source code.</p><p class="settings-note">Get your own key from your SteamGridDB profile preferences. Artwork is optional; the rest of ECLIPSE works without it.</p></article><article class="settings-card"><p class="eyebrow">HOME PAGES</p><h3>YOUR PAGES</h3><p class="settings-note">Add up to five pages and arrange the widgets on each page.</p><button class="subtle-btn" id="settingsAddPage">+ ADD PAGE</button><div id="settingsPageList" class="settings-page-list"></div></article>
             <article class="settings-card"><p class="eyebrow">WIDGETS</p><h3>HOME CONTENT</h3><p class="settings-note">Choose which shelves appear and change their order.</p><button class="primary-btn" id="settingsEditWidgets">EDIT HOME WIDGETS</button><button class="subtle-btn" id="resetWidgets">RESET WIDGETS</button></article>
           </div>
@@ -326,7 +328,7 @@ let mascotAudio=null,mascotMuted=localStorage.getItem('eclipse-mascot-muted')===
 function mascotBlip(){if(mascotMuted)return;try{mascotAudio=mascotAudio||new (window.AudioContext||window.webkitAudioContext)();if(mascotAudio.state==='suspended')mascotAudio.resume();const osc=mascotAudio.createOscillator(),gain=mascotAudio.createGain();osc.type='square';osc.frequency.setValueAtTime(620+Math.random()*240,mascotAudio.currentTime);osc.frequency.exponentialRampToValueAtTime(280,mascotAudio.currentTime+.045);gain.gain.setValueAtTime(.035,mascotAudio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,mascotAudio.currentTime+.05);osc.connect(gain);gain.connect(mascotAudio.destination);osc.start();osc.stop(mascotAudio.currentTime+.052);}catch{}}
 function typeMascotLine(line){const target=$('.mascot-message');if(!target)return;target.textContent='';let index=0;const step=()=>{if(index>=line.length)return;target.textContent+=line[index++];if(index%2===0)mascotBlip();window.setTimeout(step,22);};step();}
 function closeMascot(){mascotWelcome.classList.add('hidden');localStorage.setItem('eclipse-onboarding-complete','true');}
-$('#mascotStart').addEventListener('click',()=>{closeMascot();showView('library');notify('Choose a system to open its ECLIPSE home.');});
+$('#mascotStart').addEventListener('click',()=>{closeMascot();showView('home');notify('Add your game folders to discover your systems.');});
 $('#mascotSkip').addEventListener('click',closeMascot);
 mascotCompanion.addEventListener('click',()=>{mascotWelcome.classList.remove('hidden');typeMascotLine('Need a hand? Pick a system, add your game folders, then arrange your shelves.');});
 const mascotSoundButton=document.createElement('button');mascotSoundButton.className='mascot-sound-toggle';mascotSoundButton.type='button';mascotSoundButton.textContent=mascotMuted?'SOUND OFF':'SOUND ON';mascotSoundButton.setAttribute('aria-label','Toggle mascot sound effects');$('.mascot-actions')?.append(mascotSoundButton);mascotSoundButton.addEventListener('click',()=>{mascotMuted=!mascotMuted;localStorage.setItem('eclipse-mascot-muted',String(mascotMuted));mascotSoundButton.textContent=mascotMuted?'SOUND OFF':'SOUND ON';if(!mascotMuted)mascotBlip();});
@@ -503,54 +505,98 @@ function openOnboarding(){
  refreshDisplayLayout();
 }
 function finishOnboarding(){localStorage.setItem('eclipse-onboarding-complete','true');$('#onboardingModal')?.classList.add('hidden');}
+function normalizeSystemKey(value){
+ return String(value||'').trim().toUpperCase().replace(/\\s+/g,' ');
+}
+function inferSystemFamily(key){
+ if(/NINTENDO|GAME BOY|GAMECUBE|^WII|^NES$|^SNES$/.test(key))return 'Nintendo';
+ if(/PLAYSTATION|^PSP$|VITA/.test(key))return 'PlayStation';
+ if(/XBOX/.test(key))return 'Xbox';
+ if(/SEGA|MASTER SYSTEM|GENESIS|MEGA DRIVE|SATURN|DREAMCAST/.test(key))return 'Sega';
+ if(/ATARI/.test(key))return 'Atari';
+ if(/MAME|FBNEO|FINALBURN|ARCADE|NEO GEO/.test(key))return 'Arcade';
+ if(/PC|DOS|SCUMMVM/.test(key))return 'PC';
+ if(/ANDROID/.test(key))return 'Android';
+ return 'Other';
+}
+function canonicalSystemName(value){
+ const key=normalizeSystemKey(value);
+ const aliases={'FBNEO':'FINALBURN NEO','PSX':'PLAYSTATION','PS1':'PLAYSTATION','PS2':'PLAYSTATION 2','N64':'NINTENDO 64','GBA':'GAME BOY ADVANCE','NDS':'NINTENDO DS','3DS':'NINTENDO 3DS'};
+ const canonical=aliases[key]||key;
+ return systems.find(item=>normalizeSystemKey(item.name)===canonical)?.name||String(value||'Unknown system').trim();
+}
+function gamesForExactSystem(name){
+ const key=normalizeSystemKey(name);
+ const aliases={'FINALBURN NEO':'FBNEO','FBNEO':'FINALBURN NEO','PLAYSTATION':'PSX','PLAYSTATION 2':'PS2'};
+ const accepted=new Set([key,aliases[key]].filter(Boolean));
+ return games.filter(game=>accepted.has(normalizeSystemKey(game.system)));
+}
+function getPopulatedSystems(){
+ const grouped=new Map();
+ games.forEach(game=>{
+  const systemName=canonicalSystemName(game.system);
+  const system=systems.find(item=>item.name===systemName)||{name:systemName,icon:systemIconFor(systemName),family:inferSystemFamily(normalizeSystemKey(game.system))};
+  if(!grouped.has(system.name))grouped.set(system.name,{system,games:[]});
+  grouped.get(system.name).games.push(game);
+ });
+ return [...grouped.values()].sort((a,b)=>{
+  const ai=systems.findIndex(item=>item.name===a.system.name),bi=systems.findIndex(item=>item.name===b.system.name);
+  if(ai<0&&bi<0)return a.system.name.localeCompare(b.system.name);
+  if(ai<0)return 1;if(bi<0)return -1;return ai-bi;
+ });
+}
+function setHomeSystemLayout(layout){
+ homeSystemLayout=layout==='rows'?'rows':'grid';
+ localStorage.setItem('eclipse-home-system-layout',homeSystemLayout);
+ document.documentElement.dataset.homeSystemLayout=homeSystemLayout;
+ const collection=$('#eclipseSystemCollection');
+ if(collection){
+  collection.dataset.layout=homeSystemLayout;
+  collection.classList.remove('is-changing');
+  void collection.offsetWidth;
+  collection.classList.add('is-changing');
+ }
+ const button=$('#homeLayoutToggle');
+ if(button){
+  button.textContent=homeSystemLayout==='grid'?'▤  ROWS VIEW':'▦  GRID VIEW';
+  button.setAttribute('aria-label',homeSystemLayout==='grid'?'Switch systems to rows':'Switch systems to grid');
+ }
+ const hint=$('#homeLayoutHint');
+ if(hint)hint.textContent=homeSystemLayout==='grid'?'GRID VIEW · CLICK L3 FOR ROWS':'ROWS VIEW · CLICK L3 FOR GRID';
+}
+function toggleHomeSystemLayout(){
+ setHomeSystemLayout(homeSystemLayout==='grid'?'rows':'grid');
+}
 function renderKonsoruHome(){
  const root=$('#konsoruHome');if(!root)return;
- const count=$('#konsoruGameCount'),systemsCount=$('#konsoruSystemCount');if(count)count.textContent=games.length;
- const activeSystems=[...new Set(games.map(game=>game.system))];if(systemsCount)systemsCount.textContent=activeSystems.length;
- const latest=games.length?games[games.length-1]:null;const resume=$('#konsoruResume');
- if(resume){resume.textContent=latest?'▶  OPEN · '+latest.title:'＋  ADD YOUR FIRST GAME';resume.onclick=()=>latest?showGameDetails(latest):(showView('library'),chooseGameFolder());}
- const status=$('#konsoruLibraryStatus');if(status)status.textContent=games.length?'COLLECTION READY':'AWAITING GAMES';
- const families=[...new Set(systems.map(item=>item.family))];const marks={Nintendo:'◈',PlayStation:'△',Xbox:'✕',Sega:'◉',Atari:'▥',Arcade:'✦',PC:'⌘','PC Gaming':'⌘',Mobile:'▣',Android:'▣'};
- const worldGrid=$('#konsoruWorldGrid');
- if(worldGrid)worldGrid.innerHTML=families.map((family,index)=>{const members=systems.filter(item=>item.family===family);const total=members.reduce((sum,item)=>sum+gamesForSystem(item.name).length,0);return '<button class="konsoru-world-card world-'+family.toLowerCase().replace(/[^a-z]+/g,'-')+'" data-konsoru-family="'+escapeHTML(family)+'" style="--world-index:'+index+'"><span class="konsoru-world-symbol">'+(marks[family]||'✦')+'</span><span class="konsoru-world-copy"><b>'+escapeHTML(family.toUpperCase())+'</b><small>'+members.length+' SYSTEMS · '+total+' GAMES</small></span><span class="konsoru-world-arrow">↗</span></button>';}).join('');
- worldGrid?.querySelectorAll('[data-konsoru-family]').forEach(button=>button.addEventListener('click',()=>{const first=systems.find(item=>item.family===button.dataset.konsoruFamily);if(first)openConsolePage(first.name);}));
- const recent=$('#konsoruRecentRow');
- if(recent)recent.innerHTML=games.length?games.slice().reverse().slice(0,10).map(game=>'<button class="konsoru-recent-card" data-konsoru-game="'+games.indexOf(game)+'"><span class="konsoru-cover"><i>✦</i><small>'+escapeHTML(game.system)+'</small></span><b>'+escapeHTML(game.title)+'</b><small>'+escapeHTML(game.system)+'</small></button>').join(''):'<div class="konsoru-empty"><span>✦</span><b>YOUR COLLECTION STARTS HERE</b><p>Add a game folder to build your library.</p><button class="konsoru-secondary" id="konsoruEmptyScan">ADD GAMES ↗</button></div>';
- recent?.querySelectorAll('[data-konsoru-game]').forEach(card=>{const game=games[Number(card.dataset.konsoruGame)],url=sgdbSafeUrl(game?.artwork?.grid);if(url){const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.className='sgdb-cover-image';img.addEventListener('error',()=>img.remove(),{once:true});card.querySelector('.konsoru-cover')?.prepend(img);}});
- recent?.querySelectorAll('[data-konsoru-game]').forEach(button=>button.addEventListener('click',()=>showGameDetails(games[Number(button.dataset.konsoruGame)])));
- $('#konsoruEmptyScan')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
- $('#konsoruOpenLibrary')?.addEventListener('click',()=>showView('library'));$('#konsoruAllGames')?.addEventListener('click',()=>showView('library'));
- $('#konsoruCustomize')?.addEventListener('click',()=>{showView('settings');document.querySelector('[data-settings-tab="personal"]')?.click();});
- root.querySelectorAll('[data-konsoru-jump]').forEach(button=>button.onclick=()=>showView(button.dataset.konsoruJump));
+ const populated=getPopulatedSystems();
+ const gameCount=games.length;
+ const familyAccents={Nintendo:'#ff5368',PlayStation:'#6b9dff',Xbox:'#65d979',Sega:'#5b9dff',Atari:'#ffbd65',Arcade:'#ff73dc',PC:'#b59aff','PC Gaming':'#b59aff',Android:'#82e5a3',Mobile:'#82e5a3'};
+ root.className='konsoru-home eclipse-system-home';
+ root.innerHTML=`
+  <header class="eclipse-home-heading">
+   <div class="eclipse-home-heading-copy"><p class="eyebrow">ECLIPSE · YOUR GAMING UNIVERSE</p><h1>YOUR <em>SYSTEMS.</em></h1><p>Every system you have games for, together in one place.</p></div>
+   <div class="eclipse-home-heading-actions"><span class="eclipse-home-count"><b>${populated.length}</b> SYSTEMS <i>·</i> <b>${gameCount}</b> GAMES</span><button class="eclipse-home-action" id="homeLayoutToggle" type="button">${homeSystemLayout==='grid'?'▤  ROWS VIEW':'▦  GRID VIEW'}</button><button class="eclipse-home-action is-primary" id="homeAddGames" type="button">＋ ADD GAMES</button></div>
+  </header>
+  <div class="eclipse-home-subbar"><span>YOUR COLLECTION</span><span id="homeLayoutHint">${homeSystemLayout==='grid'?'GRID VIEW · CLICK L3 FOR ROWS':'ROWS VIEW · CLICK L3 FOR GRID'}</span></div>
+  <div class="eclipse-system-collection" id="eclipseSystemCollection" data-layout="${homeSystemLayout}">
+   ${populated.length?populated.map(({system,games:systemGames},index)=>{
+    const accent=familyAccents[system.family]||'hsl('+((Array.from(system.name).reduce((sum,char)=>sum+char.charCodeAt(0),0)*47)%360)+' 82% 70%)';
+    const count=systemGames.length;
+    return '<button class="eclipse-system-card" type="button" data-eclipse-system="'+escapeHTML(system.name)+'" style="--system-accent:'+accent+';--card-index:'+index+'"><span class="eclipse-system-art"><span class="eclipse-system-orbit"></span><b>'+escapeHTML(systemIconFor(system.name))+'</b><small>'+escapeHTML(system.family.toUpperCase())+' SYSTEM</small></span><span class="eclipse-system-copy"><small>YOUR SYSTEM</small><strong>'+escapeHTML(system.name)+'</strong><span>'+count+' '+(count===1?'GAME':'GAMES')+'</span></span><span class="eclipse-system-open" aria-hidden="true">↗</span></button>';
+   }).join(''):'<section class="eclipse-system-empty"><span class="eclipse-empty-orb">E.</span><p class="eyebrow">YOUR UNIVERSE STARTS HERE</p><h2>NO SYSTEMS YET.</h2><p>Add a game folder and ECLIPSE will discover the systems represented in your collection. Empty platforms stay out of your Home.</p><button class="eclipse-home-action is-primary" id="homeEmptyAddGames" type="button">＋ ADD YOUR GAMES</button></section>'}
+  </div>`;
+ root.querySelectorAll('[data-eclipse-system]').forEach(button=>button.addEventListener('click',()=>openConsolePage(button.dataset.eclipseSystem)));
+ $('#homeLayoutToggle')?.addEventListener('click',toggleHomeSystemLayout);
+ $('#homeAddGames')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
+ $('#homeEmptyAddGames')?.addEventListener('click',()=>{showView('library');chooseGameFolder();});
+ setHomeSystemLayout(homeSystemLayout);
 }
 function renderHomeHero(){
  renderKonsoruHome();
- decorateSystemArtwork(document,systems);
- platformSuite?.renderContinuePlaying?.();
- const hero=$('#homeLibraryHero');if(!hero)return;
- const featured=games.slice().reverse().find(game=>game.artwork?.hero)||games[games.length-1];
- hero.classList.toggle('hidden',games.length===0||!preferences.showHero);
- if(featured){
-  $('#homeHeroTitle').textContent=featured.title;
-  $('#homeHeroMeta').textContent=featured.system+' · '+games.length+' GAMES IN YOUR LIBRARY';
-  const art=hero.querySelector('.feature-art');
-  const heroUrl=sgdbSafeUrl(featured.artwork?.hero);
-  if(art){art.style.backgroundImage=heroUrl?'linear-gradient(90deg,#090a14aa,#090a1422),url("'+heroUrl+'")':'';art.style.backgroundSize='cover';art.style.backgroundPosition='center';}
-  const symbol=hero.querySelector('.feature-symbol');if(symbol)symbol.textContent=systemIconFor(featured.system);
-  const kicker=hero.querySelector('.feature-kicker');if(kicker)kicker.textContent='FEATURED GAME · '+featured.system;
-  const launch=$('#homeScanBtn');if(launch){launch.textContent='VIEW GAME ↗';launch.onclick=()=>showGameDetails(featured);}
-  const count=hero.querySelector('.feature-count');if(count)count.innerHTML='<span>'+games.length+'</span> TITLES IN YOUR VAULT';
- }
- const shelf=$('#homeGamesShelf');if(!shelf)return;
- shelf.classList.toggle('hidden',games.length===0);
- if(!games.length){shelf.innerHTML='';return;}
- const groups=[...new Set(games.map(game=>game.system))];
- const makeTile=game=>'<button class="cocoon-game-tile" data-home-game="'+games.indexOf(game)+'" type="button"><span class="cocoon-game-cover" data-art-game="'+games.indexOf(game)+'"><i>'+systemIconFor(game.system)+'</i><small>'+escapeHTML(game.system)+'</small></span><b>'+escapeHTML(game.title)+'</b><small class="cocoon-game-platform">'+escapeHTML(game.system)+'</small></button>';
- const recent=games.slice().reverse().slice(0,14);
- shelf.innerHTML='<section class="cocoon-shelf"><div class="home-shelf-heading"><div><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2><span class="home-row-icon">◷</span> JUMP BACK IN</h2></div><span>'+games.length+' GAMES</span></div><div class="cocoon-game-row">'+recent.map(makeTile).join('')+'</div></section>'+
- groups.map(system=>{const items=games.filter(game=>game.system===system);return '<section class="cocoon-shelf"><div class="home-shelf-heading"><div><p class="eyebrow">YOUR LIBRARY</p><h2><span class="home-row-icon">'+systemIconFor(system)+'</span> '+escapeHTML(system)+'</h2></div><span>'+items.length+' '+(items.length===1?'GAME':'GAMES')+'</span></div><div class="cocoon-game-row">'+items.map(makeTile).join('')+'</div></section>';}).join('');
- shelf.querySelectorAll('[data-art-game]').forEach(cover=>{const url=sgdbSafeUrl(games[Number(cover.dataset.artGame)]?.artwork?.grid);if(url){const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.className='sgdb-cover-image';img.addEventListener('error',()=>img.remove(),{once:true});cover.prepend(img);}});
- shelf.querySelectorAll('[data-home-game]').forEach(button=>button.addEventListener('click',()=>showGameDetails(games[Number(button.dataset.homeGame)])));
+ const view=$('#homeView');
+ view?.querySelectorAll(':scope > .welcome-row,:scope > .system-stage,:scope > .page-toolbar,:scope > #widgetGrid,:scope > #homeGamesShelf,:scope > #homeAppsShelf,:scope > #homeLibraryHero').forEach(section=>section.classList.add('hidden'));
+ $('#continuePlayingShelf')?.classList.add('hidden');
 }
 function systemIconFor(system){
  const value=String(system||'').toUpperCase();
@@ -584,9 +630,13 @@ function renderLibrary(){
  renderFilters();renderGames();decorateSystemArtwork(document,systems);
 }
 function openConsolePage(name){
- const system=systems.find(item=>item.name===name)||{name,icon:'✦',family:'Platform'};
+ const system=getPopulatedSystems().find(item=>item.system.name===name)?.system||systems.find(item=>item.name===name)||{name,icon:'✦',family:'Platform'};
+ if(!gamesForExactSystem(system.name).length){notify('Add games for this system before opening its world.');return;}
  renderConsoleHome(system);
  showView('console');
+ const view=$('#consoleView');
+ view?.classList.remove('system-environment-enter');
+ if(view){void view.offsetWidth;view.classList.add('system-environment-enter');window.setTimeout(()=>view.classList.remove('system-environment-enter'),760);}
  startSystemBoot({root:$('#systemBoot'),system,config:getSystemConfig(system)});
 }
 function buildConsoleWorldHome({system,titles,featured,artFor,cardFor,name}){
@@ -628,7 +678,7 @@ function renderConsoleHome(system){
  const nameHue=(Array.from(name).reduce((sum,char)=>sum+char.charCodeAt(0),0)*47)%360;
  const accent='hsl('+nameHue+' 82% 70%)';
  $('#consoleBanner')?.style.setProperty('--console-accent',accent);
- const titles=gamesForSystem(name);
+ const titles=gamesForExactSystem(name);
  $('#consoleTitle')?.remove();
  $('#consoleGeneration').textContent=system.family.toUpperCase()+' PLATFORM';
  $('#consoleBanner').innerHTML='<div class="console-banner-mark">'+systemIconFor(system.name)+'</div><div class="console-banner-copy"><p class="eyebrow">'+system.family.toUpperCase()+' · CONSOLE HOME</p><h1>'+system.name.toUpperCase()+'</h1><p>Your '+system.name+' home menu. Browse your collection, choose a player, and launch a game from this system.</p></div><div class="console-banner-index">SYSTEM / '+String(systems.indexOf(system)+1).padStart(2,'0')+'</div>';
@@ -1070,7 +1120,7 @@ document.querySelectorAll('.text-link[data-view]').forEach(button=>button.addEve
 $('#themeSelect').addEventListener('change',e=>setTheme(e.target.value));
 $('#settingsTheme').addEventListener('change',e=>setTheme(e.target.value));
 document.querySelectorAll('.rail-btn').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
-$('#backToLibrary').addEventListener('click',()=>showView('library'));
+$('#backToLibrary').addEventListener('click',()=>showView('home'));
 $('#scanGamesBtn').addEventListener('click',chooseGameFolder);
 $('#librarySearch').addEventListener('input',renderGames);
 $('#homeScanBtn').addEventListener('click',()=>{showView('library');chooseGameFolder();});
@@ -1206,7 +1256,7 @@ document.addEventListener('keydown',e=>{
 
 /* Physical gamepad support for Android handhelds (AYN Odin and similar). */
 (function enableGamepadNavigation(){
- let lastMove=0, wasConfirm=false, wasBack=false, wasX=false, wasY=false, wasL1=false, wasR1=false;
+ let lastMove=0, wasConfirm=false, wasBack=false, wasX=false, wasY=false, wasL1=false, wasR1=false, wasL3=false;
  let activePadIndex=null, lastStatus='';
  const isVisible=el=>!!(el&&el.getClientRects().length&&!el.closest('.hidden'));
  const focusables=()=>[...document.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(isVisible);
@@ -1232,7 +1282,7 @@ document.addEventListener('keydown',e=>{
   if(!pad){
    activePadIndex=null;
    status('No controller detected. Connect a Bluetooth or USB gamepad, then press any button.');
-   wasConfirm=wasBack=wasX=wasY=wasL1=wasR1=false;
+   wasConfirm=wasBack=wasX=wasY=wasL1=wasR1=wasL3=false;
    return;
   }
   activePadIndex=pad.index;
@@ -1253,6 +1303,8 @@ document.addEventListener('keydown',e=>{
    else focusables()[0]?.click();
   }
   if(cancel&&!wasBack)back();
+  const l3=pressed(10);
+  if(l3&&!wasL3&&activePage==='home')toggleHomeSystemLayout();
   const l1=pressed(4),r1=pressed(5);
   if((l1&&!wasL1)||(r1&&!wasR1)){
    const menu=[...document.querySelectorAll('#systemMenu [data-system-menu]')];
@@ -1261,7 +1313,7 @@ document.addEventListener('keydown',e=>{
     const worlds=[...document.querySelectorAll('#konsoruWorldGrid [data-konsoru-family]')];const current=worlds.indexOf(document.activeElement);const step=r1?1:-1;worlds[(current+step+worlds.length)%worlds.length]?.focus();
    }
   }
-  wasConfirm=confirm;wasBack=cancel;wasX=pressed(2);wasY=pressed(3);wasL1=l1;wasR1=r1;
+  wasConfirm=confirm;wasBack=cancel;wasX=pressed(2);wasY=pressed(3);wasL1=l1;wasR1=r1;wasL3=l3;
  }
  document.addEventListener('keydown',event=>{
   if(event.key==='Escape'||event.key==='Backspace'){event.preventDefault();event.stopImmediatePropagation();back();return;}
@@ -1295,7 +1347,7 @@ mountControlCenter({ notify });
 const platformSuite = mountPlatformSuite({ $, notify, games, getInstalledApps:()=>installedApps, launchApp:launchInstalledApp, openGame:showGameDetails, showView, onWidgetsReorder:order=>{widgets=[...order,...widgets.filter(id=>!order.includes(id))];saveLayout();renderWidgets();} });
 const achievementsCenter = mountAchievements({ showView, notify });
 mountPegasusNavigation({ navigate: showView });
-renderSystemPicker();decorateSystemArtwork(document,systems);renderWidgets();renderLibrary();renderAndroidApps();renderHomeHero();
+decorateSystemArtwork(document,systems);renderWidgets();renderLibrary();renderAndroidApps();renderHomeHero();
 // Polished launcher startup: keep the first frame intentional while local UI initializes.
 (function showLauncherBoot(){
  const boot=document.createElement('div');boot.className='eclipse-launch-boot';boot.innerHTML='<div class="launch-boot-mark">E<span>.</span></div><p class="eyebrow">YOUR WORLD IS LOADING</p><h1>ECLIPSE</h1><div class="launch-boot-track"><i></i></div><small>PREPARING YOUR SYSTEMS</small>';
