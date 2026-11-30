@@ -200,17 +200,7 @@ document.querySelector('#app').innerHTML = `
         <div><p class="eyebrow">YOUR PERSONAL GAME SPACE</p><h1>WELCOME <em>BACK.</em></h1><p class="welcome-sub">Your games. Your setup. Your rules.</p></div>
         <div class="welcome-orb" aria-hidden="true"></div>
       </section>
-      <section class="konsoru-home" id="konsoruHome" aria-label="Konsoru console home">
-        <div class="konsoru-welcome">
-          <div class="konsoru-welcome-copy"><p class="eyebrow">ECLIPSE OS · KONSORU</p><h1>YOUR WORLD.<br><em>YOUR NEXT GAME.</em></h1><p id="konsoruGreeting">Everything you play, one place.</p><div class="konsoru-hero-actions"><button class="konsoru-primary" id="konsoruResume">▶ &nbsp; CONTINUE PLAYING</button><button class="konsoru-secondary" id="konsoruOpenLibrary">OPEN LIBRARY</button></div></div>
-          <div class="konsoru-core-art" aria-hidden="true"><span class="konsoru-core-orbit orbit-one"></span><span class="konsoru-core-orbit orbit-two"></span><span class="konsoru-core">E</span><small>INFINITE PLAY</small></div>
-          <div class="konsoru-hero-stats"><div><b id="konsoruGameCount">0</b><small>GAMES</small></div><div><b id="konsoruSystemCount">0</b><small>SYSTEMS</small></div></div>
-        </div>
-        <nav class="konsoru-nav" aria-label="Konsoru shortcuts"><button class="selected" data-konsoru-jump="home">⌂ <span>HOME</span></button><button data-konsoru-jump="library">▤ <span>LIBRARY</span></button><button data-konsoru-jump="android">▣ <span>APPS</span></button><button data-konsoru-jump="settings">⚙ <span>SETTINGS</span></button></nav>
-        <section class="konsoru-section"><div class="konsoru-section-head"><div><p class="eyebrow">CHOOSE YOUR UNIVERSE</p><h2>GAMING WORLDS</h2></div><span>01 / SYSTEMS</span></div><div class="konsoru-world-grid" id="konsoruWorldGrid"></div></section>
-        <section class="konsoru-section"><div class="konsoru-section-head"><div><p class="eyebrow">BACK IN THE GAME</p><h2>RECENTLY ADDED</h2></div><button class="konsoru-text-button" id="konsoruAllGames">VIEW ALL ↗</button></div><div class="konsoru-recent-row" id="konsoruRecentRow"></div></section>
-        <section class="konsoru-bottom-grid"><article><p class="eyebrow">YOUR SPACE</p><h3>MAKE IT YOURS.</h3><p>Organize your collection, choose your players, and shape your ECLIPSE setup.</p><button class="konsoru-secondary" id="konsoruCustomize">CUSTOMIZE ECLIPSE ↗</button></article><article><p class="eyebrow">QUICK STATUS</p><div class="konsoru-status-line"><span>LIBRARY STATUS</span><b id="konsoruLibraryStatus">READY</b></div><div class="konsoru-status-line"><span>ACTIVE INTERFACE</span><b>KONSORU</b></div><div class="konsoru-status-line"><span>DEVICE MODE</span><b>HANDHELD</b></div></article></section>
-      </section>
+      <section class="konsoru-home eclipse-system-home" id="konsoruHome" aria-label="ECLIPSE systems home"></section>
       <section class="system-stage" aria-label="Choose a gaming system">
         <div class="stage-heading"><div><p class="eyebrow">THE MULTIVERSE</p><h2>CHOOSE YOUR <em>WORLD.</em></h2><p>One tap takes you into that system's own space.</p></div><span class="stage-index">01 <i>/</i> SYSTEMS</span></div>
         <section class="system-feature" id="systemFeature" aria-live="polite">
@@ -1138,7 +1128,7 @@ $('#backToLibrary').addEventListener('click',()=>showView('home'));
 $('#scanGamesBtn').addEventListener('click',chooseGameFolder);
 $('#backToSystems')?.addEventListener('click',()=>showView('home'));
 $('#librarySearch').addEventListener('input',renderGames);
-$('#homeScanBtn').addEventListener('click',()=>{showView('library');chooseGameFolder();});
+$('#homeScanBtn')?.addEventListener('click',beginHomeScan);
 $('#gameFolderPicker').addEventListener('change',e=>{if(e.target.files?.length)scanSelectedFolder(e.target.files,'browser');e.target.value='';});
 $('#gameFolderPicker').addEventListener('cancel',()=>{if(returnToSystemHomeAfterScan){returnToSystemHomeAfterScan=false;showView('home');}});
 
