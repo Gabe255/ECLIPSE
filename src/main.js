@@ -593,6 +593,7 @@ function renderKonsoruHome(){
     return '<button class="eclipse-system-card" type="button" data-eclipse-system="'+escapeHTML(system.name)+'" style="--system-accent:'+accent+';--card-index:'+index+'"><span class="eclipse-system-art"><span class="eclipse-system-orbit"></span><b>'+escapeHTML(systemIconFor(system.name))+'</b><small>'+escapeHTML(system.family.toUpperCase())+' SYSTEM</small></span><span class="eclipse-system-copy"><small>YOUR SYSTEM</small><strong>'+escapeHTML(system.name)+'</strong><span>'+count+' '+(count===1?'GAME':'GAMES')+'</span></span><span class="eclipse-system-open" aria-hidden="true">↗</span></button>';
    }).join(''):'<section class="eclipse-system-empty"><span class="eclipse-empty-orb">E.</span><p class="eyebrow">YOUR UNIVERSE STARTS HERE</p><h2>NO SYSTEMS YET.</h2><p>Add a game folder and ECLIPSE will discover the systems represented in your collection. Empty platforms stay out of your Home.</p><button class="eclipse-home-action is-primary" id="homeEmptyAddGames" type="button">＋ ADD YOUR GAMES</button></section>'}
   </div>`;
+ decorateSystemArtwork(root,systems);
  root.querySelectorAll('[data-eclipse-system]').forEach(button=>button.addEventListener('click',()=>openConsolePage(button.dataset.eclipseSystem)));
  $('#homeLayoutToggle')?.addEventListener('click',toggleHomeSystemLayout);
  $('#homeAddGames')?.addEventListener('click',beginHomeScan);
