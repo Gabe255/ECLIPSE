@@ -18,7 +18,10 @@ data class EclipseSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.NEBULA,
     val reducedMotion: Boolean = false,
-    val bootAnimation: Boolean = true,
+    val bootAnimation: Boolean = false,
+    val systemIntros: Boolean = true,
+    /** Default emulator per system: system id -> emulator id ("system|label"). */
+    val emulatorChoice: Map<String, String> = emptyMap(),
     val uiSounds: Boolean = true,
     val dashboard: String = "eclipse",
     val systemOrder: List<String> = emptyList(),
@@ -40,6 +43,8 @@ class SettingsStore(private val context: Context) {
         private val REDUCED = booleanPreferencesKey("reduced_motion")
         private val BOOT = booleanPreferencesKey("boot_animation")
         private val SOUNDS = booleanPreferencesKey("ui_sounds")
+        private val INTROS = booleanPreferencesKey("system_intros")
+        private val EMUS = stringPreferencesKey("emulator_choice")
         private val DASH = stringPreferencesKey("dashboard")
         private val ORDER = stringPreferencesKey("system_order")
         private val HIDDEN = stringPreferencesKey("hidden_systems")
@@ -52,7 +57,9 @@ class SettingsStore(private val context: Context) {
         themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         accent = p[ACCENT]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.NEBULA,
         reducedMotion = p[REDUCED] ?: false,
-        bootAnimation = p[BOOT] ?: true,
+        bootAnimation = p[BOOT] ?: false,
+        systemIntros = p[INTROS] ?: true,
+        emulatorChoice = p[EMUS]?.split('\n')?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
         uiSounds = p[SOUNDS] ?: true,
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
@@ -73,6 +80,8 @@ class SettingsStore(private val context: Context) {
             p[REDUCED] = next.reducedMotion
             p[BOOT] = next.bootAnimation
             p[SOUNDS] = next.uiSounds
+            p[INTROS] = next.systemIntros
+            p[EMUS] = next.emulatorChoice.entries.joinToString("\n") { "${it.key}=${it.value}" }
             p[DASH] = next.dashboard
             p[ORDER] = next.systemOrder.joinToString(",")
             p[HIDDEN] = next.hiddenSystems.joinToString(",")

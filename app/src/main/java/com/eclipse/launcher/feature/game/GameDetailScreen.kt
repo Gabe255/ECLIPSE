@@ -21,7 +21,7 @@ import com.eclipse.launcher.core.design.Eclipse
 import com.eclipse.launcher.core.design.EclipseButton
 import com.eclipse.launcher.core.design.Eyebrow
 import com.eclipse.launcher.core.design.SystemPlanet
-import com.eclipse.launcher.core.launch.EmulatorProfile
+import com.eclipse.launcher.core.launch.InstalledEmulator
 import com.eclipse.launcher.core.library.GameSystem
 import java.text.DateFormat
 import java.util.Date
@@ -34,7 +34,8 @@ import java.util.Date
 fun GameDetailScreen(
     game: GameEntity,
     system: GameSystem,
-    emulators: List<EmulatorProfile>,
+    emulators: List<InstalledEmulator>,
+    suggestions: List<String>,
     onPlay: () -> Unit,
     onFavorite: (Boolean) -> Unit,
     onEmulator: (String?) -> Unit,
@@ -58,15 +59,17 @@ fun GameDetailScreen(
                 Spacer(Modifier.height(20.dp))
                 Eyebrow("Opens with")
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EclipseButton(if (game.emulatorPackage == null) "• Ask every time" else "Ask every time", { onEmulator(null) })
-                    for (e in emulators) {
-                        val sel = game.emulatorPackage == e.packageName
-                        EclipseButton((if (sel) "• " else "") + e.label + if (e.verified) "" else " (untested)", { onEmulator(e.packageName) })
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    item { EclipseButton(if (game.emulatorPackage == null) "• System default" else "System default", { onEmulator(null) }) }
+                    items(emulators.size) { i ->
+                        val e = emulators[i]
+                        val sel = game.emulatorPackage == e.id
+                        EclipseButton((if (sel) "• " else "") + e.name, { onEmulator(e.id) })
                     }
                 }
                 if (emulators.isEmpty()) Text(
-                    "No known emulator for this system is installed. Android's app chooser will list anything that can open the file.",
+                    if (suggestions.isEmpty()) "ECLIPSE doesn't know an Android emulator for this system yet."
+                    else "No emulator for this system is installed. Install one of: ${suggestions.joinToString(", ")}.",
                     style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(top = 8.dp),
                 )
                 Spacer(Modifier.weight(1f))

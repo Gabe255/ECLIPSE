@@ -73,7 +73,8 @@ fun Tile(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    LaunchedEffect(focused) { if (focused) onFocused?.invoke() }
+    val sounds = LocalUiSounds.current
+    LaunchedEffect(focused) { if (focused) { sounds?.play(UiSounds.Kind.MOVE); onFocused?.invoke() } }
     val scale by animateFloatAsState(if (focused) lift else 1f, tween(Eclipse.motion.ms(140)), label = "lift")
     val ring = Eclipse.colors.text
     Box(
@@ -82,7 +83,7 @@ fun Tile(
             .then(if (focused) Modifier.border(2.5.dp, ring, RoundedCornerShape(radius + gap)) else Modifier)
             .padding(gap)
             .clip(RoundedCornerShape(radius))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null) { sounds?.play(UiSounds.Kind.SELECT); onClick() }
             .focusable(interactionSource = interaction),
     ) { content(focused) }
 }

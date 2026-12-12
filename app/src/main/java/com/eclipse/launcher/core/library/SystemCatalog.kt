@@ -24,37 +24,52 @@ data class GameSystem(
 }
 
 object SystemCatalog {
+    // Extensions curated from ES-DE's Android system list (MIT): only real game formats, no emulator data files.
     val all: List<GameSystem> = listOf(
-        sys("nes", "NES", "NES", "Nintendo", 1985, 0xFFC94F4F, "nes,fds,unf,unif", "nes,famicom,fc,fds"),
-        sys("snes", "Super NES", "SNES", "Nintendo", 1991, 0xFF7B6FD6, "sfc,smc,swc,fig,bs", "snes,sfc,superfamicom,super nintendo"),
-        sys("n64", "Nintendo 64", "N64", "Nintendo", 1996, 0xFF3FA06B, "n64,z64,v64,ndd", "n64,nintendo64"),
-        sys("gc", "GameCube", "GC", "Nintendo", 2001, 0xFF6C5CE7, "gcm,gcz,rvz", "gc,gamecube,ngc"),
-        sys("wii", "Wii", "WII", "Nintendo", 2006, 0xFF9FB8D0, "wbfs,wad", "wii"),
-        sys("gb", "Game Boy", "GB", "Nintendo", 1989, 0xFF8FA36B, "gb", "gb,gameboy"),
-        sys("gbc", "Game Boy Color", "GBC", "Nintendo", 1998, 0xFF5BC0A8, "gbc", "gbc,gameboycolor"),
-        sys("gba", "Game Boy Advance", "GBA", "Nintendo", 2001, 0xFF7E6BE0, "gba", "gba,gameboyadvance"),
-        sys("nds", "Nintendo DS", "NDS", "Nintendo", 2004, 0xFFB0B7C6, "nds,dsi", "nds,ds"),
-        sys("3ds", "Nintendo 3DS", "3DS", "Nintendo", 2011, 0xFF4FB3D9, "3ds,cia,cci,cxi,3dsx", "3ds,n3ds"),
-        sys("switch", "Nintendo Switch", "NSW", "Nintendo", 2017, 0xFF5AA9E6, "nsp,xci", "switch,nsw"),
-        sys("psx", "PlayStation", "PS1", "Sony", 1994, 0xFF8E9AAF, "cue,chd,pbp,m3u,ccd,ecm", "psx,ps1,playstation"),
-        sys("ps2", "PlayStation 2", "PS2", "Sony", 2000, 0xFF4F6BD9, "", "ps2,playstation2"),
-        sys("psp", "PlayStation Portable", "PSP", "Sony", 2004, 0xFF6D7A99, "cso,pbp", "psp"),
+        sys("nes", "NES", "NES", "Nintendo", 1985, 0xFFC94F4F, "nes,fds,unf,unif,zip,7z", "nes,famicom,fc,fds"),
+        sys("snes", "Super NES", "SNES", "Nintendo", 1991, 0xFF7B6FD6, "sfc,smc,swc,fig,bs,bsx,st,zip,7z", "snes,sfc,superfamicom,supernintendo"),
+        sys("n64", "Nintendo 64", "N64", "Nintendo", 1996, 0xFF3FA06B, "n64,z64,v64,ndd,zip,7z", "n64,nintendo64"),
+        sys("gc", "GameCube", "GC", "Nintendo", 2001, 0xFF6C5CE7, "iso,gcm,gcz,rvz,ciso,wia,m3u", "gc,gamecube,ngc"),
+        sys("wii", "Wii", "WII", "Nintendo", 2006, 0xFF9FB8D0, "iso,wbfs,rvz,gcz,ciso,wia,wad", "wii"),
+        sys("wiiu", "Wii U", "WIIU", "Nintendo", 2012, 0xFF3BA0C8, "wua,wud,wux,wuhb,rpx", "wiiu"),
+        sys("gb", "Game Boy", "GB", "Nintendo", 1989, 0xFF8FA36B, "gb,dmg,sgb,zip,7z", "gb,gameboy"),
+        sys("gbc", "Game Boy Color", "GBC", "Nintendo", 1998, 0xFF5BC0A8, "gbc,cgb,zip,7z", "gbc,gameboycolor"),
+        sys("gba", "Game Boy Advance", "GBA", "Nintendo", 2001, 0xFF7E6BE0, "gba,agb,zip,7z", "gba,gameboyadvance"),
+        sys("nds", "Nintendo DS", "NDS", "Nintendo", 2004, 0xFFB0B7C6, "nds,dsi,ids,zip,7z", "nds,ds"),
+        sys("3ds", "Nintendo 3DS", "3DS", "Nintendo", 2011, 0xFF4FB3D9, "3ds,cia,cci,cxi,3dsx,z3dsx,zcci,zcxi", "3ds,n3ds"),
+        sys("switch", "Nintendo Switch", "NSW", "Nintendo", 2017, 0xFF5AA9E6, "nsp,xci,nsz,xcz", "switch,nsw"),
+        sys("psx", "PlayStation", "PS1", "Sony", 1994, 0xFF8E9AAF, "cue,chd,pbp,m3u,ccd,ecm,iso,bin,img,mdf", "psx,ps1,playstation"),
+        sys("ps2", "PlayStation 2", "PS2", "Sony", 2000, 0xFF4F6BD9, "iso,chd,cso,ciso,gz,bin,img,mdf,nrg,isz,m3u", "ps2,playstation2"),
+        sys("ps3", "PlayStation 3", "PS3", "Sony", 2006, 0xFF3D4E8C, "iso", "ps3,playstation3"),
+        sys("psp", "PlayStation Portable", "PSP", "Sony", 2004, 0xFF6D7A99, "iso,cso,pbp,chd", "psp"),
         sys("psvita", "PlayStation Vita", "VITA", "Sony", 2011, 0xFF4A90C2, "vpk", "psvita,vita"),
-        sys("genesis", "Genesis / Mega Drive", "MD", "Sega", 1988, 0xFF4C5FD5, "md,gen,smd", "genesis,megadrive,md"),
-        sys("sms", "Master System", "SMS", "Sega", 1986, 0xFF4C88D5, "sms", "sms,mastersystem"),
-        sys("gg", "Game Gear", "GG", "Sega", 1990, 0xFF6BB0A0, "gg", "gg,gamegear"),
-        sys("segacd", "Sega CD", "SCD", "Sega", 1991, 0xFF5D6DB8, "", "segacd,megacd"),
-        sys("32x", "Sega 32X", "32X", "Sega", 1994, 0xFFB86B6B, "32x", "32x,sega32x"),
-        sys("saturn", "Saturn", "SAT", "Sega", 1994, 0xFF8A8FA8, "", "saturn,segasaturn"),
-        sys("dreamcast", "Dreamcast", "DC", "Sega", 1998, 0xFFE07B39, "gdi,cdi", "dreamcast,dc"),
-        sys("arcade", "Arcade", "ARC", "Various", 1978, 0xFFE0B341, "", "arcade,mame,fbneo,fba,cps1,cps2,cps3,neogeo"),
-        sys("pce", "PC Engine / TurboGrafx", "PCE", "NEC", 1987, 0xFFD06BA8, "pce,sgx", "pce,pcengine,tg16,turbografx"),
-        sys("atari2600", "Atari 2600", "2600", "Atari", 1977, 0xFFC98B4F, "a26", "atari2600,2600"),
-        sys("lynx", "Atari Lynx", "LYNX", "Atari", 1989, 0xFFB58A5A, "lnx", "lynx,atarilynx"),
-        sys("ngp", "Neo Geo Pocket", "NGP", "SNK", 1998, 0xFF5F8FB8, "ngp,ngc", "ngp,ngpc,neogeopocket"),
-        sys("ws", "WonderSwan", "WS", "Bandai", 1999, 0xFF8FB85F, "ws,wsc", "ws,wsc,wonderswan"),
-        sys("dos", "DOS", "DOS", "PC", 1981, 0xFF7A8A99, "", "dos,pc"),
-        sys("ports", "Ports & Homebrew", "PRT", "Various", 2000, 0xFF9A8AE0, "", "ports,homebrew"),
+        sys("xbox", "Xbox", "XBOX", "Microsoft", 2001, 0xFF5E9E4A, "iso,xiso", "xbox"),
+        sys("xbox360", "Xbox 360", "X360", "Microsoft", 2005, 0xFF7AB648, "iso,xex,zar", "xbox360,x360"),
+        sys("genesis", "Genesis / Mega Drive", "MD", "Sega", 1988, 0xFF4C5FD5, "md,gen,smd,bin,zip,7z", "genesis,megadrive,md"),
+        sys("sms", "Master System", "SMS", "Sega", 1986, 0xFF4C88D5, "sms,zip,7z", "sms,mastersystem"),
+        sys("gg", "Game Gear", "GG", "Sega", 1990, 0xFF6BB0A0, "gg,zip,7z", "gg,gamegear"),
+        sys("segacd", "Sega CD", "SCD", "Sega", 1991, 0xFF5D6DB8, "cue,chd,iso,m3u,bin", "segacd,megacd"),
+        sys("32x", "Sega 32X", "32X", "Sega", 1994, 0xFFB86B6B, "32x,zip,7z", "32x,sega32x"),
+        sys("saturn", "Saturn", "SAT", "Sega", 1994, 0xFF8A8FA8, "cue,chd,iso,m3u,ccd,mds,bin", "saturn,segasaturn"),
+        sys("dreamcast", "Dreamcast", "DC", "Sega", 1998, 0xFFE07B39, "gdi,cdi,chd,cue,m3u,iso", "dreamcast,dc"),
+        sys("arcade", "Arcade", "ARC", "Various", 1978, 0xFFE0B341, "zip,7z,neo", "arcade,mame,fbneo,fba,cps1,cps2,cps3,neogeo"),
+        sys("pce", "PC Engine / TurboGrafx", "PCE", "NEC", 1987, 0xFFD06BA8, "pce,sgx,cue,chd,zip,7z", "pce,pcengine,tg16,turbografx"),
+        sys("atari2600", "Atari 2600", "2600", "Atari", 1977, 0xFFC98B4F, "a26,bin,zip,7z", "atari2600,2600"),
+        sys("lynx", "Atari Lynx", "LYNX", "Atari", 1989, 0xFFB58A5A, "lnx,lyx,zip,7z", "lynx,atarilynx"),
+        sys("ngp", "Neo Geo Pocket", "NGP", "SNK", 1998, 0xFF5F8FB8, "ngp,ngc,ngpc,zip,7z", "ngp,ngpc,neogeopocket"),
+        sys("ws", "WonderSwan", "WS", "Bandai", 1999, 0xFF8FB85F, "ws,wsc,pc2,zip,7z", "ws,wsc,wonderswan"),
+        sys("dos", "DOS", "DOS", "PC", 1981, 0xFF7A8A99, "dosz,zip", "dos,pc"),
+        sys("android", "Android", "APP", "Google", 2008, 0xFF5BB974, "", ""),
+    )
+
+    /** Folders that hold emulator data, saves or artwork rather than games. Never scanned. */
+    val skipFolders = setOf(
+        "android", "nand", "sdmc", "cache", "shadercache", "shaders", "shader", "pipelinecache", "saves", "save", "savestates", "states",
+        "screenshots", "screenshot", "bios", "firmware", "keys", "textures", "load", "dump", "logs", "log", "config", "configs", "cheats",
+        "memcards", "memorycards", "media", "images", "covers", "boxart", "manuals", "videos", "snaps", "titles", "downloaded_media",
+        "registered", "contents", "user", "sysdata", "amiibo", "dlc", "updates", "update", "patches", "mods", "crashdumps", "gamedata",
+        "dev_hdd0", "dev_flash", "dev_usb000", "mlc01", "slc", "usr", "sys", "temp", "tmp", "lost.dir", "dcim", "music", "movies",
+        "pictures", "ringtones", "notifications", "alarms", "podcasts", "documents", "recordings",
     )
 
     private val byId = all.associateBy { it.id }
@@ -67,8 +82,8 @@ object SystemCatalog {
         for (s in all) for (e in s.extensions) if (counts[e] == 1) put(e, s)
     }
 
-    /** Disc/archive formats shared by many systems: they need a system folder to be identified. */
-    val sharedExtensions = setOf("iso", "bin", "img", "zip", "7z", "chd", "cue", "m3u", "pbp", "elf")
+    /** Formats used by more than one system: they need a system folder to be identified. */
+    val sharedExtensions: Set<String> = all.flatMap { it.extensions }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
 
     fun byId(id: String): GameSystem? = byId[id]
 
@@ -76,12 +91,15 @@ object SystemCatalog {
 
     fun forExtension(ext: String): GameSystem? = byExtension[ext.lowercase()]
 
-    fun isGameFile(ext: String): Boolean = ext.lowercase().let { it in sharedExtensions || byExtension.containsKey(it) || all.any { s -> it in s.extensions } }
+    fun isGameFile(ext: String): Boolean = ext.lowercase().let { e -> all.any { e in it.extensions } }
+
+    /** True when [ext] is a game format for [system] (used when a file sits inside that system's folder). */
+    fun accepts(system: GameSystem, ext: String): Boolean = ext.lowercase() in system.extensions
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
 
     private fun sys(id: String, name: String, short: String, maker: String, year: Int, color: Long, ext: String, folders: String) =
         GameSystem(id, name, short, maker, year, color,
             ext.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
-            folders.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet() + id)
+            folders.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet() + if (ext.isEmpty()) emptySet() else setOf(id))
 }

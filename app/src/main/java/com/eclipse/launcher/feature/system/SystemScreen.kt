@@ -82,8 +82,10 @@ fun SystemScreen(
     onDetails: (GameEntity) -> Unit,
     onFavorite: (GameEntity, Boolean) -> Unit,
     onBack: () -> Unit,
+    intro: Boolean = false,
 ) {
     val env = Environments.forSystem(system)
+    var introShowing by rememberSaveable { mutableStateOf(intro) }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(env == Environment.BRIGHT) }
     var focusedUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -122,16 +124,17 @@ fun SystemScreen(
                 if (shown.isEmpty()) {
                     EmptyFilter(filter, Modifier.weight(1f))
                 } else if (grid) {
-                    GameGrid(shown, system, filter, focusedUri, { focusedUri = it.uri }, onPlay, Modifier.weight(1f))
+                    GameGrid(shown, system, filter to introShowing, focusedUri, { focusedUri = it.uri }, onPlay, Modifier.weight(1f))
                 } else {
                     Info(focused!!, system, onPlay, onDetails, onFavorite, Modifier.weight(1f).padding(start = 40.dp, top = 34.dp, end = 40.dp))
-                    CoverRow(shown, system, filter, focusedUri, { focusedUri = it.uri }, onPlay)
+                    CoverRow(shown, system, filter to introShowing, focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
                     left = listOf("A" to "Play", "B" to "Back", "X" to "Details"),
                     right = listOf("L1 R1" to "Filter", "R3" to if (grid) "Row" else "Grid"),
                 )
             }
+            if (introShowing) SystemIntro(system, env) { introShowing = false }
         }
     }
 }
@@ -174,7 +177,7 @@ private fun Info(game: GameEntity, system: GameSystem, onPlay: (GameEntity) -> U
 }
 
 @Composable
-private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Filter, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit) {
+private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Any, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit) {
     val first = remember(filter) { FocusRequester() }
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)
     LaunchedEffect(filter, games.isNotEmpty()) { runCatching { first.requestFocus() } }
@@ -197,7 +200,7 @@ private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Filter
 }
 
 @Composable
-private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Filter, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit, modifier: Modifier) {
+private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Any, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit, modifier: Modifier) {
     val c = Eclipse.colors
     val first = remember(filter) { FocusRequester() }
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)

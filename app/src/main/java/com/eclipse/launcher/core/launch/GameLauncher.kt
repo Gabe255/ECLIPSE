@@ -1,89 +1,163 @@
 package com.eclipse.launcher.core.launch
 
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.eclipse.launcher.core.data.GameEntity
 
 /**
- * How a specific emulator wants to receive a game. Every profile is marked [verified] = false until it
- * has been tested on a real device; the UI shows that honestly.
+ * One way to start a game: an emulator app plus the exact intent it expects. The table in
+ * assets/emulators/commands.tsv is derived from ES-DE's Android configuration (MIT licence, see
+ * assets/licenses/ES-DE-LICENSE.txt), which documents how each emulator wants to be launched.
  */
-data class EmulatorProfile(
-    val packageName: String,
-    val label: String,
-    val systems: Set<String>,
-    val verified: Boolean = false,
-    val activity: String? = null,
-)
+data class LaunchCommand(val systemId: String, val label: String, val components: List<String>, val args: String) {
+    val standalone: Boolean get() = label.endsWith("(Standalone)")
+    /** "Dolphin", "Eden", or "RetroArch · Genesis Plus GX" for RetroArch cores. */
+    val displayName: String get() = if (standalone) label.removeSuffix(" (Standalone)") else "RetroArch · $label"
+    val id: String get() = "$systemId|$label"
+}
 
-object EmulatorProfiles {
-    val known = listOf(
-        EmulatorProfile("org.ppsspp.ppsspp", "PPSSPP", setOf("psp")),
-        EmulatorProfile("org.ppsspp.ppssppgold", "PPSSPP Gold", setOf("psp")),
-        EmulatorProfile("com.github.stenzek.duckstation", "DuckStation", setOf("psx")),
-        EmulatorProfile("org.dolphinemu.dolphinemu", "Dolphin", setOf("gc", "wii")),
-        EmulatorProfile("me.magnum.melonds", "melonDS", setOf("nds")),
-        EmulatorProfile("com.swordfish.lemuroid", "Lemuroid", setOf("nes", "snes", "gb", "gbc", "gba", "genesis", "sms", "gg", "n64", "psx", "psp", "nds", "pce", "atari2600", "lynx", "ngp", "ws", "arcade")),
-        EmulatorProfile("xyz.aethersx2.android", "AetherSX2", setOf("ps2")),
-        EmulatorProfile("com.flycast.emulator", "Flycast", setOf("dreamcast", "arcade")),
-        EmulatorProfile("io.github.lime3ds.android", "Lime3DS", setOf("3ds")),
-    )
-
-    fun forSystem(systemId: String) = known.filter { systemId in it.systems }
+/** An emulator that is installed on this device and can run a given system. */
+data class InstalledEmulator(val command: LaunchCommand, val component: ComponentName) {
+    val id get() = command.id
+    val name get() = command.displayName
+    val packageName: String get() = component.packageName
 }
 
 sealed interface LaunchResult {
-    data class Started(val packageName: String?) : LaunchResult
+    data class Started(val emulator: String) : LaunchResult
     data class Failed(val reason: String) : LaunchResult
 }
 
-class GameLauncher(private val context: Context) {
-
-    fun installed(profile: EmulatorProfile): Boolean = runCatching {
-        context.packageManager.getPackageInfo(profile.packageName, 0); true
-    }.getOrDefault(false)
-
-    fun installedFor(systemId: String) = EmulatorProfiles.forSystem(systemId).filter(::installed)
-
-    /**
-     * Opens the game in the chosen emulator with a temporary read grant. With no emulator chosen,
-     * Android's own chooser lists every app that says it can open the file.
-     */
-    fun launch(game: GameEntity, packageName: String?): LaunchResult {
-        val uri = Uri.parse(game.uri)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mimeFor(game.fileName))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            clipData = ClipData.newRawUri(game.title, uri)
-            if (packageName != null) setPackage(packageName)
-        }
-        return try {
-            if (packageName != null) {
-                if (intent.resolveActivity(context.packageManager) == null) {
-                    return LaunchResult.Failed("This emulator doesn't accept this file type through Android. Try another emulator for this game.")
-                }
-                context.grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(intent)
-            } else {
-                val generic = Intent(intent).apply { setDataAndType(uri, "*/*") }
-                val chooser = Intent.createChooser(generic, "Open ${game.title} with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (context.packageManager.queryIntentActivities(generic, PackageManager.MATCH_DEFAULT_ONLY).isEmpty()) {
-                    return LaunchResult.Failed("No installed app can open this game. Install an emulator for this system first.")
-                }
-                context.startActivity(chooser)
-            }
-            LaunchResult.Started(packageName)
-        } catch (e: SecurityException) {
-            LaunchResult.Failed("ECLIPSE lost access to this game's folder. Re-add the folder in Settings → Library.")
-        } catch (e: Exception) {
-            LaunchResult.Failed("The emulator couldn't be opened: ${e.message ?: "unknown error"}")
+class EmulatorCatalog(private val context: Context) {
+    val commands: List<LaunchCommand> by lazy {
+        context.assets.open("emulators/commands.tsv").bufferedReader().useLines { lines ->
+            lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { line ->
+                val p = line.split('\t')
+                if (p.size < 4) null else LaunchCommand(p[0], p[1], p[2].split(','), p[3])
+            }.toList()
         }
     }
 
-    private fun mimeFor(name: String) =
-        android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-            ?: "application/octet-stream"
+    private val installedPackages = HashMap<String, Boolean>()
+
+    fun forget() = synchronized(installedPackages) { installedPackages.clear() }
+
+    private fun isInstalled(pkg: String): Boolean = synchronized(installedPackages) {
+        installedPackages.getOrPut(pkg) { runCatching { context.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false) }
+    }
+
+    /** Installed emulators for a system: standalone apps first (in ES-DE's recommended order), then RetroArch cores. */
+    fun installedFor(systemId: String): List<InstalledEmulator> =
+        commands.filter { it.systemId == systemId }
+            .mapNotNull { cmd -> cmd.components.firstOrNull { isInstalled(it.substringBefore('/')) }?.let { InstalledEmulator(cmd, component(it)) } }
+            .sortedBy { if (it.command.standalone) 0 else 1 }
+
+    /** Names of emulators that would work for a system, for "install one of these" hints. */
+    fun suggestionsFor(systemId: String): List<String> =
+        commands.filter { it.systemId == systemId && it.standalone }.map { it.displayName }.distinct().take(4)
+            .ifEmpty { if (commands.any { it.systemId == systemId }) listOf("RetroArch") else emptyList() }
+
+    private fun component(entry: String): ComponentName {
+        val pkg = entry.substringBefore('/')
+        val cls = entry.substringAfter('/')
+        return ComponentName(pkg, if (cls.startsWith('.')) pkg + cls else cls)
+    }
+}
+
+class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
+
+    /**
+     * Starts [game] with [emulator]. Builds the intent exactly as the emulator expects it: content URIs get a
+     * temporary read grant, file-path arguments are resolved from the storage location of the picked folder.
+     */
+    fun launch(game: GameEntity, emulator: InstalledEmulator): LaunchResult {
+        val intent = try { buildIntent(game, emulator) } catch (e: NeedsPath) {
+            return LaunchResult.Failed("${emulator.name} needs a normal file path, and this game's folder isn't on internal storage or an SD card. Try another emulator or move the folder.")
+        }
+        return try {
+            context.startActivity(intent)
+            LaunchResult.Started(emulator.name)
+        } catch (e: SecurityException) {
+            LaunchResult.Failed("${emulator.name} refused the launch. Open it once by itself, give it storage access, then try again.")
+        } catch (e: Exception) {
+            LaunchResult.Failed("${emulator.name} couldn't be opened: ${e.message ?: "unknown error"}")
+        }
+    }
+
+    private class NeedsPath : Exception()
+
+    fun buildIntent(game: GameEntity, emulator: InstalledEmulator): Intent {
+        val uri = Uri.parse(game.uri)
+        val pkg = emulator.packageName
+        val intent = Intent().setComponent(emulator.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        var grants = false
+        fun value(raw: String): String {
+            var v = raw.trim().removeSurrounding("\"")
+            if (v.contains("%ROMSAF%") || v.contains("%ROMPROVIDER%")) grants = true
+            v = v.replace("%ROMSAF%", game.uri).replace("%ROMPROVIDER%", game.uri)
+            if (v.contains("%ROM%") || v.contains("%ROMPATHRAW%") || v.contains("%GAMEDIRRAW%")) {
+                val path = filePath(uri) ?: throw NeedsPath()
+                v = v.replace("%ROM%", path).replace("%GAMEDIRRAW%", path.substringBeforeLast('/'))
+                    .replace("%ROMPATHRAW%", path.substringBeforeLast('/').substringBeforeLast('/'))
+            }
+            return v.replace("%ANDROIDPACKAGE%", pkg).replace("%INTERNALDATA%", "/data/data").replace("%EXTERNALDATA%", "/storage/emulated/0")
+        }
+        for (token in tokenize(emulator.command.args)) {
+            val key = token.substringBefore('=')
+            val raw = token.substringAfter('=', "")
+            when {
+                token == "%ACTIVITY_CLEAR_TASK%" -> intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                token == "%ACTIVITY_CLEAR_TOP%" -> intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                token == "%ACTIVITY_NO_HISTORY%" -> intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                key == "%ACTION%" -> intent.action = raw
+                key == "%CATEGORY%" -> intent.addCategory(raw)
+                key == "%DATA%" -> intent.data = Uri.parse(value(raw))
+                key.startsWith("%EXTRABOOL_") -> intent.putExtra(key.removePrefix("%EXTRABOOL_").removeSuffix("%"), value(raw) == "true")
+                key.startsWith("%EXTRAARRAY_") -> intent.putExtra(key.removePrefix("%EXTRAARRAY_").removeSuffix("%"), value(raw).split(',').toTypedArray())
+                key.startsWith("%EXTRA_") -> intent.putExtra(key.removePrefix("%EXTRA_").removeSuffix("%"), value(raw))
+            }
+        }
+        if (grants) {
+            intent.clipData = ClipData.newRawUri(game.title, uri)
+            runCatching { context.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        return intent
+    }
+
+    /** Opens an emulator app by itself (used when a game needs setting up inside the emulator first). */
+    fun openApp(pkg: String): Boolean = context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+        runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    } ?: false
+
+    companion object {
+        /** Splits ES-DE arguments on spaces, keeping "quoted values" together. */
+        fun tokenize(args: String): List<String> {
+            val out = ArrayList<String>(); val cur = StringBuilder(); var quoted = false
+            for (ch in args) {
+                when {
+                    ch == '"' -> { quoted = !quoted; cur.append(ch) }
+                    ch == ' ' && !quoted -> { if (cur.isNotEmpty()) out += cur.toString(); cur.clear() }
+                    else -> cur.append(ch)
+                }
+            }
+            if (cur.isNotEmpty()) out += cur.toString()
+            return out
+        }
+
+        /**
+         * Real file path for a document picked through the folder picker, when it lives on internal storage
+         * ("primary:Roms/psx/x.chd") or an SD card ("1234-ABCD:Roms/psx/x.chd"). Null for other providers.
+         */
+        fun filePath(uri: Uri): String? {
+            if (uri.authority != "com.android.externalstorage.documents") return null
+            val id = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
+            val volume = id.substringBefore(':'); val rel = id.substringAfter(':', "")
+            return if (volume == "primary") "/storage/emulated/0/$rel" else "/storage/$volume/$rel"
+        }
+    }
 }

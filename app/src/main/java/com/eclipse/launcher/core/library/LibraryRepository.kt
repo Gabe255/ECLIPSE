@@ -64,16 +64,20 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
                     val existing = db.games().inFolder(src.treeUri).associateBy { it.uri }
                     val batch = ArrayList<GameEntity>(200)
                     var seen = 0
-                    walk(tree) { f ->
-                        seen++
-                        val entity = classify(f, src.treeUri, start, existing[f.uri])
-                        if (entity != null) {
-                            if (existing[f.uri] == null) added++
-                            batch += entity; found++
-                            if (batch.size >= 200) { db.games().upsert(batch); batch.clear() }
-                        }
-                        if (seen % 50 == 0) _scan.value = ScanState.Running(src.label, seen, found)
+                    suspend fun keep(entity: GameEntity?) {
+                        if (entity == null) return
+                        if (existing[entity.uri] == null) added++
+                        batch += entity; found++
+                        if (batch.size >= 200) { db.games().upsert(batch); batch.clear() }
                     }
+                    walk(tree, src.label,
+                        onFile = { f, siblings ->
+                            seen++
+                            keep(classify(f, src.treeUri, start, existing[f.uri], siblings))
+                            if (seen % 100 == 0) _scan.value = ScanState.Running(src.label, seen, found)
+                        },
+                        onGameFolder = { f, system -> seen++; keep(gameFolder(f, system, src.treeUri, start, existing[f.uri])) },
+                    )
                     if (batch.isNotEmpty()) db.games().upsert(batch)
                     removed += db.games().removeMissing(src.treeUri, start)
                     db.sources().upsert(src.copy(lastScanAt = start, lastScanCount = found, lastScanError = null))
@@ -89,18 +93,34 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         }
     }
 
-    /** Builds a row for a file, or null if it is not a game ECLIPSE can place on a system. */
-    fun classify(f: FoundFile, folder: String, now: Long, old: GameEntity?): GameEntity? {
+    /**
+     * Builds a row for a file, or null if it is not a game. Inside a system folder only that system's formats count;
+     * elsewhere only formats unique to one system do. [siblings] are the lower-case names in the same folder, used
+     * to skip data tracks (.bin next to a .cue) and single discs that a .m3u playlist already covers.
+     */
+    fun classify(f: FoundFile, folder: String, now: Long, old: GameEntity?, siblings: Set<String> = emptySet()): GameEntity? {
         val ext = f.name.substringAfterLast('.', "").lowercase()
-        if (ext.isEmpty() || !SystemCatalog.isGameFile(ext)) return null
-        val system = f.parents.asReversed().firstNotNullOfOrNull { SystemCatalog.forFolder(it) }
-            ?: SystemCatalog.forExtension(ext) ?: return null
-        // .bin/.img next to a .cue are the cue's data tracks, not separate games
-        if (ext in setOf("bin", "img") && f.name.contains("(Track", true)) return null
-        val parsed = TitleCleaner.parse(f.name)
+        if (ext.isEmpty() || f.name.startsWith('.')) return null
+        val inFolder = f.parents.asReversed().firstNotNullOfOrNull { SystemCatalog.forFolder(it) }
+        val system = if (inFolder != null) { if (!SystemCatalog.accepts(inFolder, ext)) return null; inFolder }
+            else SystemCatalog.forExtension(ext) ?: return null
+        val lower = f.name.lowercase()
+        if (ext in TRACKS && (lower.contains("(track") || siblings.any { s -> SHEETS.any { s.endsWith(".$it") } })) return null
+        if (ext in DISCS && lower.contains("(disc") && siblings.any { it.endsWith(".m3u") }) return null
+        // Extracted Xbox 360 games: name the game after its folder, not "default"
+        val shownName = if (lower == "default.xex") (f.parents.lastOrNull() ?: f.name) else f.name
+        return entity(f.uri, system, shownName, f.name, f.size, folder, now, old)
+    }
+
+    /** A game that is a whole folder (PS3 folder games, extracted Wii U and Xbox 360 games). */
+    fun gameFolder(f: FoundFile, system: GameSystem, folder: String, now: Long, old: GameEntity?): GameEntity =
+        entity(f.uri, system, f.name, f.name, 0, folder, now, old)
+
+    private fun entity(uri: String, system: GameSystem, shownName: String, fileName: String, size: Long, folder: String, now: Long, old: GameEntity?): GameEntity {
+        val parsed = TitleCleaner.parse(shownName)
         return GameEntity(
-            uri = f.uri, systemId = system.id, title = parsed.title, titleKey = TitleCleaner.key(parsed.title),
-            fileName = f.name, region = parsed.region, sizeBytes = f.size, folderUri = folder,
+            uri = uri, systemId = system.id, title = parsed.title, titleKey = TitleCleaner.key(parsed.title),
+            fileName = fileName, region = parsed.region, sizeBytes = size, folderUri = folder,
             addedAt = old?.addedAt ?: now, lastSeenAt = now,
             favorite = old?.favorite ?: false, hidden = old?.hidden ?: false, launchCount = old?.launchCount ?: 0,
             lastPlayedAt = old?.lastPlayedAt, coverPath = old?.coverPath, heroPath = old?.heroPath,
@@ -108,31 +128,77 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         )
     }
 
-    /** Iterative SAF tree walk using DocumentsContract queries (much faster than DocumentFile). */
-    private suspend fun walk(tree: Uri, onFile: suspend (FoundFile) -> Unit) {
-        val resolver = context.contentResolver
-        val rootId = DocumentsContract.getTreeDocumentId(tree)
-        val stack = ArrayDeque<Pair<String, List<String>>>()
-        stack.add(rootId to emptyList())
+    private data class Child(val id: String, val name: String, val dir: Boolean, val size: Long)
+
+    private fun children(tree: Uri, docId: String): List<Child> {
         val cols = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
         )
+        val out = ArrayList<Child>()
+        context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId), cols, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                out += Child(c.getString(0), name, c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR, c.getLong(3))
+            }
+        }
+        return out
+    }
+
+    /** Is this folder itself one game? Only checked inside the systems that use folder games. */
+    private fun folderGame(tree: Uri, dir: Child, context: GameSystem?): GameSystem? {
+        val lower = dir.name.lowercase()
+        if (lower.endsWith(".ps3")) return SystemCatalog.byId("ps3")
+        if (context?.id !in FOLDER_GAME_SYSTEMS) return null
+        val inside = children(tree, dir.id).map { it.name.lowercase() }.toSet()
+        return when (context?.id) {
+            "ps3" -> if (inside.any { it == "ps3_game" || it == "param.sfo" || it == "usrdir" }) context else null
+            "wiiu" -> if ("code" in inside && "content" in inside) context else null
+            "xbox360" -> null // extracted 360 games are found through their default.xex file
+            else -> null
+        }
+    }
+
+    /**
+     * Folder-by-folder walk with DocumentsContract queries (much faster than DocumentFile). Skips hidden folders,
+     * emulator data folders (NAND, shader caches, saves...) and artwork folders, and stops at a sensible depth.
+     */
+    private suspend fun walk(
+        tree: Uri,
+        rootName: String,
+        onFile: suspend (FoundFile, Set<String>) -> Unit,
+        onGameFolder: suspend (FoundFile, GameSystem) -> Unit,
+    ) {
+        val stack = ArrayDeque<Pair<String, List<String>>>()
+        stack.add(DocumentsContract.getTreeDocumentId(tree) to listOf(rootName.substringAfterLast('/')))
         while (stack.isNotEmpty()) {
             yield() // cancellable
-            val (docId, parents) = stack.removeLast()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
-            resolver.query(children, cols, null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0); val name = c.getString(1) ?: continue
-                    if (name.startsWith('.')) continue
-                    if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (parents.size < 8) stack.add(id to (parents + name))
-                    } else {
-                        onFile(FoundFile(DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), name, c.getLong(3), parents))
-                    }
+            val (docId, path) = stack.removeLast()
+            val kids = children(tree, docId)
+            val names = kids.mapTo(HashSet()) { it.name.lowercase() }
+            val system = path.asReversed().firstNotNullOfOrNull { SystemCatalog.forFolder(it) }
+            for (k in kids) {
+                if (k.name.startsWith('.')) continue
+                val uri = DocumentsContract.buildDocumentUriUsingTree(tree, k.id).toString()
+                if (k.dir) {
+                    if (SystemCatalog.forFolder(k.name) == null && norm(k.name) in SKIP) continue
+                    val game = folderGame(tree, k, system)
+                    if (game != null) { onGameFolder(FoundFile(uri, k.name, 0, path), game); continue }
+                    if (path.size < MAX_DEPTH) stack.add(k.id to (path + k.name))
+                } else {
+                    onFile(FoundFile(uri, k.name, k.size, path), names)
                 }
             }
         }
+    }
+
+    private companion object {
+        const val MAX_DEPTH = 7
+        val TRACKS = setOf("bin", "img", "raw", "ecm")
+        val SHEETS = setOf("cue", "gdi", "ccd", "toc", "m3u", "mds")
+        val DISCS = setOf("cue", "chd", "iso", "ccd", "gdi", "cdi", "pbp", "cso")
+        val FOLDER_GAME_SYSTEMS = setOf("ps3", "wiiu", "xbox360")
+        fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
+        val SKIP = SystemCatalog.skipFolders.mapTo(HashSet()) { norm(it) }
     }
 }

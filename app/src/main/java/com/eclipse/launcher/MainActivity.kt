@@ -43,6 +43,7 @@ import java.net.URLEncoder
 
 class MainActivity : ComponentActivity() {
     private val actions = MutableSharedFlow<UiAction>(extraBufferCapacity = 8)
+    private val sounds by lazy { com.eclipse.launcher.core.design.UiSounds(this) }
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.addSource(uri)
@@ -58,12 +59,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The startup animation only plays when ECLIPSE starts fresh, never when Android recreates the screen.
+        val freshStart = savedInstanceState == null
         setContent {
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent   // first frame while settings load: window background shows
+            sounds.enabled = s.uiSounds
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
-                CompositionLocalProvider(LocalUiActions provides actions) {
-                    EclipseNav(vm, s.bootAnimation, actions, onPickFolder = { pickFolder.launch(null) })
+                CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds) {
+                    EclipseNav(vm, s.bootAnimation && freshStart, actions, onPickFolder = { pickFolder.launch(null) })
                 }
             }
         }
@@ -76,6 +80,10 @@ class MainActivity : ComponentActivity() {
 
     /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            (event.keyCode == KeyEvent.KEYCODE_BACK || InputMap.translate(event.keyCode) == KeyEvent.KEYCODE_BACK)) {
+            sounds.play(com.eclipse.launcher.core.design.UiSounds.Kind.BACK)
+        }
         InputMap.translate(event.keyCode)?.let { mapped ->
             return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, mapped, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
         }
@@ -99,7 +107,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     }
     val dash = object : DashboardActions {
         override fun openSystem(id: String) = nav.navigate("system/$id")
-        override fun openGame(uri: String) = nav.navigate("game/${enc(uri)}")
+        override fun openGame(uri: String) { if (uri.startsWith("app:")) vm.launchUri(uri) else nav.navigate("game/${enc(uri)}") }
         override fun launchGame(uri: String) { vm.launchUri(uri) }
         override fun openSettings() = nav.navigate("settings")
         override fun openThemeStudio() = nav.navigate("themes")
@@ -130,14 +138,15 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val sys = SystemCatalog.byId(entry.arguments?.getString("id") ?: "") ?: return@composable
             val games by remember(sys.id) { vm.gamesFor(sys.id) }.collectAsState(emptyList())
             SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
-                onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() })
+                onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() },
+                intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false)
         }
         composable("game/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")
             val game by remember(uri) { vm.game(uri) }.collectAsState(null)
             val g = game ?: return@composable
             val sys = SystemCatalog.byId(g.systemId) ?: return@composable
-            GameDetailScreen(g, sys, remember(sys.id) { vm.emulatorsFor(sys.id) },
+            GameDetailScreen(g, sys, remember(sys.id) { vm.emulatorsFor(sys.id) }, remember(sys.id) { vm.emulatorSuggestions(sys.id) },
                 onPlay = { vm.launch(g) }, onFavorite = { vm.setFavorite(g.uri, it) }, onEmulator = { vm.setEmulator(g.uri, it) },
                 onBack = { nav.popBackStack() })
         }
@@ -150,7 +159,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val s by vm.settings.collectAsState()
             val sources by remember { vm.sources() }.collectAsState(emptyList())
             val scan by vm.scan.collectAsState()
-            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }) }
+            val dashState by vm.dashboard.collectAsState()
+            val rows = remember(dashState?.systems) {
+                dashState?.systems.orEmpty().filter { it.system.id != "android" }
+                    .map { com.eclipse.launcher.feature.settings.EmulatorRow(it.system, vm.emulatorsFor(it.system.id), vm.emulatorSuggestions(it.system.id)) }
+            }
+            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows) }
         }
         composable("themes") {
             val s by vm.settings.collectAsState()

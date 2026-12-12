@@ -56,6 +56,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.eclipse.launcher.core.apps.AppEntry
 import com.eclipse.launcher.core.apps.StreamCatalog
 import com.eclipse.launcher.core.design.ActionPill
+import com.eclipse.launcher.core.design.AppIcon
 import com.eclipse.launcher.core.design.CardTitle
 import com.eclipse.launcher.core.design.Eclipse
 import com.eclipse.launcher.core.design.EclipseSky
@@ -270,16 +271,3 @@ private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: M
     }
 }
 
-/** An installed app's own icon, loaded off the main thread. */
-@Composable
-fun AppIcon(packageName: String, modifier: Modifier) {
-    val ctx = LocalContext.current
-    val icon by produceState<ImageBitmap?>(null, packageName) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { ctx.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap() }.getOrNull()
-        }
-    }
-    val bmp = icon
-    if (bmp != null) Image(bmp, null, modifier.clip(RoundedCornerShape(10.dp)))
-    else Box(modifier.clip(RoundedCornerShape(10.dp)).background(Eclipse.colors.surfaceHigh))
-}

@@ -27,7 +27,7 @@ object StreamCatalog {
     )
 
     /** App-name keywords for builds whose package name differs. */
-    val keywords = listOf("chiaki", "remote play", "moonlight", "steam link", "xcloud", "greenlight")
+    val keywords = listOf("chiaki", "remote play", "moonlight", "steam link", "xcloud", "greenlight", "pxplay", "psplay", "xbplay", "asobi", "artemis")
 }
 
 class AppsRepository(private val context: Context) {
@@ -51,6 +51,15 @@ class AppsRepository(private val context: Context) {
         val extra = all.filter { a -> a.packageName !in knownPkgs && StreamCatalog.keywords.any { a.label.contains(it, ignoreCase = true) } }
             .map { it.copy(note = "Streaming app") }
         return (known + extra).distinctBy { it.packageName }
+    }
+
+    /** Installed Android games (apps that mark themselves as games), for the Android system. */
+    fun games(all: List<AppEntry> = launchable()): List<AppEntry> = all.filter { a ->
+        runCatching {
+            val info = pm.getApplicationInfo(a.packageName, 0)
+            @Suppress("DEPRECATION")
+            info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
+        }.getOrDefault(false)
     }
 
     fun launch(packageName: String): Boolean {

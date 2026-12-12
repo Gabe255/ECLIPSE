@@ -45,7 +45,10 @@ import com.eclipse.launcher.core.library.SystemCatalog
 import com.eclipse.launcher.core.settings.EclipseSettings
 import com.eclipse.launcher.feature.dashboard.Dashboards
 
-private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), CONTROLS("Controls"), ABOUT("About") }
+private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), EMULATORS("Emulators"), CONTROLS("Controls"), ABOUT("About") }
+
+/** One line of the Emulators page: a system you have games for, and the emulators installed for it. */
+data class EmulatorRow(val system: com.eclipse.launcher.core.library.GameSystem, val installed: List<com.eclipse.launcher.core.launch.InstalledEmulator>, val suggestions: List<String>)
 
 /** Settings: categories on the left, one category's options on the right. */
 @Composable
@@ -59,6 +62,7 @@ fun SettingsScreen(
     onRescan: () -> Unit,
     onThemeStudio: () -> Unit,
     onBack: () -> Unit,
+    emulatorRows: List<EmulatorRow> = emptyList(),
 ) {
     var section by remember { mutableStateOf(Section.APPEARANCE) }
     val c = Eclipse.colors
@@ -83,7 +87,9 @@ fun SettingsScreen(
                     Section.APPEARANCE -> {
                         item { Choice("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
                         item { Toggle("Reduce motion", "Turns off zooms, fades and slides.", settings.reducedMotion) { v -> onChange { it.copy(reducedMotion = v) } } }
-                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app opens.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
+                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts fresh.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
+                        item { Toggle("System intros", "A short intro in each system's colours when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
                         item { EclipseButton("Open Theme Studio", onThemeStudio, primary = true) }
                     }
                     Section.HOME -> {
@@ -120,8 +126,26 @@ fun SettingsScreen(
                         }
                         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { EclipseButton("Add game folder", onAddFolder, primary = true); EclipseButton("Rescan", onRescan) } }
                     }
+                    Section.EMULATORS -> {
+                        item { Text("ECLIPSE finds the emulators you have installed. Pick which one each system uses; a game can still override it in its details.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
+                        if (emulatorRows.isEmpty()) item { Text("Add a game folder first. Systems you have games for show up here.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
+                        items(emulatorRows, key = { it.system.id }) { row ->
+                            if (row.installed.isEmpty()) {
+                                Column {
+                                    Eyebrow(row.system.name)
+                                    Text(if (row.suggestions.isEmpty()) "No Android emulator known for this system yet." else "Not installed. Try: ${row.suggestions.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodyMedium, color = c.warning)
+                                }
+                            } else {
+                                val chosen = settings.emulatorChoice[row.system.id]?.takeIf { id -> row.installed.any { it.id == id } } ?: row.installed.first().id
+                                Choice(row.system.name, row.installed.map { it.id to it.name }, chosen) { id ->
+                                    onChange { st -> st.copy(emulatorChoice = st.emulatorChoice + (row.system.id to id)) }
+                                }
+                            }
+                        }
+                    }
                     Section.CONTROLS -> {
-                        item { Text("D-pad / left stick: move   ·   A: open   ·   B: back   ·   L3: switch Home layout   ·   START: settings", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
+                        item { Text("D-pad / left stick: move   ·   A: open   ·   B: back   ·   L1/R1: tabs and filters   ·   R3: row or grid   ·   START: settings", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
                         item { Text("Button remapping and the Controller Hub come in a later milestone.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
                     }
                     Section.ABOUT -> {

@@ -1,6 +1,17 @@
 package com.eclipse.launcher.core.design
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,7 +43,13 @@ import kotlin.math.abs
 fun GameCover(game: GameEntity, system: GameSystem?, modifier: Modifier = Modifier, titleSize: TextUnit = 18.sp) {
     val path = game.coverPath
     Box(modifier) {
-        if (path != null) {
+        if (game.uri.startsWith("app:")) {
+            // Android games: the app's own icon on a soft panel in the system colour
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2F6B4A), Color(0xFF173726)), Offset.Zero, Offset.Infinite)))
+            AppIcon(game.fileName, Modifier.align(Alignment.Center).fillMaxSize(0.46f))
+            Text(game.title, style = CardTitle.copy(fontSize = titleSize * 0.8f, lineHeight = titleSize * 0.8f), color = Color.White, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+        } else if (path != null) {
             AsyncImage(model = File(path), contentDescription = game.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             val color = remember(game.titleKey, system?.id) { placeholderColor(system?.tint ?: Color(0xFF5A5F73), game.titleKey) }
@@ -60,4 +77,18 @@ fun placeholderColor(base: Color, key: String): Color {
 /** How a game "feels": shown on details and the cinematic system page. Only real data. */
 fun relativeTime(ms: Long?): String? = ms?.let {
     android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+}
+
+/** An installed app's own icon, loaded off the main thread. */
+@Composable
+fun AppIcon(packageName: String, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val icon by produceState<ImageBitmap?>(null, packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { ctx.packageManager.getApplicationIcon(packageName).toBitmap(192, 192).asImageBitmap() }.getOrNull()
+        }
+    }
+    val bmp = icon
+    if (bmp != null) Image(bmp, null, modifier.clip(RoundedCornerShape(10.dp)))
+    else Box(modifier.clip(RoundedCornerShape(10.dp)).background(Eclipse.colors.surfaceHigh))
 }

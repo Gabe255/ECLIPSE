@@ -67,6 +67,6 @@ class ScreenshotTest {
         val games = listOf("Lantern Road", "Cloud Post", "Puzzle Cafe", "Garden Guard", "Doodle Hero", "Coin Comet", "Deep Blue Diver", "Mint Mystery", "Fox Trails").map { game(it, "nds") }
         shot("system_nds") { SystemScreen(SystemCatalog.byId("nds")!!, games, {}, {}, { _, _ -> }, {}) }
     }
-    @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), {}, {}, {}, {}) } }
+    @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
     @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
 }
