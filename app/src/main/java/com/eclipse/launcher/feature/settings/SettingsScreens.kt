@@ -278,7 +278,7 @@ fun SteamGridKey(has: Boolean, onSave: (String?) -> Unit) {
     val c = Eclipse.colors
     var text by remember { mutableStateOf("") }
     Column {
-        Eyebrow("SteamGridDB (optional)")
+        Eyebrow("SteamGridDB · extra art")
         Text(if (has) "Key saved (stored encrypted on this device). Used for Switch covers, missing covers and wide hero banners."
             else "Add your own free key for Switch covers and wide hero banners: on steamgriddb.com sign in, open Preferences → API, and copy the key.",
             style = MaterialTheme.typography.bodyLarge, color = c.textDim)

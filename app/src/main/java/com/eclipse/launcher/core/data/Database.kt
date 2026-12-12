@@ -110,6 +110,11 @@ interface GameDao {
     @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), artCheckedAt = :at WHERE uri = :uri")
     suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long)
 
+    /** One game per system to represent it on Home: the last one played there, else one with art. */
+    @Query("""SELECT * FROM games g WHERE g.uri = (SELECT h.uri FROM games h WHERE h.systemId = g.systemId AND h.hidden = 0
+        ORDER BY (h.lastPlayedAt IS NULL), h.lastPlayedAt DESC, (h.heroPath IS NULL AND h.coverPath IS NULL), h.titleKey LIMIT 1)""")
+    fun systemFaces(): Flow<List<GameEntity>>
+
     @Query("UPDATE games SET coverPath = NULL, heroPath = NULL, artCheckedAt = NULL WHERE uri = :uri")
     suspend fun clearArt(uri: String)
 

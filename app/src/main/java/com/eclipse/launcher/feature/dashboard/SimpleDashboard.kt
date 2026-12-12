@@ -57,8 +57,8 @@ object SimpleDashboard : DashboardPreset {
             val c = Eclipse.colors
             val bg = if (dark) Color(0xFF2D2D2D) else Color(0xFFEBEBEB)
             val fg = if (dark) Color.White else Color(0xFF2D2D2D)
-            val games = (state.recentlyPlayed + state.recentlyAdded).distinctBy { it.uri }.take(12)
-            val items: List<HomeItem> = games.map { HomeItem.Game(it) } + state.systems.map { HomeItem.System(it) }
+            // Like the console: the game you last played first, then your systems
+            val items: List<HomeItem> = listOfNotNull(state.recentlyPlayed.firstOrNull()?.let { HomeItem.Game(it) }) + state.systems.map { HomeItem.System(it) }
             var focusedKey by rememberSaveable { mutableStateOf(items.firstOrNull()?.key) }
             val focused = items.firstOrNull { it.key == focusedKey }
             val first = remember { FocusRequester() }
@@ -69,7 +69,9 @@ object SimpleDashboard : DashboardPreset {
                     state.systems.take(4).forEach { t ->
                         Tile({ actions.openSystem(t.system.id) }, Modifier.padding(end = 6.dp).size(46.dp), radius = 20.dp, gap = 2.dp, lift = 1.06f, ring = teal, ringWidth = 3.dp) {
                             Box(Modifier.fillMaxSize().background(t.system.tint), contentAlignment = Alignment.Center) {
-                                Text(t.system.short.take(4), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                val art = t.face?.coverPath
+                                if (art != null) coil.compose.AsyncImage(java.io.File(art), t.system.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Text(t.system.name.take(1), style = MaterialTheme.typography.titleMedium, color = Color.White)
                             }
                         }
                     }

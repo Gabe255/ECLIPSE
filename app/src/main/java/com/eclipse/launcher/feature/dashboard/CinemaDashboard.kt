@@ -77,7 +77,7 @@ object CinemaDashboard : DashboardPreset {
             shortcuts(actions, c).drop(1)
         var focusedKey by rememberSaveable(tab) { mutableStateOf(items.firstOrNull()?.key) }
         val focused = items.firstOrNull { it.key == focusedKey } ?: items.firstOrNull()
-        val game = (focused as? HomeItem.Game)?.game
+        val game = (focused as? HomeItem.Game)?.game ?: (focused as? HomeItem.System)?.tile?.face
         Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
             GameBackdrop(game, Modifier.fillMaxSize(), Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.3f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.9f)))
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.55f to Color.Transparent)))
@@ -177,8 +177,14 @@ fun ItemFace(item: HomeItem, round: Boolean = false) {
     when (item) {
         is HomeItem.Game -> GameCover(item.game, SystemCatalog.byId(item.game.systemId), Modifier.fillMaxSize(), titleSize = 13.sp)
         is HomeItem.System -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(item.tile.system.tint, androidx.compose.ui.graphics.lerp(item.tile.system.tint, Color.Black, 0.3f))))) {
-            Text(item.tile.system.short, style = com.eclipse.launcher.core.design.CardTitle.copy(fontSize = 20.sp), color = Color.White, maxLines = 2,
-                modifier = Modifier.align(Alignment.Center).padding(6.dp))
+            val art = item.tile.face?.coverPath ?: item.tile.face?.heroPath
+            if (art != null) {
+                coil.compose.AsyncImage(java.io.File(art), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+            }
+            Text(item.tile.system.name, style = com.eclipse.launcher.core.design.CardTitle.copy(fontSize = if (round) 13.sp else 16.sp, lineHeight = if (round) 14.sp else 17.sp), color = Color.White, maxLines = 3,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.align(if (art != null) Alignment.BottomCenter else Alignment.Center).padding(8.dp))
         }
         is HomeItem.Shortcut -> Box(Modifier.fillMaxSize().background(item.color), contentAlignment = Alignment.Center) {
             Icon(item.icon, item.label, tint = Color.White, modifier = Modifier.size(34.dp))

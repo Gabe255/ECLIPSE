@@ -44,7 +44,9 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         runCatching {
             app.emulators.forget()
             val all = app.apps.launchable()
-            appLists.value = AppLists(all, app.apps.streaming(all), app.apps.games(all), app.apps.media(all))
+            val streaming = app.apps.streaming(all)
+            val emulatorPkgs = app.emulators.knownPackages()
+            appLists.value = AppLists(all, streaming, app.apps.games(all, emulatorPkgs + streaming.map { it.packageName }), app.apps.media(all))
         }
     }
 
@@ -127,7 +129,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         games.systemCounts(),
         games.recentlyPlayed(12),
         games.recentlyAdded(12),
-        combine(games.favorites(), app.db.sources().all(), app.settings.settings, app.library.scan) { f, s, st, sc -> Quad(f, s.isNotEmpty(), st, sc) },
+        combine(games.favorites(), app.db.sources().all(), app.settings.settings, app.library.scan, games.systemFaces()) { f, s, st, sc, faces -> Quad(f, s.isNotEmpty(), st, sc, faces.associateBy { it.systemId }) },
         appLists,
     ) { counts, recent, added, q, apps ->
         val settings = q.settings
@@ -138,7 +140,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         val tiles = ordered
             .filter { it.id !in settings.hiddenSystems }
             .filter { settings.showEmptySystems || (countMap[it.id] ?: 0) > 0 }
-            .map { SystemTile(it, countMap[it.id] ?: 0) }
+            .map { SystemTile(it, countMap[it.id] ?: 0, q.faces[it.id]) }
         DashboardState(
             systems = tiles,
             continuePlaying = recent.firstOrNull(),
@@ -155,7 +157,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private data class Quad(val favorites: List<GameEntity>, val hasSources: Boolean, val settings: EclipseSettings, val scan: ScanState)
+    private data class Quad(val favorites: List<GameEntity>, val hasSources: Boolean, val settings: EclipseSettings, val scan: ScanState, val faces: Map<String, GameEntity>)
 
     fun gamesFor(systemId: String): Flow<List<GameEntity>> =
         if (systemId == ANDROID) appLists.map { l -> l.games.map(::androidGame) } else games.forSystem(systemId)

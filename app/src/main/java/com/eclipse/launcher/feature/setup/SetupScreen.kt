@@ -65,7 +65,7 @@ fun SetupScreen(
             }
             item {
                 Step("2", "Data folder", dataFolderLabel?.let { "✓ $it" }
-                    ?: "Optional. A folder where ECLIPSE keeps a copy of cover art and backups, so they survive reinstalling. An empty folder named ECLIPSE works well.")
+                    ?: "Not required. A folder where ECLIPSE keeps a copy of cover art and backups, so they survive reinstalling. An empty folder named ECLIPSE works well.")
                 Spacer(Modifier.height(8.dp))
                 EclipseButton(if (dataFolderLabel == null) "Choose data folder" else "Change", onChooseDataFolder)
             }

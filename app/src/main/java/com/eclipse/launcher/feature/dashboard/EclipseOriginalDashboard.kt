@@ -110,7 +110,8 @@ object EclipseOriginalDashboard : DashboardPreset {
         }
         val tint = SystemCatalog.byId(focusedSystem ?: "")?.tint
         Box(Modifier.fillMaxSize().background(c.space)) {
-            val featured = state.featured
+            val focusedTile = state.systems.firstOrNull { it.system.id == focusedSystem }
+            val featured = focusedTile?.face ?: state.featured
             if (tab == 0 && featured != null && (featured.heroPath != null || featured.coverPath != null)) HeroBackdrop(featured, c.space)
             else EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
             Column(Modifier.fillMaxSize()) {
@@ -118,7 +119,7 @@ object EclipseOriginalDashboard : DashboardPreset {
                     TopIcon("Watch", actions::openEntertainment); TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
                 })
                 when (tab) {
-                    0 -> HomeTab(state, actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f))
+                    0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile)
                     1 -> AppsTab(
                         state.streamApps, actions, Modifier.weight(1f), stream = true,
                         empty = "No streaming apps found. Install one and it shows up here:\n" +
@@ -145,10 +146,10 @@ private fun TopIcon(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId: String?, onFocus: (String) -> Unit, modifier: Modifier) {
+private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId: String?, onFocus: (String) -> Unit, modifier: Modifier, tile: SystemTile? = null) {
     val c = Eclipse.colors
     Column(modifier.fillMaxWidth()) {
-        Hero(state, actions, Modifier.padding(start = 40.dp, top = 30.dp, end = 40.dp))
+        Hero(state, actions, Modifier.padding(start = 40.dp, top = 30.dp, end = 40.dp), tile)
         Spacer(Modifier.weight(1f))
         if (state.systems.isEmpty()) {
             Text(
@@ -169,7 +170,7 @@ private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId:
 }
 
 @Composable
-private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Modifier) {
+private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Modifier, tile: SystemTile? = null) {
     val c = Eclipse.colors
     val g = state.featured
     val total = state.systems.sumOf { it.gameCount }
@@ -184,7 +185,11 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
             when {
                 g != null -> {
                     val sys = (SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()
-                    eyebrow = if (g.lastPlayedAt != null) "JUMP BACK IN  ·  $sys" else "NEW IN YOUR LIBRARY  ·  $sys"
+                    eyebrow = when {
+                        tile != null -> "$sys  ·  ${tile.gameCount} ${if (tile.gameCount == 1) "GAME" else "GAMES"}"
+                        g.lastPlayedAt != null -> "JUMP BACK IN  ·  $sys"
+                        else -> "NEW IN YOUR LIBRARY  ·  $sys"
+                    }
                     title = g.title
                     meta = if (g.lastPlayedAt == null) "Added ${relativeTime(g.addedAt) ?: "recently"}"
                         else listOfNotNull(relativeTime(g.lastPlayedAt)?.let { "Last played $it" }, playTimeText(g.playSeconds)?.let { "$it played" }).joinToString("  ·  ")
@@ -305,7 +310,11 @@ private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (
 private fun SystemFace(t: SystemTile) {
     val base = t.system.tint
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(base, lerp(base, Color.Black, 0.22f))))) {
-        Text(t.system.short, style = CardTitle, color = Color.White, modifier = Modifier.padding(start = 14.dp, top = 10.dp))
+        val art = t.face?.heroPath ?: t.face?.coverPath
+        if (art != null) {
+            coil.compose.AsyncImage(java.io.File(art), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+        }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 10.dp, end = 12.dp)) {
             Text(t.system.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${t.gameCount} ${if (t.gameCount == 1) "game" else "games"}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))

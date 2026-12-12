@@ -37,7 +37,7 @@ object SystemCatalog {
         sys("gba", "Game Boy Advance", "GBA", "Nintendo", 2001, 0xFF7E6BE0, "gba,agb,zip,7z", "gba,gameboyadvance"),
         sys("nds", "Nintendo DS", "NDS", "Nintendo", 2004, 0xFFB0B7C6, "nds,dsi,ids,zip,7z", "nds,ds"),
         sys("3ds", "Nintendo 3DS", "3DS", "Nintendo", 2011, 0xFF4FB3D9, "3ds,cia,cci,cxi,3dsx,z3dsx,zcci,zcxi", "3ds,n3ds"),
-        sys("switch", "Nintendo Switch", "NSW", "Nintendo", 2017, 0xFF5AA9E6, "nsp,xci,nsz,xcz", "switch,nsw"),
+        sys("switch", "Nintendo Switch", "Switch", "Nintendo", 2017, 0xFF5AA9E6, "nsp,xci,nsz,xcz", "switch,nsw"),
         sys("psx", "PlayStation", "PS1", "Sony", 1994, 0xFF8E9AAF, "cue,chd,pbp,m3u,ccd,ecm,iso,bin,img,mdf", "psx,ps1,playstation"),
         sys("ps2", "PlayStation 2", "PS2", "Sony", 2000, 0xFF4F6BD9, "iso,chd,cso,ciso,gz,bin,img,mdf,nrg,isz,m3u", "ps2,playstation2"),
         sys("ps3", "PlayStation 3", "PS3", "Sony", 2006, 0xFF3D4E8C, "iso", "ps3,playstation3"),

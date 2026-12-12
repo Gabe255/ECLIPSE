@@ -90,7 +90,7 @@ class AppsRepository(private val context: Context) {
     }
 
     /** Installed Android games (apps that mark themselves as games), for the Android system. */
-    fun games(all: List<AppEntry> = launchable()): List<AppEntry> = all.filter { a ->
+    fun games(all: List<AppEntry> = launchable(), exclude: Set<String> = emptySet()): List<AppEntry> = all.filter { a -> a.packageName !in exclude && !looksLikeTool(a) }.filter { a ->
         runCatching {
             val info = pm.getApplicationInfo(a.packageName, 0)
             @Suppress("DEPRECATION")
@@ -117,6 +117,13 @@ class AppsRepository(private val context: Context) {
 
     /** A TV-style banner if the app has one (many streaming apps do), else null. */
     fun banner(packageName: String): android.graphics.drawable.Drawable? = runCatching { pm.getApplicationBanner(packageName) }.getOrNull()
+
+    /** Emulators, frontends and game utilities often call themselves games; these words give them away. */
+    private fun looksLikeTool(a: AppEntry): Boolean {
+        val l = a.label.lowercase(); val p = a.packageName.lowercase()
+        return listOf("emulator", "retroarch", "launcher", "frontend", "controller", "mapper", "keymapper", "remote", "stream", "store", "daijisho", "es-de", "cocoon", "beacon", "pegasus", "obtainium", "firmware", "bios")
+            .any { it in l || p.contains(it.replace("-", "")) }
+    }
 
     fun launch(packageName: String): Boolean {
         val intent = pm.getLaunchIntentForPackage(packageName) ?: return false

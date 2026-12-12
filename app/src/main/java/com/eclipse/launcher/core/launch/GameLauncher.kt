@@ -44,6 +44,9 @@ class EmulatorCatalog(private val context: Context) {
 
     private val installedPackages = HashMap<String, Boolean>()
 
+    /** Every package ECLIPSE knows as an emulator (from the launch commands), so they're never listed as Android games. */
+    fun knownPackages(): Set<String> = commands.flatMap { c -> c.components.map { it.substringBefore('/') } }.toSet()
+
     fun forget() = synchronized(installedPackages) { installedPackages.clear() }
 
     private fun isInstalled(pkg: String): Boolean = synchronized(installedPackages) {

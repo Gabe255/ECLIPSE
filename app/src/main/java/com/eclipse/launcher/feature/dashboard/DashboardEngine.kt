@@ -26,7 +26,7 @@ data class DashboardState(
 )
 
 @Immutable
-data class SystemTile(val system: GameSystem, val gameCount: Int)
+data class SystemTile(val system: GameSystem, val gameCount: Int, val face: GameEntity? = null)
 
 /** What a dashboard can ask the app to do. Same actions for every preset. */
 interface DashboardActions {
