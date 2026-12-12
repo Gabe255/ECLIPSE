@@ -1,0 +1,51 @@
+package com.eclipse.launcher.feature.dashboard
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import com.eclipse.launcher.core.data.GameEntity
+import com.eclipse.launcher.core.library.GameSystem
+import com.eclipse.launcher.core.settings.EclipseSettings
+
+/** Everything a dashboard may show. Built once from the shared library + settings; presets never load data themselves. */
+@Immutable
+data class DashboardState(
+    val systems: List<SystemTile>,
+    val continuePlaying: GameEntity?,
+    val recentlyPlayed: List<GameEntity>,
+    val recentlyAdded: List<GameEntity>,
+    val favorites: List<GameEntity>,
+    val settings: EclipseSettings,
+    val hasSources: Boolean,
+    val scanning: Boolean,
+)
+
+@Immutable
+data class SystemTile(val system: GameSystem, val gameCount: Int)
+
+/** What a dashboard can ask the app to do. Same actions for every preset. */
+interface DashboardActions {
+    fun openSystem(id: String)
+    fun openGame(uri: String)
+    fun launchGame(uri: String)
+    fun openSettings()
+    fun openThemeStudio()
+    fun addGameFolder()
+    fun openSearch()
+}
+
+/**
+ * A home-screen experience. Presets are pure presentation: they receive [DashboardState] and
+ * [DashboardActions], so switching presets never touches the library, settings or launch code.
+ * To add a preset: implement this and register it in [Dashboards].
+ */
+interface DashboardPreset {
+    val id: String
+    val name: String
+    val description: String
+    @Composable fun Render(state: DashboardState, actions: DashboardActions)
+}
+
+object Dashboards {
+    val all: List<DashboardPreset> = listOf(EclipseOriginalDashboard, PocketDashboard)
+    fun byId(id: String): DashboardPreset = all.firstOrNull { it.id == id } ?: EclipseOriginalDashboard
+}

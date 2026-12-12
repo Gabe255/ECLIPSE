@@ -1,0 +1,151 @@
+package com.eclipse.launcher
+
+import android.os.Bundle
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.eclipse.launcher.core.design.EclipseTheme
+import com.eclipse.launcher.core.input.InputMap
+import com.eclipse.launcher.core.input.UiAction
+import com.eclipse.launcher.core.library.SystemCatalog
+import com.eclipse.launcher.core.settings.HomeLayout
+import com.eclipse.launcher.feature.AppViewModel
+import com.eclipse.launcher.feature.boot.BootScreen
+import com.eclipse.launcher.feature.dashboard.DashboardActions
+import com.eclipse.launcher.feature.dashboard.Dashboards
+import com.eclipse.launcher.feature.game.GameDetailScreen
+import com.eclipse.launcher.feature.game.SearchScreen
+import com.eclipse.launcher.feature.settings.SettingsScreen
+import com.eclipse.launcher.feature.settings.ThemeStudioScreen
+import com.eclipse.launcher.feature.system.SystemScreen
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
+import java.net.URLDecoder
+import java.net.URLEncoder
+
+class MainActivity : ComponentActivity() {
+    private val actions = MutableSharedFlow<UiAction>(extraBufferCapacity = 8)
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.addSource(uri)
+    }
+
+    private val vm: AppViewModel by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = AppViewModel(application as EclipseApp) as T
+        })[AppViewModel::class.java]
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val settings by vm.settings.collectAsState()
+            val s = settings ?: return@setContent   // first frame while settings load: window background shows
+            EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
+                EclipseNav(vm, s.bootAnimation, actions, onPickFolder = { pickFolder.launch(null) })
+            }
+        }
+    }
+
+    /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        InputMap.translate(event.keyCode)?.let { mapped ->
+            return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, mapped, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            InputMap.action(event.keyCode)?.let { actions.tryEmit(it); return true }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+}
+
+private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+private fun dec(s: String) = URLDecoder.decode(s, "UTF-8")
+
+@Composable
+private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, onPickFolder: () -> Unit) {
+    val nav = rememberNavController()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val message by vm.message.collectAsState()
+    LaunchedEffect(message) {
+        message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.message.value = null }
+    }
+    val dash = object : DashboardActions {
+        override fun openSystem(id: String) = nav.navigate("system/$id")
+        override fun openGame(uri: String) = nav.navigate("game/${enc(uri)}")
+        override fun launchGame(uri: String) = nav.navigate("game/${enc(uri)}")
+        override fun openSettings() = nav.navigate("settings")
+        override fun openThemeStudio() = nav.navigate("themes")
+        override fun addGameFolder() = onPickFolder()
+        override fun openSearch() = nav.navigate("search")
+    }
+    LaunchedEffect(Unit) {
+        actions.collect { a ->
+            val here = nav.currentDestination?.route
+            when (a) {
+                UiAction.MENU -> if (here != "settings") nav.navigate("settings")
+                UiAction.SEARCH -> if (here != "search") nav.navigate("search")
+                UiAction.SWAP_LAYOUT -> if (here == "home") vm.updateSettings { it.copy(homeLayout = if (it.homeLayout == HomeLayout.ROW) HomeLayout.GRID else HomeLayout.ROW) }
+                else -> {}
+            }
+        }
+    }
+    NavHost(nav, startDestination = if (boot) "boot" else "home") {
+        composable("boot") {
+            var done by remember { mutableStateOf(false) }
+            BootScreen { if (!done) { done = true; nav.navigate("home") { popUpTo("boot") { inclusive = true } } } }
+        }
+        composable("home") {
+            val state by vm.dashboard.collectAsState()
+            state?.let { Dashboards.byId(it.settings.dashboard).Render(it, dash) }
+        }
+        composable("system/{id}") { entry ->
+            val sys = SystemCatalog.byId(entry.arguments?.getString("id") ?: "") ?: return@composable
+            val games by remember(sys.id) { vm.gamesFor(sys.id) }.collectAsState(emptyList())
+            SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) }, onBack = { nav.popBackStack() })
+        }
+        composable("game/{uri}") { entry ->
+            val uri = dec(entry.arguments?.getString("uri") ?: "")
+            val game by remember(uri) { vm.game(uri) }.collectAsState(null)
+            val g = game ?: return@composable
+            val sys = SystemCatalog.byId(g.systemId) ?: return@composable
+            GameDetailScreen(g, sys, remember(sys.id) { vm.emulatorsFor(sys.id) },
+                onPlay = { vm.launch(g) }, onFavorite = { vm.setFavorite(g.uri, it) }, onEmulator = { vm.setEmulator(g.uri, it) },
+                onBack = { nav.popBackStack() })
+        }
+        composable("search") {
+            var q by rememberSaveable { mutableStateOf("") }
+            val results by remember(q) { if (q.isBlank()) flowOf(emptyList()) else vm.search(q) }.collectAsState(emptyList())
+            SearchScreen(q, results, { q = it }, { dash.openGame(it.uri) }, { nav.popBackStack() })
+        }
+        composable("settings") {
+            val s by vm.settings.collectAsState()
+            val sources by remember { vm.sources() }.collectAsState(emptyList())
+            val scan by vm.scan.collectAsState()
+            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }) }
+        }
+        composable("themes") {
+            val s by vm.settings.collectAsState()
+            s?.let { ThemeStudioScreen(it, vm::updateSettings) { nav.popBackStack() } }
+        }
+    }
+}

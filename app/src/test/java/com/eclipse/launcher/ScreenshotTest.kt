@@ -1,0 +1,69 @@
+package com.eclipse.launcher
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.eclipse.launcher.core.data.GameEntity
+import com.eclipse.launcher.core.design.Accent
+import com.eclipse.launcher.core.design.EclipseTheme
+import com.eclipse.launcher.core.design.ThemeMode
+import com.eclipse.launcher.core.library.SystemCatalog
+import com.eclipse.launcher.core.settings.EclipseSettings
+import com.eclipse.launcher.core.settings.HomeLayout
+import com.eclipse.launcher.feature.dashboard.DashboardActions
+import com.eclipse.launcher.feature.dashboard.DashboardState
+import com.eclipse.launcher.feature.dashboard.Dashboards
+import com.eclipse.launcher.feature.dashboard.SystemTile
+import com.eclipse.launcher.feature.game.GameDetailScreen
+import com.eclipse.launcher.feature.settings.ThemeStudioScreen
+import com.eclipse.launcher.feature.system.SystemScreen
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Renders key screens at a handheld landscape size (Odin-class 16:9) to PNGs for review. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w960dp-h540dp-land-xhdpi", sdk = [34])
+class ScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val noop = object : DashboardActions {
+        override fun openSystem(id: String) {}; override fun openGame(uri: String) {}; override fun launchGame(uri: String) {}
+        override fun openSettings() {}; override fun openThemeStudio() {}; override fun addGameFolder() {}; override fun openSearch() {}
+    }
+
+    private fun game(t: String, sys: String, played: Long? = null) = GameEntity("content://g/$t", sys, t, t.lowercase(), "$t (USA).bin", "USA", 50_000_000, "f", 1, 1, launchCount = if (played != null) 2 else 0, lastPlayedAt = played)
+
+    private fun state(settings: EclipseSettings, empty: Boolean = false): DashboardState {
+        val ids = listOf("psx", "ps2", "psp", "gba", "snes", "n64", "nds", "dreamcast", "genesis")
+        val recent = listOf(game("Spyro the Dragon", "psx", 5), game("Metroid Fusion", "gba", 4), game("Okami", "ps2", 3))
+        return DashboardState(
+            systems = if (empty) emptyList() else ids.mapIndexed { i, id -> SystemTile(SystemCatalog.byId(id)!!, 12 + i * 7) },
+            continuePlaying = recent.first(), recentlyPlayed = recent, recentlyAdded = recent, favorites = emptyList(),
+            settings = settings, hasSources = !empty, scanning = false,
+        )
+    }
+
+    private fun shot(name: String, mode: ThemeMode = ThemeMode.DARK, accent: Accent = Accent.NEBULA, content: @Composable () -> Unit) {
+        rule.setContent { EclipseTheme(mode = mode, accent = accent.color, reducedMotion = true) { content() } }
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    @Test fun homeOriginalDark() { val s = EclipseSettings(); shot("home_original_dark") { Dashboards.byId("eclipse").Render(state(s), noop) } }
+    @Test fun homeOriginalGrid() { val s = EclipseSettings(homeLayout = HomeLayout.GRID); shot("home_original_grid") { Dashboards.byId("eclipse").Render(state(s), noop) } }
+    @Test fun homeOriginalLight() { val s = EclipseSettings(themeMode = ThemeMode.LIGHT); shot("home_original_light", ThemeMode.LIGHT, Accent.AURORA) { Dashboards.byId("eclipse").Render(state(s), noop) } }
+    @Test fun homePocket() { val s = EclipseSettings(dashboard = "pocket"); shot("home_pocket_dark") { Dashboards.byId("pocket").Render(state(s), noop) } }
+    @Test fun homePocketLight() { val s = EclipseSettings(dashboard = "pocket"); shot("home_pocket_light", ThemeMode.LIGHT) { Dashboards.byId("pocket").Render(state(s), noop) } }
+    @Test fun homeEmpty() { val s = EclipseSettings(); shot("home_empty") { Dashboards.byId("eclipse").Render(state(s, empty = true), noop) } }
+    @Test fun systemScreen() {
+        val games = listOf("Crash Bandicoot", "Final Fantasy VII", "Metal Gear Solid", "Spyro the Dragon", "Tekken 3", "Vagrant Story").map { game(it, "psx") }
+        shot("system_psx") { SystemScreen(SystemCatalog.byId("psx")!!, games, {}, {}, {}) }
+    }
+    @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), {}, {}, {}, {}) } }
+    @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
+}

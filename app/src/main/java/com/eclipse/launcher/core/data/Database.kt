@@ -1,0 +1,129 @@
+package com.eclipse.launcher.core.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * One game file in the library. [uri] is the Storage Access Framework document URI; ECLIPSE never
+ * copies game files. Play stats are only what ECLIPSE can really observe: when it launched a game.
+ */
+@Entity(
+    tableName = "games",
+    indices = [Index("systemId"), Index("titleKey"), Index("lastPlayedAt"), Index("addedAt")],
+)
+data class GameEntity(
+    @PrimaryKey val uri: String,
+    val systemId: String,
+    val title: String,
+    val titleKey: String,
+    val fileName: String,
+    val region: String?,
+    val sizeBytes: Long,
+    val folderUri: String,
+    val addedAt: Long,
+    val lastSeenAt: Long,
+    val favorite: Boolean = false,
+    val hidden: Boolean = false,
+    val launchCount: Int = 0,
+    val lastPlayedAt: Long? = null,
+    val coverPath: String? = null,
+    val heroPath: String? = null,
+    val emulatorPackage: String? = null,
+)
+
+/** A ROM folder the user picked. */
+@Entity(tableName = "sources")
+data class SourceEntity(
+    @PrimaryKey val treeUri: String,
+    val label: String,
+    val addedAt: Long,
+    val lastScanAt: Long? = null,
+    val lastScanCount: Int = 0,
+    val lastScanError: String? = null,
+)
+
+data class SystemCount(val systemId: String, val count: Int)
+
+@Dao
+interface GameDao {
+    @Query("SELECT * FROM games WHERE hidden = 0 ORDER BY titleKey")
+    fun all(): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE systemId = :systemId AND hidden = 0 ORDER BY titleKey")
+    fun forSystem(systemId: String): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE uri = :uri")
+    fun byUri(uri: String): Flow<GameEntity?>
+
+    @Query("SELECT systemId, COUNT(*) AS count FROM games WHERE hidden = 0 GROUP BY systemId")
+    fun systemCounts(): Flow<List<SystemCount>>
+
+    @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL AND hidden = 0 ORDER BY lastPlayedAt DESC LIMIT :limit")
+    fun recentlyPlayed(limit: Int): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE hidden = 0 ORDER BY addedAt DESC LIMIT :limit")
+    fun recentlyAdded(limit: Int): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE favorite = 1 AND hidden = 0 ORDER BY titleKey")
+    fun favorites(): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE hidden = 0 AND (titleKey LIKE '%' || :q || '%' OR fileName LIKE '%' || :q || '%') ORDER BY titleKey LIMIT 60")
+    fun search(q: String): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE folderUri = :folder")
+    suspend fun inFolder(folder: String): List<GameEntity>
+
+    @Upsert suspend fun upsert(games: List<GameEntity>)
+
+    @Query("DELETE FROM games WHERE folderUri = :folder AND lastSeenAt < :scanStart")
+    suspend fun removeMissing(folder: String, scanStart: Long): Int
+
+    @Query("UPDATE games SET favorite = :fav WHERE uri = :uri")
+    suspend fun setFavorite(uri: String, fav: Boolean)
+
+    @Query("UPDATE games SET launchCount = launchCount + 1, lastPlayedAt = :at WHERE uri = :uri")
+    suspend fun markLaunched(uri: String, at: Long)
+
+    @Query("UPDATE games SET emulatorPackage = :pkg WHERE uri = :uri")
+    suspend fun setEmulator(uri: String, pkg: String?)
+
+    @Query("DELETE FROM games WHERE folderUri = :folder")
+    suspend fun removeFolder(folder: String)
+}
+
+@Dao
+interface SourceDao {
+    @Query("SELECT * FROM sources ORDER BY addedAt") fun all(): Flow<List<SourceEntity>>
+    @Query("SELECT * FROM sources ORDER BY addedAt") suspend fun list(): List<SourceEntity>
+    @Upsert suspend fun upsert(source: SourceEntity)
+    @Query("DELETE FROM sources WHERE treeUri = :uri") suspend fun remove(uri: String)
+}
+
+/**
+ * Version 1 of the schema. Future versions must add a Migration (never fallbackToDestructiveMigration):
+ * the library is user data. Schemas are exported to app/schemas for migration tests.
+ */
+@Database(entities = [GameEntity::class, SourceEntity::class], version = 1, exportSchema = true)
+abstract class EclipseDatabase : RoomDatabase() {
+    abstract fun games(): GameDao
+    abstract fun sources(): SourceDao
+
+    companion object {
+        const val NAME = "eclipse.db"
+        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>()
+
+        fun build(context: Context): EclipseDatabase =
+            Room.databaseBuilder(context, EclipseDatabase::class.java, NAME)
+                .addMigrations(*MIGRATIONS)
+                .build()
+    }
+}

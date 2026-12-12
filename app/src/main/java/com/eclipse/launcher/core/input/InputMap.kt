@@ -1,0 +1,33 @@
+package com.eclipse.launcher.core.input
+
+import android.view.KeyEvent
+
+/** What a button means inside ECLIPSE, independent of the physical controller. */
+enum class UiAction { CONFIRM, BACK, MENU, OPTIONS, PAGE_LEFT, PAGE_RIGHT, SWAP_LAYOUT, SEARCH }
+
+/**
+ * Central controller mapping. Compose already moves focus with the D-pad and confirms with
+ * DPAD_CENTER/ENTER, so gamepad face buttons are translated to those keys here. The Controller Hub
+ * will edit this table (remapping, Nintendo-style A/B swap) without touching any screen.
+ */
+object InputMap {
+    var swapConfirmBack: Boolean = false
+
+    /** Translates a gamepad key to the key Compose understands, or null to leave it alone. */
+    fun translate(keyCode: Int): Int? = when (keyCode) {
+        KeyEvent.KEYCODE_BUTTON_A -> if (swapConfirmBack) KeyEvent.KEYCODE_BACK else KeyEvent.KEYCODE_DPAD_CENTER
+        KeyEvent.KEYCODE_BUTTON_B -> if (swapConfirmBack) KeyEvent.KEYCODE_DPAD_CENTER else KeyEvent.KEYCODE_BACK
+        else -> null
+    }
+
+    fun action(keyCode: Int): UiAction? = when (keyCode) {
+        KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> UiAction.MENU
+        KeyEvent.KEYCODE_BUTTON_SELECT -> UiAction.OPTIONS
+        KeyEvent.KEYCODE_BUTTON_Y -> UiAction.SEARCH
+        KeyEvent.KEYCODE_BUTTON_X -> UiAction.OPTIONS
+        KeyEvent.KEYCODE_BUTTON_L1 -> UiAction.PAGE_LEFT
+        KeyEvent.KEYCODE_BUTTON_R1 -> UiAction.PAGE_RIGHT
+        KeyEvent.KEYCODE_BUTTON_THUMBL -> UiAction.SWAP_LAYOUT
+        else -> null
+    }
+}
