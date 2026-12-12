@@ -64,7 +64,7 @@ class ScreenshotTest {
     @Test fun library() {
         val s = state(EclipseSettings())
         shot("library") { com.eclipse.launcher.feature.library.LibraryScreen(com.eclipse.launcher.feature.library.LibrarySection.GAMES,
-            s.recentlyAdded + s.recentlyPlayed, s.systems, emptyList(), emptyList(), {}, {}, {}, {}) }
+            (s.recentlyAdded + s.recentlyPlayed).distinctBy { it.uri }, s.systems, emptyList(), emptyList(), {}, {}, {}, {}) }
     }
     @Test fun homeEmpty() { val s = EclipseSettings(); shot("home_empty") { Dashboards.byId("eclipse").Render(state(s, empty = true), noop) } }
     @Test fun systemScreen() {
