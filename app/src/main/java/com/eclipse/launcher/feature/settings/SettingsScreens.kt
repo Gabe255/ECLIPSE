@@ -1,5 +1,14 @@
 package com.eclipse.launcher.feature.settings
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,21 +78,20 @@ fun SettingsScreen(
     val c = Eclipse.colors
     CosmicBackground {
         Row(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 28.dp)) {
-            Column(Modifier.width(230.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("SETTINGS", style = MaterialTheme.typography.headlineMedium, color = c.text)
                 Spacer(Modifier.height(10.dp))
                 for (s in Section.entries) {
-                    FocusCard(onClick = { section = s }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), focusScale = 1.03f,
-                        background = if (s == section) c.accentSoft else c.surface) { f ->
-                        Text(s.label, style = MaterialTheme.typography.titleMedium, color = if (f || s == section) c.text else c.textDim,
-                            modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp))
-                    }
+                    SettingRow(s.label, null, onClick = { section = s }, selected = s == section, onFocus = { section = s }, compact = true)
                 }
                 Spacer(Modifier.weight(1f))
                 EclipseButton("Back", onBack)
             }
-            Spacer(Modifier.width(28.dp))
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(8.dp)) {
+            Spacer(Modifier.width(20.dp))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(c.stroke))
+            Spacer(Modifier.width(20.dp))
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item { Text(section.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 8.dp, top = 4.dp)) }
                 when (section) {
                     Section.APPEARANCE -> {
                         item { Choice("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
@@ -95,7 +103,7 @@ fun SettingsScreen(
                     }
                     Section.HOME -> {
                         item { Toggle("Show systems with no games", "Off: Home only shows systems ECLIPSE found games for.", settings.showEmptySystems) { v -> onChange { it.copy(showEmptySystems = v) } } }
-                        item { Text("Tip: on Home, press X on a system (or long-press it) to pick it up and move it with left/right.", style = MaterialTheme.typography.bodyMedium, color = c.textDim) }
+                        item { Text("A: show or hide  ·  ◀ ▶: move earlier or later. On Home you can also press X on a system to pick it up and move it.", style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 6.dp)) }
                         item {
                             Choice<String>("Sort systems", listOf("maker" to "By maker", "year" to "By release year", "name" to "A–Z"), "") { how ->
                                 onChange { st -> st.copy(systemOrder = SystemCatalog.all.sortedWith(when (how) {
@@ -109,12 +117,10 @@ fun SettingsScreen(
                         items(order, key = { it }) { id ->
                             val s = SystemCatalog.byId(id) ?: return@items
                             val hidden = id in settings.hiddenSystems
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SystemPlanet(s, Modifier.size(44.dp), showLabel = false)
-                                Text(s.name, style = MaterialTheme.typography.titleMedium, color = if (hidden) c.textFaint else c.text, modifier = Modifier.weight(1f))
-                                EclipseButton(if (hidden) "Show" else "Hide", { onChange { st -> st.copy(hiddenSystems = if (hidden) st.hiddenSystems - id else st.hiddenSystems + id) } })
-                                EclipseButton("Up", { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st), id)) } })
-                                EclipseButton("Down", { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st).reversed(), id).reversed()) } })
+                            SettingRow(s.name, null, onClick = { onChange { st -> st.copy(hiddenSystems = if (hidden) st.hiddenSystems - id else st.hiddenSystems + id) } },
+                                onLeft = { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st), id)) } },
+                                onRight = { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st).reversed(), id).reversed()) } }) {
+                                Text(if (hidden) "Hidden" else "Shown", style = MaterialTheme.typography.titleSmall, color = if (hidden) c.textFaint else c.accent)
                             }
                         }
                     }
@@ -143,10 +149,8 @@ fun SettingsScreen(
                         if (emulatorRows.isEmpty()) item { Text("Add a game folder first. Systems you have games for show up here.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
                         items(emulatorRows, key = { it.system.id }) { row ->
                             if (row.installed.isEmpty()) {
-                                Column {
-                                    Eyebrow(row.system.name)
-                                    Text(if (row.suggestions.isEmpty()) "No Android emulator known for this system yet." else "Not installed. Try: ${row.suggestions.joinToString(", ")}",
-                                        style = MaterialTheme.typography.bodyMedium, color = c.warning)
+                                SettingRow(row.system.name, if (row.suggestions.isEmpty()) "No Android emulator known for this system yet." else "Try: ${row.suggestions.joinToString(", ")}", onClick = {}) {
+                                    Text("Not installed", style = MaterialTheme.typography.titleSmall, color = c.warning)
                                 }
                             } else {
                                 val chosen = settings.emulatorChoice[row.system.id]?.takeIf { id -> row.installed.any { it.id == id } } ?: row.installed.first().id
@@ -184,29 +188,75 @@ private fun moveUp(order: List<String>, id: String): List<String> {
 @Composable
 private fun Toggle(title: String, sub: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val c = Eclipse.colors
-    FocusCard(onClick = { onChange(!value) }, modifier = Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(14.dp), focusScale = 1.02f) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = c.text)
-                Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.textDim)
-            }
-            Box(Modifier.size(width = 46.dp, height = 26.dp).clip(RoundedCornerShape(50)).background(if (value) c.accent else c.surfaceHigh)) {
-                Box(Modifier.padding(3.dp).size(20.dp).clip(RoundedCornerShape(50)).background(if (value) c.onAccent else c.textFaint)
-                    .align(if (value) Alignment.CenterEnd else Alignment.CenterStart))
-            }
+    SettingRow(title, sub, onClick = { onChange(!value) }) {
+        Box(Modifier.size(width = 46.dp, height = 26.dp).clip(RoundedCornerShape(50)).background(if (value) c.accent else c.surfaceHigh)) {
+            Box(Modifier.padding(3.dp).size(20.dp).clip(RoundedCornerShape(50)).background(if (value) c.onAccent else c.textFaint)
+                .align(if (value) Alignment.CenterEnd else Alignment.CenterStart))
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A choice as one row: A or ▶ for the next option, ◀ for the previous, like a console's settings list. */
 @Composable
 private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-    Column {
-        Eyebrow(title)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((v, label) in options) EclipseButton((if (v == selected) "• " else "") + label, { onPick(v) }, primary = v == selected)
+    val c = Eclipse.colors
+    val idx = options.indexOfFirst { it.first == selected }
+    fun step(d: Int) { if (options.isNotEmpty()) onPick(options[if (idx < 0) 0 else (idx + d + options.size) % options.size].first) }
+    SettingRow(title, null, onClick = { step(1) }, onLeft = { step(-1) }, onRight = { step(1) }) {
+        Text("◀", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
+        Text(options.getOrNull(idx)?.second ?: "Choose", style = MaterialTheme.typography.titleSmall, color = c.accent, maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp).widthIn(min = 90.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("▶", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
+    }
+}
+
+/**
+ * One settings line: a soft highlight with an accent bar when focused instead of zooming, so moving
+ * through a long list stays calm. ◀/▶ can change the value without leaving the row.
+ */
+@Composable
+internal fun SettingRow(
+    title: String,
+    sub: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    compact: Boolean = false,
+    onFocus: (() -> Unit)? = null,
+    onLeft: (() -> Unit)? = null,
+    onRight: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    val c = Eclipse.colors
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val sounds = com.eclipse.launcher.core.design.LocalUiSounds.current
+    LaunchedEffect(focused) { if (focused) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.MOVE); onFocus?.invoke() } }
+    val bg by androidx.compose.animation.animateColorAsState(
+        when { focused -> c.accentSoft; selected -> c.text.copy(alpha = 0.06f); else -> androidx.compose.ui.graphics.Color.Transparent },
+        androidx.compose.animation.core.tween(Eclipse.motion.ms(110)), label = "row")
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (compact) 46.dp else 60.dp).clip(RoundedCornerShape(12.dp)).background(bg)
+            .onPreviewKeyEvent { e ->
+                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) false
+                else when (e.key) {
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> onLeft?.let { it(); true } ?: false
+                    androidx.compose.ui.input.key.Key.DirectionRight -> onRight?.let { it(); true } ?: false
+                    else -> false
+                }
+            }
+            .clickable(interactionSource = interaction, indication = null) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.SELECT); onClick() }
+            .focusable(interactionSource = interaction)
+            .padding(end = 18.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.padding(start = 6.dp, end = 12.dp).size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(2.dp))
+            .background(if (focused || selected) c.accent else androidx.compose.ui.graphics.Color.Transparent))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = if (focused || selected) c.text else c.text.copy(alpha = 0.85f), maxLines = 1)
+            sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.textDim, maxLines = 2) }
         }
+        trailing()
     }
 }
 
@@ -315,7 +365,7 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                         FocusCard(onClick = { onChange { it.copy(dashboard = d.id) } }, modifier = Modifier.size(width = 280.dp, height = 110.dp),
                             background = if (sel) c.accentSoft else c.surface) {
                             Column(Modifier.padding(16.dp)) {
-                                Text((if (sel) "● " else "") + d.name, style = MaterialTheme.typography.titleMedium, color = c.text)
+                                Text((if (sel) "✓ " else "") + d.name, style = MaterialTheme.typography.titleMedium, color = c.text)
                                 Text(d.description, style = MaterialTheme.typography.bodyMedium, color = c.textDim, maxLines = 2)
                             }
                         }
@@ -332,7 +382,7 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                         FocusCard(onClick = onClick, modifier = Modifier.size(width = 150.dp, height = 96.dp)) {
                             Box(Modifier.fillMaxSize()) {
                                 face()
-                                Text((if (sel) "● " else "") + label, style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White,
+                                Text((if (sel) "✓ " else "") + label, style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White,
                                     modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
                             }
                         }
@@ -360,7 +410,7 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                             Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(a.color))
                                 Spacer(Modifier.height(6.dp))
-                                Text((if (sel) "● " else "") + a.label, style = MaterialTheme.typography.labelLarge, color = c.text)
+                                Text((if (sel) "✓ " else "") + a.label, style = MaterialTheme.typography.labelLarge, color = c.text)
                             }
                         }
                     }
@@ -372,7 +422,7 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (m in ThemeMode.entries) {
                         val label = when (m) { ThemeMode.SYSTEM -> "System default"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" }
-                        EclipseButton((if (m == settings.themeMode) "• " else "") + label, { onChange { it.copy(themeMode = m) } }, primary = m == settings.themeMode)
+                        EclipseButton((if (m == settings.themeMode) "✓ " else "") + label, { onChange { it.copy(themeMode = m) } }, primary = m == settings.themeMode)
                     }
                 }
             }

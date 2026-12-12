@@ -82,5 +82,6 @@ class ScreenshotTest {
         shot("system_nds") { SystemScreen(SystemCatalog.byId("nds")!!, games, {}, {}, { _, _ -> }, {}) }
     }
     @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
+    @Test fun settingsLight() { shot("settings_light", ThemeMode.LIGHT) { com.eclipse.launcher.feature.settings.SettingsScreen(EclipseSettings(themeMode = ThemeMode.LIGHT), emptyList(), com.eclipse.launcher.core.library.ScanState.Idle, {}, {}, {}, {}, {}, {}) } }
     @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
 }
