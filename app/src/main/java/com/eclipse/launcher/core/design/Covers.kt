@@ -59,5 +59,5 @@ fun placeholderColor(base: Color, key: String): Color {
 
 /** How a game "feels": shown on details and the cinematic system page. Only real data. */
 fun relativeTime(ms: Long?): String? = ms?.let {
-    android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
+    android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
 }
