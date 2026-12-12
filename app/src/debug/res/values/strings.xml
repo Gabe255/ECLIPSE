@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Preview builds install next to the older ECLIPSE app instead of replacing it. -->
+    <string name="app_name">ECLIPSE Preview</string>
+</resources>

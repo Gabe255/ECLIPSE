@@ -29,6 +29,14 @@ Each feature is labelled honestly:
 | Scrapers (ScreenScraper, SteamGridDB), artwork cache | Planned (next milestone) |
 | More dashboard presets, Controller Hub, Thor dual-screen, Quick Control Center, Achievement Center, Entertainment Center, optional assistant | Planned |
 
+## Install the preview
+
+Every push builds an APK and puts it on the repo's **Releases** page under **ECLIPSE Preview (nightly)**.
+Download `ECLIPSE-Preview.apk` on the handheld and open it. It installs as a separate app called
+"ECLIPSE Preview" (package `com.eclipse.launcher.preview`), so the older ECLIPSE app and its data stay untouched.
+Preview builds are signed with a development key that lives in this repo (`app/eclipse-dev.keystore`) so each
+nightly updates the previous one. That key is not for real releases.
+
 ## Privacy
 
 - The library and settings stay on the device; Android cloud backup is disabled for app data.

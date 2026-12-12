@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eclipse.launcher.EclipseApp
+import com.eclipse.launcher.core.apps.AppEntry
 import com.eclipse.launcher.core.data.GameEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import com.eclipse.launcher.core.launch.LaunchResult
 import com.eclipse.launcher.core.library.ScanState
 import com.eclipse.launcher.core.library.SystemCatalog
@@ -29,12 +32,23 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     val message = MutableStateFlow<String?>(null)
 
+    private data class AppLists(val all: List<AppEntry> = emptyList(), val streaming: List<AppEntry> = emptyList())
+    private val appLists = MutableStateFlow(AppLists())
+
+    /** Re-reads installed apps (called on start and whenever ECLIPSE comes back to the front). */
+    fun refreshApps() = viewModelScope.launch(Dispatchers.IO) {
+        runCatching { val all = app.apps.launchable(); appLists.value = AppLists(all, app.apps.streaming(all)) }
+    }
+
+    init { refreshApps() }
+
     val dashboard: StateFlow<DashboardState?> = combine(
         games.systemCounts(),
         games.recentlyPlayed(12),
         games.recentlyAdded(12),
         combine(games.favorites(), app.db.sources().all(), app.settings.settings, app.library.scan) { f, s, st, sc -> Quad(f, s.isNotEmpty(), st, sc) },
-    ) { counts, recent, added, q ->
+        appLists,
+    ) { counts, recent, added, q, apps ->
         val settings = q.settings
         val countMap = counts.associate { it.systemId to it.count }
         val ordered = SystemCatalog.all.sortedBy { s ->
@@ -53,6 +67,8 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
             settings = settings,
             hasSources = q.hasSources,
             scanning = q.scan is ScanState.Running,
+            streamApps = apps.streaming,
+            apps = apps.all,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -74,6 +90,10 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     fun setFavorite(uri: String, fav: Boolean) = viewModelScope.launch { games.setFavorite(uri, fav) }
     fun setEmulator(uri: String, pkg: String?) = viewModelScope.launch { games.setEmulator(uri, pkg) }
     fun emulatorsFor(systemId: String) = app.launcher.installedFor(systemId)
+
+    fun launchUri(uri: String) = viewModelScope.launch { games.byUri(uri).first()?.let(::launch) }
+
+    fun launchApp(pkg: String) { if (!app.apps.launch(pkg)) message.value = "That app couldn't be opened." }
 
     fun launch(game: GameEntity) {
         when (val r = app.launcher.launch(game, game.emulatorPackage)) {

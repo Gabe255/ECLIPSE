@@ -12,4 +12,5 @@ class EclipseApp : Application() {
     val settings by lazy { SettingsStore(this) }
     val library by lazy { LibraryRepository(this, db) }
     val launcher by lazy { GameLauncher(this) }
+    val apps by lazy { com.eclipse.launcher.core.apps.AppsRepository(this) }
 }

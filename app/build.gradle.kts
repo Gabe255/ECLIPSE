@@ -15,11 +15,27 @@ android {
         applicationId = "com.eclipse.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1200
+        // CI numbers each build so every nightly installs as an update over the last one.
+        versionCode = 1200 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "12.0.0-alpha1"
     }
 
+    signingConfigs {
+        // Development key, committed on purpose so preview builds from any machine can update each other.
+        // It is NOT a release key: real releases must be signed with a private key kept outside the repo.
+        getByName("debug") {
+            storeFile = file("eclipse-dev.keystore")
+            storePassword = "eclipse-dev"
+            keyAlias = "eclipse-dev"
+            keyPassword = "eclipse-dev"
+        }
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".preview"   // installs next to the older ECLIPSE app, so its data is left alone
+            versionNameSuffix = "-preview"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -2,6 +2,7 @@ package com.eclipse.launcher.feature.dashboard
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import com.eclipse.launcher.core.apps.AppEntry
 import com.eclipse.launcher.core.data.GameEntity
 import com.eclipse.launcher.core.library.GameSystem
 import com.eclipse.launcher.core.settings.EclipseSettings
@@ -17,6 +18,8 @@ data class DashboardState(
     val settings: EclipseSettings,
     val hasSources: Boolean,
     val scanning: Boolean,
+    val streamApps: List<AppEntry> = emptyList(),
+    val apps: List<AppEntry> = emptyList(),
 )
 
 @Immutable
@@ -31,6 +34,7 @@ interface DashboardActions {
     fun openThemeStudio()
     fun addGameFolder()
     fun openSearch()
+    fun launchApp(packageName: String)
 }
 
 /**

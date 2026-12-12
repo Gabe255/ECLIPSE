@@ -24,8 +24,9 @@ import androidx.navigation.compose.rememberNavController
 import com.eclipse.launcher.core.design.EclipseTheme
 import com.eclipse.launcher.core.input.InputMap
 import com.eclipse.launcher.core.input.UiAction
+import com.eclipse.launcher.core.input.LocalUiActions
+import androidx.compose.runtime.CompositionLocalProvider
 import com.eclipse.launcher.core.library.SystemCatalog
-import com.eclipse.launcher.core.settings.HomeLayout
 import com.eclipse.launcher.feature.AppViewModel
 import com.eclipse.launcher.feature.boot.BootScreen
 import com.eclipse.launcher.feature.dashboard.DashboardActions
@@ -61,9 +62,16 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent   // first frame while settings load: window background shows
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
-                EclipseNav(vm, s.bootAnimation, actions, onPickFolder = { pickFolder.launch(null) })
+                CompositionLocalProvider(LocalUiActions provides actions) {
+                    EclipseNav(vm, s.bootAnimation, actions, onPickFolder = { pickFolder.launch(null) })
+                }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.refreshApps()   // apps may have been installed or removed while ECLIPSE was in the background
     }
 
     /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
@@ -92,11 +100,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val dash = object : DashboardActions {
         override fun openSystem(id: String) = nav.navigate("system/$id")
         override fun openGame(uri: String) = nav.navigate("game/${enc(uri)}")
-        override fun launchGame(uri: String) = nav.navigate("game/${enc(uri)}")
+        override fun launchGame(uri: String) { vm.launchUri(uri) }
         override fun openSettings() = nav.navigate("settings")
         override fun openThemeStudio() = nav.navigate("themes")
         override fun addGameFolder() = onPickFolder()
         override fun openSearch() = nav.navigate("search")
+        override fun launchApp(packageName: String) = vm.launchApp(packageName)
     }
     LaunchedEffect(Unit) {
         actions.collect { a ->
@@ -104,7 +113,6 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             when (a) {
                 UiAction.MENU -> if (here != "settings") nav.navigate("settings")
                 UiAction.SEARCH -> if (here != "search") nav.navigate("search")
-                UiAction.SWAP_LAYOUT -> if (here == "home") vm.updateSettings { it.copy(homeLayout = if (it.homeLayout == HomeLayout.ROW) HomeLayout.GRID else HomeLayout.ROW) }
                 else -> {}
             }
         }
@@ -121,7 +129,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         composable("system/{id}") { entry ->
             val sys = SystemCatalog.byId(entry.arguments?.getString("id") ?: "") ?: return@composable
             val games by remember(sys.id) { vm.gamesFor(sys.id) }.collectAsState(emptyList())
-            SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) }, onBack = { nav.popBackStack() })
+            SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
+                onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() })
         }
         composable("game/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")

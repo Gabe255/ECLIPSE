@@ -45,6 +45,16 @@ jobs:
           name: test-reports
           path: app/build/reports/tests/
           if-no-files-found: ignore
+      - name: Publish the APK to the Nightly release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ECLIPSE-Preview.apk
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly ECLIPSE-Preview.apk --prerelease --target "$GITHUB_SHA" \
+            --title "ECLIPSE Preview (nightly)" \
+            --notes "Automatic preview build from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Installs next to the older ECLIPSE app as 'ECLIPSE Preview'. Build-tested only: not yet tested on an Odin 3 or Thor."
       - uses: actions/upload-artifact@v4
         with:
           name: eclipse-debug-apk

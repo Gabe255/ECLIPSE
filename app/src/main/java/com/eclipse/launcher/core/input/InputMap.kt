@@ -27,7 +27,12 @@ object InputMap {
         KeyEvent.KEYCODE_BUTTON_X -> UiAction.OPTIONS
         KeyEvent.KEYCODE_BUTTON_L1 -> UiAction.PAGE_LEFT
         KeyEvent.KEYCODE_BUTTON_R1 -> UiAction.PAGE_RIGHT
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> UiAction.SWAP_LAYOUT
+        KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> UiAction.SWAP_LAYOUT
         else -> null
     }
+}
+
+/** Shortcut buttons (L1/R1, X, R3…) delivered to whichever screen is showing. */
+val LocalUiActions = androidx.compose.runtime.staticCompositionLocalOf<kotlinx.coroutines.flow.SharedFlow<UiAction>> {
+    kotlinx.coroutines.flow.MutableSharedFlow()
 }

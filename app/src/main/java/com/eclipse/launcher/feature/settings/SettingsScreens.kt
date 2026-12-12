@@ -43,7 +43,6 @@ import com.eclipse.launcher.core.design.ThemeMode
 import com.eclipse.launcher.core.library.ScanState
 import com.eclipse.launcher.core.library.SystemCatalog
 import com.eclipse.launcher.core.settings.EclipseSettings
-import com.eclipse.launcher.core.settings.HomeLayout
 import com.eclipse.launcher.feature.dashboard.Dashboards
 
 private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), CONTROLS("Controls"), ABOUT("About") }
@@ -88,7 +87,6 @@ fun SettingsScreen(
                         item { EclipseButton("Open Theme Studio", onThemeStudio, primary = true) }
                     }
                     Section.HOME -> {
-                        item { Choice("Home layout", HomeLayout.entries.map { it to if (it == HomeLayout.ROW) "Row" else "Grid" }, settings.homeLayout) { l -> onChange { it.copy(homeLayout = l) } } }
                         item { Toggle("Show systems with no games", "Off: Home only shows systems ECLIPSE found games for.", settings.showEmptySystems) { v -> onChange { it.copy(showEmptySystems = v) } } }
                         item { Text("Systems: A hides or shows. Use Move up to change the order on Home.", style = MaterialTheme.typography.bodyMedium, color = c.textDim) }
                         val order = orderedIds(settings)

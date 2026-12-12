@@ -42,9 +42,20 @@ object PocketDashboard : DashboardPreset {
     override fun Render(state: DashboardState, actions: DashboardActions) {
         val c = Eclipse.colors
         Box(Modifier.fillMaxSize().background(c.space)) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 26.dp)) {
-                TopBar(actions)
-                if (state.systems.isEmpty()) { EmptyUniverse(state, actions); return@Column }
+            Column(Modifier.fillMaxSize()) {
+              com.eclipse.launcher.core.design.TopBar(emptyList(), 0, {}, trailing = {
+                  com.eclipse.launcher.core.design.ActionPill("Search", actions::openSearch, Modifier.padding(end = 6.dp))
+                  com.eclipse.launcher.core.design.ActionPill("Settings", actions::openSettings, Modifier.padding(end = 14.dp))
+              })
+              Column(Modifier.weight(1f).padding(start = 36.dp, end = 36.dp, bottom = 22.dp)) {
+                if (state.systems.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                    Text(if (state.hasSources) "No games found yet." else "Add the folder where your games live.", style = MaterialTheme.typography.displayMedium, color = c.text)
+                    Spacer(Modifier.height(16.dp))
+                    if (!state.hasSources) com.eclipse.launcher.core.design.ActionPill("Add game folder", actions::addGameFolder, button = "A", primary = true)
+                    Spacer(Modifier.weight(1f))
+                    return@Column
+                }
                 Spacer(Modifier.weight(1f))
                 if (state.recentlyPlayed.isNotEmpty()) {
                     Text("Jump back in", style = MaterialTheme.typography.titleMedium, color = c.textDim)
@@ -80,6 +91,7 @@ object PocketDashboard : DashboardPreset {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                     HintChip("A", "Open"); HintChip("Y", "Search"); HintChip("START", "Settings")
                 }
+              }
             }
         }
     }

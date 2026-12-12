@@ -5,108 +5,189 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.eclipse.launcher.core.design.CosmicBackground
+import androidx.core.graphics.drawable.toBitmap
+import com.eclipse.launcher.core.apps.AppEntry
+import com.eclipse.launcher.core.apps.StreamCatalog
+import com.eclipse.launcher.core.design.ActionPill
+import com.eclipse.launcher.core.design.CardTitle
 import com.eclipse.launcher.core.design.Eclipse
-import com.eclipse.launcher.core.design.EclipseButton
-import com.eclipse.launcher.core.design.Eyebrow
-import com.eclipse.launcher.core.design.FocusCard
-import com.eclipse.launcher.core.design.HintChip
-import com.eclipse.launcher.core.design.SystemPlanet
-import com.eclipse.launcher.core.settings.HomeLayout
+import com.eclipse.launcher.core.design.EclipseSky
+import com.eclipse.launcher.core.design.HintBar
+import com.eclipse.launcher.core.design.Tile
+import com.eclipse.launcher.core.design.TopBar
+import com.eclipse.launcher.core.design.relativeTime
+import com.eclipse.launcher.core.input.LocalUiActions
+import com.eclipse.launcher.core.input.UiAction
+import com.eclipse.launcher.core.library.SystemCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
- * ECLIPSE Original: the home is your system collection. A wide row of planets; the focused system
- * fills the stage behind it with its own colour, name and game count.
+ * ECLIPSE Original home: your last game as the hero, the systems in one row underneath. Selecting a system opens
+ * its own page with all of its games; backing out returns here with the same system selected.
+ * Stream and Apps tabs (L1/R1) open installed streaming apps and other apps.
  */
 object EclipseOriginalDashboard : DashboardPreset {
     override val id = "eclipse"
     override val name = "ECLIPSE Original"
-    override val description = "Cinematic system planets with a stage that follows your focus."
+    override val description = "Your last game up top, systems underneath. Pick a system to open all of its games."
+
+    private val tabs = listOf("Home", "Stream", "Apps")
 
     @Composable
     override fun Render(state: DashboardState, actions: DashboardActions) {
-        var focusedId by remember { mutableStateOf(state.systems.firstOrNull()?.system?.id) }
-        val focused = state.systems.firstOrNull { it.system.id == focusedId } ?: state.systems.firstOrNull()
-        val motion = Eclipse.motion
-        CosmicBackground(tint = focused?.system?.tint) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 28.dp)) {
-                TopBar(actions)
-                if (state.systems.isEmpty()) {
-                    EmptyUniverse(state, actions)
-                    return@Column
+        val c = Eclipse.colors
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        var focusedSystem by rememberSaveable { mutableStateOf(state.systems.firstOrNull()?.system?.id) }
+        val ui = LocalUiActions.current
+        LaunchedEffect(ui) {
+            ui.collect {
+                when (it) {
+                    UiAction.PAGE_LEFT -> tab = (tab + tabs.size - 1) % tabs.size
+                    UiAction.PAGE_RIGHT -> tab = (tab + 1) % tabs.size
+                    else -> {}
                 }
-                Spacer(Modifier.height(18.dp))
-                AnimatedContent(
-                    targetState = focused,
-                    transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(160))) },
-                    label = "stage",
-                    modifier = Modifier.weight(1f),
-                ) { tile ->
-                    if (tile != null) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
-                        Eyebrow("${tile.system.maker} · ${tile.system.year}")
-                        Text(tile.system.name.uppercase(), style = MaterialTheme.typography.displayMedium, color = Eclipse.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
-                        Text("${tile.gameCount} ${if (tile.gameCount == 1) "game" else "games"}", style = MaterialTheme.typography.titleMedium, color = Eclipse.colors.textDim)
-                        state.continuePlaying?.takeIf { it.systemId == tile.system.id }?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text("Last played: ${it.title}", style = MaterialTheme.typography.bodyMedium, color = Eclipse.colors.accent)
-                        }
-                    }
+            }
+        }
+        val tint = SystemCatalog.byId(focusedSystem ?: "")?.tint
+        Box(Modifier.fillMaxSize().background(c.space)) {
+            EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
+            Column(Modifier.fillMaxSize()) {
+                TopBar(tabs, tab, { tab = it }, trailing = {
+                    TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
+                })
+                when (tab) {
+                    0 -> HomeTab(state, actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f))
+                    1 -> AppsTab(
+                        state.streamApps, actions, Modifier.weight(1f), stream = true,
+                        empty = "No streaming apps found. Install one and it shows up here:\n" +
+                            StreamCatalog.known.joinToString("  ·  ") { it.label },
+                    )
+                    else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.")
                 }
-                if (state.settings.homeLayout == HomeLayout.GRID) {
-                    LazyVerticalGrid(
-                        GridCells.Adaptive(150.dp), Modifier.weight(1.4f),
-                        contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        items(state.systems, key = { it.system.id }) { t ->
-                            PlanetCard(t, Modifier.size(150.dp).onFocusChanged { if (it.isFocused) focusedId = t.system.id }) { actions.openSystem(t.system.id) }
-                        }
-                    }
-                } else {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        contentPadding = PaddingValues(vertical = 18.dp, horizontal = 6.dp),
-                    ) {
-                        items(state.systems, key = { it.system.id }) { t ->
-                            PlanetCard(t, Modifier.size(width = 168.dp, height = 188.dp).onFocusChanged { if (it.isFocused) focusedId = t.system.id }) { actions.openSystem(t.system.id) }
-                        }
-                    }
+                HintBar(
+                    left = if (tab == 0) listOf("A" to "Open", "Y" to "Search") else listOf("A" to "Open"),
+                    right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopIcon(label: String, onClick: () -> Unit) {
+    val c = Eclipse.colors
+    Tile(onClick, Modifier.padding(end = 10.dp).height(40.dp), radius = 14.dp, gap = 3.dp, lift = 1f) { f ->
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (f) c.text else c.textDim,
+            modifier = Modifier.background(c.text.copy(alpha = if (f) 0.16f else 0.06f)).padding(horizontal = 12.dp, vertical = 8.dp))
+    }
+}
+
+@Composable
+private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId: String?, onFocus: (String) -> Unit, modifier: Modifier) {
+    val c = Eclipse.colors
+    Column(modifier.fillMaxWidth()) {
+        Hero(state, actions, Modifier.padding(start = 40.dp, top = 30.dp, end = 40.dp))
+        Spacer(Modifier.weight(1f))
+        if (state.systems.isEmpty()) {
+            Text(
+                if (state.scanning) "Looking for games…" else if (state.hasSources) "No games found yet. Check your folders in Settings → Library." else "",
+                style = MaterialTheme.typography.bodyLarge, color = c.textDim, modifier = Modifier.padding(horizontal = 40.dp, vertical = 24.dp),
+            )
+        } else {
+            Text("Systems", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(start = 40.dp, bottom = 6.dp))
+            SystemsRow(state.systems, focusedId, onFocus, actions::openSystem)
+            val focused = state.systems.firstOrNull { it.system.id == focusedId } ?: state.systems.first()
+            Text(
+                "${focused.system.name}  ·  ${focused.gameCount} ${if (focused.gameCount == 1) "game" else "games"}  ·  ${focused.system.maker}, ${focused.system.year}",
+                style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Modifier) {
+    val c = Eclipse.colors
+    val g = state.continuePlaying
+    val total = state.systems.sumOf { it.gameCount }
+    val motion = Eclipse.motion
+    AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
+        Column(Modifier.widthIn(max = 620.dp)) {
+            val eyebrow: String; val title: String; val meta: String
+            when {
+                g != null -> {
+                    eyebrow = "JUMP BACK IN  ·  ${(SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()}"
+                    title = g.title
+                    meta = listOfNotNull(relativeTime(g.lastPlayedAt)?.let { "Last played $it" }, "opened ${g.launchCount}× from ECLIPSE").joinToString("  ·  ")
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    HintChip("A", "Open")
-                    HintChip("L3", "Grid / row")
-                    HintChip("Y", "Search")
-                    HintChip("START", "Settings")
+                !state.hasSources -> {
+                    eyebrow = "WELCOME"; title = "Welcome to ECLIPSE"
+                    meta = "Add the folder where your games live. ECLIPSE sorts them by system for you."
+                }
+                state.scanning -> { eyebrow = "YOUR LIBRARY"; title = "Finding your games"; meta = "This only takes a moment." }
+                else -> { eyebrow = "YOUR LIBRARY"; title = "$total games ready"; meta = "Pick a system below to start playing." }
+            }
+            Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = c.textDim)
+            Spacer(Modifier.height(6.dp))
+            Text(title, style = MaterialTheme.typography.displayLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(meta, style = MaterialTheme.typography.bodyLarge, color = c.textDim, maxLines = 2)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                when {
+                    g != null -> { ActionPill("Continue", { actions.launchGame(g.uri) }, button = "A", primary = true); ActionPill("Details", { actions.openGame(g.uri) }) }
+                    !state.hasSources -> ActionPill("Add game folder", actions::addGameFolder, button = "A", primary = true)
+                    else -> {}
                 }
             }
         }
@@ -114,48 +195,91 @@ object EclipseOriginalDashboard : DashboardPreset {
 }
 
 @Composable
-internal fun TopBar(actions: DashboardActions) {
-    val c = Eclipse.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("ECLIPSE", style = MaterialTheme.typography.titleLarge, color = c.text)
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.size(6.dp).padding(0.dp)) {}
-        Spacer(Modifier.weight(1f))
-        EclipseButton("Search", actions::openSearch)
-        Spacer(Modifier.width(10.dp))
-        EclipseButton("Themes", actions::openThemeStudio)
-        Spacer(Modifier.width(10.dp))
-        EclipseButton("Settings", actions::openSettings)
+private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (String) -> Unit, open: (String) -> Unit) {
+    val list = rememberLazyListState()
+    val requesters = remember(systems.map { it.system.id }) { systems.associate { it.system.id to FocusRequester() } }
+    // Put focus back on the system you came from (or the first one) whenever Home is shown.
+    LaunchedEffect(systems.isNotEmpty()) {
+        if (systems.isEmpty()) return@LaunchedEffect
+        val idx = systems.indexOfFirst { it.system.id == focusedId }.coerceAtLeast(0)
+        list.scrollToItem((idx - 1).coerceAtLeast(0))
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.any { it.index == idx } }.first { it }
+        runCatching { requesters[systems[idx].system.id]?.requestFocus() }
+    }
+    LazyRow(
+        state = list,
+        contentPadding = PaddingValues(start = 34.dp, end = 40.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(systems, key = { it.system.id }) { t ->
+            Tile(
+                onClick = { open(t.system.id) },
+                modifier = Modifier.size(width = 190.dp, height = 126.dp).focusRequester(requesters.getValue(t.system.id)),
+                onFocused = { onFocus(t.system.id) },
+            ) { SystemFace(t) }
+        }
     }
 }
 
+/** A system card: flat system colour, short name big, full name and count small. No logos: original art only. */
 @Composable
-internal fun PlanetCard(tile: SystemTile, modifier: Modifier, onClick: () -> Unit) {
-    FocusCard(onClick = onClick, modifier = modifier, focusScale = 1.08f) { focused ->
-        Column(Modifier.fillMaxSize().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SystemPlanet(tile.system, Modifier.fillMaxWidth().weight(1f))
-            Text(
-                tile.system.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (focused) Eclipse.colors.text else Eclipse.colors.textDim,
-            )
+private fun SystemFace(t: SystemTile) {
+    val base = t.system.tint
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(base, lerp(base, Color.Black, 0.22f))))) {
+        Text(t.system.short, style = CardTitle, color = Color.White, modifier = Modifier.padding(start = 14.dp, top = 10.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 10.dp, end = 12.dp)) {
+            Text(t.system.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${t.gameCount} ${if (t.gameCount == 1) "game" else "games"}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
         }
     }
 }
 
 @Composable
-internal fun EmptyUniverse(state: DashboardState, actions: DashboardActions) {
+private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: Modifier, stream: Boolean, empty: String) {
     val c = Eclipse.colors
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Eyebrow("Your universe starts here")
-        Spacer(Modifier.height(10.dp))
-        Text(if (state.scanning) "SCANNING YOUR GAMES…" else "NO SYSTEMS YET", style = MaterialTheme.typography.displayMedium, color = c.text)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            if (state.hasSources) "No games were found in your folders yet. Systems appear here as soon as ECLIPSE finds games for them."
-            else "Pick the folder where your games live. ECLIPSE sorts them into systems for you.",
-            style = MaterialTheme.typography.bodyLarge, color = c.textDim,
-        )
-        Spacer(Modifier.height(24.dp))
-        EclipseButton(if (state.hasSources) "Add another folder" else "Choose game folder", actions::addGameFolder, primary = true)
+    if (apps.isEmpty()) {
+        Box(modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.CenterStart) {
+            Text(empty, style = MaterialTheme.typography.bodyLarge, color = c.textDim)
+        }
+        return
     }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(stream) { runCatching { first.requestFocus() } }
+    LazyVerticalGrid(
+        GridCells.Adaptive(if (stream) 220.dp else 150.dp),
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = if (stream) 120.dp else 24.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        itemsIndexed(apps, key = { _, a -> a.packageName }) { i, a ->
+            Tile(
+                { actions.launchApp(a.packageName) },
+                Modifier.height(if (stream) 128.dp else 112.dp).let { if (i == 0) it.focusRequester(first) else it },
+                radius = 14.dp,
+            ) {
+                Column(Modifier.fillMaxSize().background(c.surface.copy(alpha = 0.92f)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    AppIcon(a.packageName, Modifier.size(if (stream) 40.dp else 36.dp))
+                    Column {
+                        Text(a.label, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        a.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** An installed app's own icon, loaded off the main thread. */
+@Composable
+fun AppIcon(packageName: String, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val icon by produceState<ImageBitmap?>(null, packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { ctx.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+        }
+    }
+    val bmp = icon
+    if (bmp != null) Image(bmp, null, modifier.clip(RoundedCornerShape(10.dp)))
+    else Box(modifier.clip(RoundedCornerShape(10.dp)).background(Eclipse.colors.surfaceHigh))
 }
