@@ -4,6 +4,7 @@ import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -51,8 +52,9 @@ fun shortcuts(actions: DashboardActions, c: com.eclipse.launcher.core.design.Ecl
     return listOf(
         HomeItem.Shortcut("lib", "My games & apps", i.List, Color(0xFF2F7D5B), actions::openLibrary),
         HomeItem.Shortcut("search", "Search", i.Search, Color(0xFF3F64C8), actions::openSearch),
+        HomeItem.Shortcut("watch", "Entertainment", i.Star, Color(0xFFB8455A), actions::openEntertainment),
         HomeItem.Shortcut("stream", "Stream", i.PlayArrow, Color(0xFF7A4CC9), actions::openStream),
-        HomeItem.Shortcut("themes", "Theme Studio", i.Star, Color(0xFFC9813A), actions::openThemeStudio),
+        HomeItem.Shortcut("themes", "Theme Studio", i.Edit, Color(0xFFC9813A), actions::openThemeStudio),
         HomeItem.Shortcut("settings", "Settings", i.Settings, Color(0xFF5B6274), actions::openSettings),
     )
 }

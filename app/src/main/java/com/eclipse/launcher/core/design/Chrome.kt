@@ -69,6 +69,8 @@ fun Tile(
     gap: Dp = 4.dp,
     lift: Float = 1.03f,
     onFocused: (() -> Unit)? = null,
+    ring: Color? = null,
+    ringWidth: Dp = 2.5.dp,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -76,11 +78,11 @@ fun Tile(
     val sounds = LocalUiSounds.current
     LaunchedEffect(focused) { if (focused) { sounds?.play(UiSounds.Kind.MOVE); onFocused?.invoke() } }
     val scale by animateFloatAsState(if (focused) lift else 1f, tween(Eclipse.motion.ms(140)), label = "lift")
-    val ring = Eclipse.colors.text
+    val ringColor = ring ?: Eclipse.colors.text
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(if (focused) Modifier.border(2.5.dp, ring, RoundedCornerShape(radius + gap)) else Modifier)
+            .then(if (focused) Modifier.border(ringWidth, ringColor, RoundedCornerShape(radius + gap)) else Modifier)
             .padding(gap)
             .clip(RoundedCornerShape(radius))
             .clickable(interactionSource = interaction, indication = null) { sounds?.play(UiSounds.Kind.SELECT); onClick() }

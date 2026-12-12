@@ -115,7 +115,7 @@ object EclipseOriginalDashboard : DashboardPreset {
             else EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
             Column(Modifier.fillMaxSize()) {
                 TopBar(tabs, tab, { tab = it }, trailing = {
-                    TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
+                    TopIcon("Watch", actions::openEntertainment); TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
                 })
                 when (tab) {
                     0 -> HomeTab(state, actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f))

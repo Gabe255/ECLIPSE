@@ -66,6 +66,12 @@ class ScreenshotTest {
         shot("library") { com.eclipse.launcher.feature.library.LibraryScreen(com.eclipse.launcher.feature.library.LibrarySection.GAMES,
             (s.recentlyAdded + s.recentlyPlayed).distinctBy { it.uri }, s.systems, emptyList(), emptyList(), {}, {}, {}, {}) }
     }
+    @Test fun entertainment() {
+        val m = listOf("YouTube" to com.eclipse.launcher.core.apps.MediaKind.WATCH, "Netflix" to com.eclipse.launcher.core.apps.MediaKind.WATCH,
+            "Twitch" to com.eclipse.launcher.core.apps.MediaKind.LIVE, "Spotify" to com.eclipse.launcher.core.apps.MediaKind.MUSIC)
+            .map { (n, k) -> com.eclipse.launcher.core.apps.MediaApp(com.eclipse.launcher.core.apps.AppEntry("test.$n", n), k) }
+        shot("entertainment") { com.eclipse.launcher.feature.entertainment.EntertainmentScreen(m, {}, {}) }
+    }
     @Test fun homeEmpty() { val s = EclipseSettings(); shot("home_empty") { Dashboards.byId("eclipse").Render(state(s, empty = true), noop) } }
     @Test fun systemScreen() {
         val games = listOf("Crash Bandicoot", "Final Fantasy VII", "Metal Gear Solid", "Spyro the Dragon", "Tekken 3", "Vagrant Story").map { game(it, "psx") }

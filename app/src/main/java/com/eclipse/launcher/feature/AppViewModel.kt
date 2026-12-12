@@ -36,7 +36,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     val message = MutableStateFlow<String?>(null)
 
-    private data class AppLists(val all: List<AppEntry> = emptyList(), val streaming: List<AppEntry> = emptyList(), val games: List<AppEntry> = emptyList())
+    private data class AppLists(val all: List<AppEntry> = emptyList(), val streaming: List<AppEntry> = emptyList(), val games: List<AppEntry> = emptyList(), val media: List<com.eclipse.launcher.core.apps.MediaApp> = emptyList())
     private val appLists = MutableStateFlow(AppLists())
 
     /** Re-reads installed apps (called on start and whenever ECLIPSE comes back to the front). */
@@ -44,7 +44,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         runCatching {
             app.emulators.forget()
             val all = app.apps.launchable()
-            appLists.value = AppLists(all, app.apps.streaming(all), app.apps.games(all))
+            appLists.value = AppLists(all, app.apps.streaming(all), app.apps.games(all), app.apps.media(all))
         }
     }
 
@@ -151,6 +151,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
             scanning = q.scan is ScanState.Running,
             streamApps = apps.streaming,
             apps = apps.all,
+            media = apps.media,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

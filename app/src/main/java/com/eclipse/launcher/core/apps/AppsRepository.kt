@@ -30,6 +30,42 @@ object StreamCatalog {
     val keywords = listOf("chiaki", "remote play", "moonlight", "steam link", "xcloud", "greenlight", "pxplay", "psplay", "xbplay", "asobi", "artemis")
 }
 
+/** Kinds of entertainment app, for the Entertainment page's rows. */
+enum class MediaKind(val title: String) { WATCH("Watch"), LIVE("Live & sports"), MUSIC("Music & podcasts"), PLAYERS("Your media") }
+
+@Immutable
+data class MediaApp(val app: AppEntry, val kind: MediaKind)
+
+/**
+ * Watching and listening apps. Android's own app categories (video / audio) find most of them, including ones not
+ * listed here; the list below just sorts well-known ones into the right row and catches apps that don't set a category.
+ */
+object MediaCatalog {
+    val known: Map<String, MediaKind> = mapOf(
+        // Watch
+        "com.netflix.mediaclient" to MediaKind.WATCH, "com.google.android.youtube" to MediaKind.WATCH, "com.amazon.avod.thirdpartyclient" to MediaKind.WATCH,
+        "com.disney.disneyplus" to MediaKind.WATCH, "com.hulu.plus" to MediaKind.WATCH, "com.wbd.stream" to MediaKind.WATCH, "com.hbo.hbonow" to MediaKind.WATCH,
+        "com.cbs.app" to MediaKind.WATCH, "com.peacocktv.peacockandroid" to MediaKind.WATCH, "com.crunchyroll.crunchyroid" to MediaKind.WATCH,
+        "com.apple.atve.androidtv.appletv" to MediaKind.WATCH, "com.tubitv" to MediaKind.WATCH, "tv.pluto.android" to MediaKind.WATCH,
+        "com.discovery.discoveryplus.mobile" to MediaKind.WATCH, "com.amazon.amazonvideo.livingroom" to MediaKind.WATCH, "com.stremio.one" to MediaKind.WATCH,
+        "com.google.android.apps.youtube.kids" to MediaKind.WATCH, "com.funimation.funimation" to MediaKind.WATCH, "com.starz.starzplay.android" to MediaKind.WATCH,
+        "com.showtime.standalone" to MediaKind.WATCH, "com.mubi" to MediaKind.WATCH, "com.vudu.android.app" to MediaKind.WATCH, "com.google.android.videos" to MediaKind.WATCH,
+        // Live & sports
+        "tv.twitch.android.app" to MediaKind.LIVE, "com.espn.score_center" to MediaKind.LIVE, "com.dazn" to MediaKind.LIVE, "com.fubo.firetv.screen" to MediaKind.LIVE,
+        "com.fubo.mobile" to MediaKind.LIVE, "com.sling" to MediaKind.LIVE, "com.google.android.youtube.tv" to MediaKind.LIVE, "com.kick.mobile" to MediaKind.LIVE,
+        "com.nba.app" to MediaKind.LIVE, "com.nfl.gamepass" to MediaKind.LIVE, "com.philo.philo.google" to MediaKind.LIVE,
+        // Music & podcasts
+        "com.spotify.music" to MediaKind.MUSIC, "com.google.android.apps.youtube.music" to MediaKind.MUSIC, "com.apple.android.music" to MediaKind.MUSIC,
+        "com.amazon.mp3" to MediaKind.MUSIC, "com.soundcloud.android" to MediaKind.MUSIC, "com.pandora.android" to MediaKind.MUSIC, "deezer.android.app" to MediaKind.MUSIC,
+        "com.aspiro.tidal" to MediaKind.MUSIC, "com.google.android.apps.podcasts" to MediaKind.MUSIC, "au.com.shiftyjelly.pocketcasts" to MediaKind.MUSIC,
+        // Your own media
+        "com.plexapp.android" to MediaKind.PLAYERS, "org.jellyfin.mobile" to MediaKind.PLAYERS, "org.jellyfin.androidtv" to MediaKind.PLAYERS,
+        "org.xbmc.kodi" to MediaKind.PLAYERS, "org.videolan.vlc" to MediaKind.PLAYERS, "com.mxtech.videoplayer.ad" to MediaKind.PLAYERS,
+        "com.mxtech.videoplayer.pro" to MediaKind.PLAYERS, "tv.emby.embyatv" to MediaKind.PLAYERS, "com.emby.mobile" to MediaKind.PLAYERS,
+        "is.xyz.mpv" to MediaKind.PLAYERS, "com.brouken.player" to MediaKind.PLAYERS,
+    )
+}
+
 class AppsRepository(private val context: Context) {
     private val pm get() = context.packageManager
 
@@ -61,6 +97,26 @@ class AppsRepository(private val context: Context) {
             info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
         }.getOrDefault(false)
     }
+
+    /**
+     * Installed watching/listening apps: known packages, then anything Android marks as video, audio or image/video
+     * players. Streaming-game apps (Remote Play etc.) and ECLIPSE's own game list are left out.
+     */
+    fun media(all: List<AppEntry> = launchable()): List<MediaApp> {
+        val streamPkgs = streaming(all).map { it.packageName }.toSet()
+        return all.filter { it.packageName !in streamPkgs }.mapNotNull { a ->
+            MediaCatalog.known[a.packageName]?.let { return@mapNotNull MediaApp(a, it) }
+            val cat = runCatching { pm.getApplicationInfo(a.packageName, 0).category }.getOrDefault(-1)
+            when (cat) {
+                android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> MediaApp(a, MediaKind.WATCH)
+                android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> MediaApp(a, MediaKind.MUSIC)
+                else -> null
+            }
+        }
+    }
+
+    /** A TV-style banner if the app has one (many streaming apps do), else null. */
+    fun banner(packageName: String): android.graphics.drawable.Drawable? = runCatching { pm.getApplicationBanner(packageName) }.getOrNull()
 
     fun launch(packageName: String): Boolean {
         val intent = pm.getLaunchIntentForPackage(packageName) ?: return false

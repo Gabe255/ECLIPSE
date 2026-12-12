@@ -85,12 +85,12 @@ object CinemaDashboard : DashboardPreset {
                 // Top: tabs, search, settings, clock
                 Row(Modifier.fillMaxWidth().padding(start = 44.dp, end = 36.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     for ((i, t) in listOf("Games", "Apps").withIndex()) {
-                        Text(t, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp), color = if (i == tab) Color.White else Color.White.copy(alpha = 0.5f),
+                        Text(t, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = if (i == tab) Color.White else Color.White.copy(alpha = 0.5f),
                             modifier = Modifier.padding(end = 28.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    RoundIcon(androidx.compose.material.icons.Icons.Rounded.Search, actions::openSearch)
-                    RoundIcon(androidx.compose.material.icons.Icons.Rounded.Settings, actions::openSettings)
+                    RoundIcon(androidx.compose.material.icons.Icons.Rounded.Search, actions::openSearch, size = 36.dp)
+                    RoundIcon(androidx.compose.material.icons.Icons.Rounded.Settings, actions::openSettings, size = 36.dp)
                     Spacer(Modifier.width(14.dp))
                     StatusCluster()
                 }
@@ -102,8 +102,8 @@ object CinemaDashboard : DashboardPreset {
                         is HomeItem.Game -> {
                             val g = focused.game
                             Text(listOfNotNull(SystemCatalog.byId(g.systemId)?.name, relativeTime(g.lastPlayedAt)?.let { "played $it" }, playTimeText(g.playSeconds)).joinToString("  |  "),
-                                style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
-                            Text(g.title, style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp, lineHeight = 52.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f))
+                            Text(g.title, style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 44.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         is HomeItem.System -> {
                             Text("${focused.tile.gameCount} games  |  ${focused.tile.system.maker}, ${focused.tile.system.year}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
@@ -115,11 +115,15 @@ object CinemaDashboard : DashboardPreset {
                 }
                 Spacer(Modifier.height(16.dp))
                 // Bottom cards for the focused game
-                if (game != null) Row(Modifier.padding(start = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card("Play", "Start ${game.title}", game, actions) { actions.launchGame(game.uri) }
-                    Card("Details", "Emulator, play time and more", null, actions) { actions.openGame(game.uri) }
-                    Card(if (game.favorite) "★ Favorite" else "Add to favorites", "Keep it close", null, actions) { actions.toggleFavorite(game.uri, !game.favorite) }
-                    Card("All ${SystemCatalog.byId(game.systemId)?.short ?: ""} games", "Open the system", null, actions) { actions.openSystem(game.systemId) }
+                if (game != null) {
+                    Text("For this game", style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(start = 86.dp, bottom = 8.dp))
+                    Row(Modifier.padding(start = 82.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Card("Play", game, true) { actions.launchGame(game.uri) }
+                        Card("Details", game, false) { actions.openGame(game.uri) }
+                        Card(if (game.favorite) "Favorite ★" else "Add to favorites", null, false) { actions.toggleFavorite(game.uri, !game.favorite) }
+                        Card("All ${SystemCatalog.byId(game.systemId)?.short ?: ""} games", null, false, SystemCatalog.byId(game.systemId)?.tint) { actions.openSystem(game.systemId) }
+                    }
                 }
                 HintBar(left = listOf("A" to "Open"), right = listOf("L1 R1" to "Games / Apps", "START" to "Settings"), modifier = Modifier.padding(top = 6.dp))
             }
@@ -131,36 +135,37 @@ object CinemaDashboard : DashboardPreset {
         val first = remember(tab) { FocusRequester() }
         val start = items.indexOfFirst { it.key == focusedKey }.coerceAtLeast(0)
         LaunchedEffect(tab, items.isNotEmpty()) { runCatching { first.requestFocus() } }
-        LazyRow(contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        LazyRow(contentPadding = PaddingValues(start = 26.dp, end = 40.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.Top, state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0))) {
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
                 val isF = item.key == (focusedKey ?: items.first().key)
-                val s by animateDpAsState(if (isF) 128.dp else 86.dp, tween(Eclipse.motion.ms(150)), label = "s")
+                val s by animateDpAsState(if (isF) 86.dp else 54.dp, tween(Eclipse.motion.ms(150)), label = "s")
                 Row(verticalAlignment = Alignment.Top) {
-                    Tile({ item.open(actions) }, Modifier.size(s).let { if (i == start) it.focusRequester(first) else it }, radius = 14.dp, gap = 3.dp, lift = 1f, onFocused = { onFocus(item) }) {
+                    Tile({ item.open(actions) }, Modifier.size(s).let { if (i == start) it.focusRequester(first) else it }, radius = 10.dp, gap = 3.dp, lift = 1f,
+                        onFocused = { onFocus(item) }, ring = Color.White.copy(alpha = 0.75f), ringWidth = 1.5.dp) {
                         ItemFace(item)
                     }
-                    if (isF) Text(item.label, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (isF) Text(item.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         // Takes no width in the row, so the next tiles stay close; it sits below them like on the console.
                         modifier = Modifier.layout { m, c ->
                             val p = m.measure(c.copy(minWidth = 0, maxWidth = 420.dp.roundToPx()))
-                            layout(0, p.height) { p.place(12.dp.roundToPx(), (s - 34.dp).roundToPx()) }
+                            layout(0, p.height) { p.place(10.dp.roundToPx(), (s - 22.dp).roundToPx()) }
                         })
                 }
             }
         }
     }
 
+    /** A wide card like the console's bottom row: a picture (screenshot or cover) with its name at the bottom left. */
     @Composable
-    private fun Card(title: String, sub: String, game: com.eclipse.launcher.core.data.GameEntity?, actions: DashboardActions, onClick: () -> Unit) {
-        Tile(onClick, Modifier.size(width = 230.dp, height = 116.dp), radius = 12.dp, gap = 3.dp, lift = 1.02f) {
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.12f))) {
-                if (game?.coverPath != null) GameCover(game, null, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))))
-                Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-                    Text(sub, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+    private fun Card(title: String, game: com.eclipse.launcher.core.data.GameEntity?, screenshot: Boolean, tint: Color? = null, onClick: () -> Unit) {
+        Tile(onClick, Modifier.size(width = 186.dp, height = 104.dp), radius = 6.dp, gap = 3.dp, lift = 1.03f, ring = Color.White.copy(alpha = 0.8f), ringWidth = 1.5.dp) {
+            Box(Modifier.fillMaxSize().background(tint ?: Color(0xFF2B2F3A))) {
+                val path = if (screenshot) game?.heroPath ?: game?.coverPath else game?.coverPath
+                if (path != null) coil.compose.AsyncImage(java.io.File(path), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
             }
         }
     }
@@ -182,8 +187,8 @@ fun ItemFace(item: HomeItem, round: Boolean = false) {
 }
 
 @Composable
-fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, tint: Color = Color.White) {
-    Tile(onClick, Modifier.padding(horizontal = 4.dp).size(46.dp), radius = 20.dp, gap = 3.dp, lift = 1.05f) {
-        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
+fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, tint: Color = Color.White, size: androidx.compose.ui.unit.Dp = 46.dp) {
+    Tile(onClick, Modifier.padding(horizontal = 4.dp).size(size), radius = size / 2 - 3.dp, gap = 3.dp, lift = 1.05f) {
+        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f)) }
     }
 }

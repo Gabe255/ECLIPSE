@@ -132,6 +132,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
         override fun openLibrary() = nav.navigate("library/GAMES")
         override fun openStream() = nav.navigate("library/STREAM")
+        override fun openEntertainment() = nav.navigate("entertainment")
         override fun toggleFavorite(uri: String, favorite: Boolean) { vm.setFavorite(uri, favorite) }
     }
     LaunchedEffect(Unit) {
@@ -177,6 +178,10 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
                 onRefreshArt = { vm.refreshArt(it.uri) })
+        }
+        composable("entertainment") {
+            val d by vm.dashboard.collectAsState()
+            com.eclipse.launcher.feature.entertainment.EntertainmentScreen(d?.media.orEmpty(), vm::launchApp) { nav.popBackStack() }
         }
         composable("library/{section}") { entry ->
             val start = runCatching { com.eclipse.launcher.feature.library.LibrarySection.valueOf(entry.arguments?.getString("section") ?: "") }

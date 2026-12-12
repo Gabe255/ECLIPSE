@@ -22,6 +22,7 @@ data class DashboardState(
     val scanning: Boolean,
     val streamApps: List<AppEntry> = emptyList(),
     val apps: List<AppEntry> = emptyList(),
+    val media: List<com.eclipse.launcher.core.apps.MediaApp> = emptyList(),
 )
 
 @Immutable
@@ -39,6 +40,7 @@ interface DashboardActions {
     fun launchApp(packageName: String)
     fun openLibrary() {}
     fun openStream() {}
+    fun openEntertainment() {}
     fun toggleFavorite(uri: String, favorite: Boolean) {}
     /** Saves a new order for the systems shown on Home (ids in display order). */
     fun reorderSystems(ids: List<String>) {}

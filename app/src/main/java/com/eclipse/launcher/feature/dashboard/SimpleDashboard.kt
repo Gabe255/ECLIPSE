@@ -67,9 +67,9 @@ object SimpleDashboard : DashboardPreset {
                 Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Round shortcuts to the systems you play most, where the console shows user icons
                     state.systems.take(4).forEach { t ->
-                        Tile({ actions.openSystem(t.system.id) }, Modifier.padding(end = 8.dp).size(58.dp), radius = 26.dp, gap = 3.dp, lift = 1.06f) {
+                        Tile({ actions.openSystem(t.system.id) }, Modifier.padding(end = 6.dp).size(46.dp), radius = 20.dp, gap = 2.dp, lift = 1.06f, ring = teal, ringWidth = 3.dp) {
                             Box(Modifier.fillMaxSize().background(t.system.tint), contentAlignment = Alignment.Center) {
-                                Text(t.system.short.take(4), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                                Text(t.system.short.take(4), style = MaterialTheme.typography.labelMedium, color = Color.White)
                             }
                         }
                     }
@@ -78,20 +78,20 @@ object SimpleDashboard : DashboardPreset {
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(focused?.label ?: if (state.hasSources) "No games yet" else "Add a game folder to start",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp), color = teal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 62.dp, bottom = 6.dp))
-                LazyRow(contentPadding = PaddingValues(start = 52.dp, end = 52.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = teal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 62.dp, bottom = 8.dp))
+                LazyRow(contentPadding = PaddingValues(start = 70.dp, end = 52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
-                        Tile({ item.open(actions) }, Modifier.size(232.dp).let { if (i == 0) it.focusRequester(first) else it }, radius = 2.dp, gap = 4.dp, lift = 1f,
-                            onFocused = { focusedKey = item.key }) { ItemFace(item) }
+                        Tile({ item.open(actions) }, Modifier.size(196.dp).let { if (i == 0) it.focusRequester(first) else it }, radius = 0.dp, gap = 3.dp, lift = 1f,
+                            onFocused = { focusedKey = item.key }, ring = teal, ringWidth = 4.dp) { ItemFace(item) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     for (s in shortcuts(actions, c)) {
-                        Tile(s.run, Modifier.padding(horizontal = 7.dp).size(78.dp), radius = 36.dp, gap = 4.dp, lift = 1.06f) {
+                        Tile(s.run, Modifier.padding(horizontal = 8.dp).size(64.dp), radius = 29.dp, gap = 3.dp, lift = 1.06f, ring = teal, ringWidth = 3.dp) {
                             Box(Modifier.fillMaxSize().background(if (dark) Color(0xFF454545) else Color.White), contentAlignment = Alignment.Center) {
-                                Icon(s.icon, s.label, tint = s.color, modifier = Modifier.size(34.dp))
+                                Icon(s.icon, s.label, tint = s.color, modifier = Modifier.size(28.dp))
                             }
                         }
                     }
