@@ -194,6 +194,11 @@ private fun Info(game: GameEntity, system: GameSystem, onPlay: (GameEntity) -> U
             listOfNotNull(com.eclipse.launcher.core.design.playTimeText(game.playSeconds)?.let { "$it played" }, game.region, game.fileName.substringAfterLast('.', "").uppercase().ifEmpty { null }, "${game.sizeBytes / 1_000_000} MB").joinToString("   ·   "),
             style = MaterialTheme.typography.bodyMedium, color = c.textDim,
         )
+        game.description?.let {
+            Text(listOfNotNull(game.releaseYear?.toString(), game.genre).joinToString(" · ").let { m -> if (m.isEmpty()) it else "$m — $it" },
+                style = MaterialTheme.typography.bodyMedium, color = c.text.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp))
+        }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActionPill("Play", { onPlay(game) }, button = "A", primary = true)

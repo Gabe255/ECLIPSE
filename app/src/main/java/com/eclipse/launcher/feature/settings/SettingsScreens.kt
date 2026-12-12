@@ -143,7 +143,35 @@ fun SettingsScreen(
                         }
                         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { EclipseButton("Add game folder", onAddFolder, primary = true); EclipseButton("Rescan", onRescan) } }
                     }
-                    Section.ART -> if (artData != null) artSection(artData, settings)
+                    Section.ART -> if (artData != null) {
+                        item { Text("Sources, in order", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.padding(start = 18.dp)) }
+                        item { Text("Each source only fills what the ones above it missed. A: turn on or off  ·  ◀ ▶: move up or down.", style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 4.dp)) }
+                        items(settings.artSources, key = { "src-$it" }) { id ->
+                            val off = id in settings.artSourcesOff
+                            val (name, gives) = when (id) {
+                                "folder" -> "Your data folder" to "Art you saved yourself in media/<system>/covers, screenshots, logos"
+                                "steamgriddb" -> "SteamGridDB" to "Covers, wide backgrounds, logos · needs your free key"
+                                "screenscraper" -> "ScreenScraper" to "Descriptions, genre, year, developer, covers, logos · free account"
+                                else -> "libretro-thumbnails" to "Covers and screenshots · free, no account"
+                            }
+                            val ready = when (id) {
+                                "folder" -> artData.dataFolderLabel != null
+                                "steamgriddb" -> artData.hasSteamGridKey
+                                "screenscraper" -> artData.screenScraperReady
+                                else -> true
+                            }
+                            val i = settings.artSources.indexOf(id)
+                            SettingRow("${i + 1}.  $name", gives,
+                                onClick = { onChange { st -> st.copy(artSourcesOff = if (off) st.artSourcesOff - id else st.artSourcesOff + id) } },
+                                onLeft = { onChange { st -> st.copy(artSources = moveUp(st.artSources, id)) } },
+                                onRight = { onChange { st -> st.copy(artSources = moveUp(st.artSources.reversed(), id).reversed()) } }) {
+                                Text(when { off -> "Off"; !ready -> "Not set up"; else -> "On" }, style = MaterialTheme.typography.titleSmall,
+                                    color = when { off -> c.textFaint; !ready -> c.warning; else -> c.accent })
+                            }
+                        }
+                        item { ScreenScraperLogin(artData) }
+                        artSection(artData, settings)
+                    }
                     Section.EMULATORS -> {
                         item { Text("ECLIPSE finds the emulators you have installed. Pick which one each system uses; a game can still override it in its details.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
                         if (emulatorRows.isEmpty()) item { Text("Add a game folder first. Systems you have games for show up here.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
@@ -276,6 +304,9 @@ class ArtDataUi(
     val onRestore: () -> Unit,
     val onUnhide: (String) -> Unit,
     val onRunSetup: () -> Unit,
+    val screenScraperReady: Boolean = false,
+    val screenScraperUser: String? = null,
+    val onScreenScraperLogin: (String?, String?) -> Unit = { _, _ -> },
 )
 
 private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings) {
@@ -320,6 +351,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtData
         }
     }
     item { EclipseButton("Run first-time setup again", a.onRunSetup) }
+}
+
+/** ScreenScraper account. The password is stored encrypted and never shown again. */
+@Composable
+private fun ScreenScraperLogin(a: ArtDataUi) {
+    val c = Eclipse.colors
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    Column(Modifier.padding(start = 18.dp, top = 14.dp)) {
+        Eyebrow("ScreenScraper · descriptions and info")
+        Text(
+            when {
+                !a.screenScraperReady -> "This build doesn't have ScreenScraper's app login yet, so ScreenScraper is skipped. The other sources still work."
+                a.screenScraperUser != null -> "Signed in as ${a.screenScraperUser}. Your password is stored encrypted on this device."
+                else -> "Works without an account but slowly and with low daily limits. Make a free account at screenscraper.fr and sign in here for faster, more lookups."
+            }, style = MaterialTheme.typography.bodyLarge, color = c.textDim,
+        )
+        if (a.screenScraperReady) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(user, { user = it.trim() }, singleLine = true, modifier = Modifier.width(200.dp),
+                    placeholder = { Text("User name") })
+                androidx.compose.material3.OutlinedTextField(pass, { pass = it }, singleLine = true, modifier = Modifier.width(200.dp),
+                    placeholder = { Text("Password") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                EclipseButton("Sign in", { if (user.isNotBlank() && pass.isNotBlank()) { a.onScreenScraperLogin(user, pass); user = ""; pass = "" } }, primary = user.isNotBlank() && pass.isNotBlank())
+                if (a.screenScraperUser != null) EclipseButton("Sign out", { a.onScreenScraperLogin(null, null) })
+            }
+        }
+    }
 }
 
 /** SteamGridDB key entry. The key itself is never shown again after saving. */

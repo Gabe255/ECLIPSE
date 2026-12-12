@@ -23,6 +23,9 @@ jobs:
       - name: Unit tests and screenshots
         run: ./gradlew --no-daemon :app:testDebugUnitTest -Proborazzi.test.record=true
       - name: Debug APK
+        env:
+          SCREENSCRAPER_DEVID: ${{ secrets.SCREENSCRAPER_DEVID }}
+          SCREENSCRAPER_DEVPASSWORD: ${{ secrets.SCREENSCRAPER_DEVPASSWORD }}
         run: ./gradlew --no-daemon :app:assembleDebug
       - name: Publish screenshots to the ci/screenshots branch
         if: always() && github.event_name == 'push'

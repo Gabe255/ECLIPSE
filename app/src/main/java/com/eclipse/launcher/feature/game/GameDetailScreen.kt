@@ -55,6 +55,13 @@ fun GameDetailScreen(
             Column(Modifier.weight(1f)) {
                 Eyebrow(system.name)
                 Text(game.title, style = MaterialTheme.typography.displayMedium, color = c.text, maxLines = 2)
+                listOfNotNull(game.releaseYear?.toString(), game.genre, game.developer, game.players?.let { "$it players" }).joinToString("  ·  ").ifEmpty { null }?.let {
+                    Text(it, style = MaterialTheme.typography.titleMedium, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
+                }
+                game.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge, color = c.text.copy(alpha = 0.85f), maxLines = 5,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                }
                 Spacer(Modifier.height(16.dp))
                 Fact("File", game.fileName)
                 Fact("Size", "%.1f MB".format(game.sizeBytes / 1_048_576.0))
@@ -66,11 +73,11 @@ fun GameDetailScreen(
                 Eyebrow("Opens with")
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    item { EclipseButton(if (game.emulatorPackage == null) "• System default" else "System default", { onEmulator(null) }) }
+                    item { EclipseButton(if (game.emulatorPackage == null) "✓ System default" else "System default", { onEmulator(null) }) }
                     items(emulators.size) { i ->
                         val e = emulators[i]
                         val sel = game.emulatorPackage == e.id
-                        EclipseButton((if (sel) "• " else "") + e.name, { onEmulator(e.id) })
+                        EclipseButton((if (sel) "✓ " else "") + e.name, { onEmulator(e.id) })
                     }
                 }
                 if (emulators.isEmpty()) Text(

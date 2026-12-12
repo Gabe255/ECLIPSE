@@ -104,6 +104,7 @@ object CinemaDashboard : DashboardPreset {
                             Text(listOfNotNull(SystemCatalog.byId(g.systemId)?.name, relativeTime(g.lastPlayedAt)?.let { "played $it" }, playTimeText(g.playSeconds)).joinToString("  |  "),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f))
                             GameTitle(g, g.title, MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 44.sp), Color.White)
+                            g.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
                         }
                         is HomeItem.System -> {
                             Text("${focused.tile.gameCount} games  |  ${focused.tile.system.maker}, ${focused.tile.system.year}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))

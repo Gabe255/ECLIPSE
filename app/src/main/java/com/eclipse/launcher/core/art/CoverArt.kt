@@ -40,6 +40,8 @@ class CoverArt(
     private val db: EclipseDatabase,
     private val secrets: com.eclipse.launcher.core.settings.Secrets,
     private val dataFolder: suspend () -> com.eclipse.launcher.core.data.DataFolder?,
+    /** Enabled sources in the user's priority order. */
+    private val sources: suspend () -> List<String> = { com.eclipse.launcher.core.settings.ART_SOURCES },
 ) {
     private val _state = MutableStateFlow<ArtState>(ArtState.Idle)
     val state: StateFlow<ArtState> = _state.asStateFlow()
@@ -98,6 +100,8 @@ class CoverArt(
 
     private var folder: com.eclipse.launcher.core.data.DataFolder? = null
     private var sgdbKey: String? = null
+    private var ss: ScreenScraper? = null
+    private var order: List<String> = com.eclipse.launcher.core.settings.ART_SOURCES
 
     private class ArtIndex(val boxes: List<String>, val snaps: Set<String>)
 
@@ -107,13 +111,19 @@ class CoverArt(
         try {
             val games = db.games()
             folder = dataFolder()
-            sgdbKey = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)
-            val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000).filter { it.systemId in repos || (sgdbKey != null && it.systemId != "android") }
+            order = sources()
+            sgdbKey = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)?.takeIf { "steamgriddb" in order }
+            ss = ScreenScraper(secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_USER), secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_PASS))
+                .takeIf { it.usable && "screenscraper" in order }
+            val libretro = "libretro" in order
+            val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000, info = ss != null).filter {
+                it.systemId != "android" && ((libretro && it.systemId in repos) || sgdbKey != null || (ss != null && it.systemId in ScreenScraper.systems) || folder != null)
+            }
             var found = 0
             var error: String? = null
             todo.forEachIndexed { i, g ->
                 _state.value = ArtState.Running(i, todo.size)
-                val r = runCatching { fetch(g) }
+                val r = kotlin.runCatching { fetch(g) }
                 r.onSuccess { (cover, hero, logo) ->
                     if (cover != null || hero != null) found++
                     games.setArt(g.uri, cover, hero, System.currentTimeMillis(), logo)
@@ -129,44 +139,64 @@ class CoverArt(
 
     suspend fun retryAll() { db.games().retryArt(); fetchMissing() }
 
-    private fun fetch(g: GameEntity): Triple<String?, String?, String?> {
+    /**
+     * Fills a game's missing art and info from each enabled source in the user's order. A source only
+     * fills what the ones before it missed, so the first source wins and later ones fill the gaps.
+     */
+    private suspend fun fetch(g: GameEntity): Triple<String?, String?, String?> {
         val id = hash(g.uri)
-        val coverFile = File(dir, "$id-box.png"); val heroFile = File(dir, "$id-snap.png")
+        val coverFile = File(dir, "$id-box.png"); val heroFile = File(dir, "$id-snap.png"); val logoFile = File(dir, "$id-logo.png")
         var cover = g.coverPath?.takeIf { File(it).exists() }
         var hero = g.heroPath?.takeIf { File(it).exists() }
         var logo = g.logoPath?.takeIf { File(it).exists() }
+        var haveInfo = g.description != null
         val title = safeName(g.title) + ".png"
         val df = folder
-        // 1. Art already in the data folder
-        if (df != null) {
-            if (cover == null) df.read("media/${g.systemId}/covers", title)?.let { coverFile.writeBytes(it); cover = coverFile.absolutePath }
-            if (hero == null) df.read("media/${g.systemId}/screenshots", title)?.let { heroFile.writeBytes(it); hero = heroFile.absolutePath }
+        fun keep(kind: String, bytes: ByteArray?, toFolder: Boolean = true): String? {
+            if (bytes == null) return null
+            val f = when (kind) { "covers" -> coverFile; "screenshots" -> heroFile; else -> logoFile }
+            f.writeBytes(bytes)
+            if (toFolder) df?.write("media/${g.systemId}/$kind", title, "image/png", bytes)
+            return f.absolutePath
         }
-        var newCover: ByteArray? = null; var newHero: ByteArray? = null
-        // 2. libretro-thumbnails
-        val repo = repos[g.systemId]
-        if (repo != null && (cover == null || hero == null)) {
-            val idx = index(repo)
-            val name = if (idx != null) bestMatch(g, idx.boxes) else safeName(g.fileName.substringBeforeLast('.'))
-            if (name != null) {
-                if (cover == null) newCover = image("$RAW/$repo/master/Named_Boxarts/${enc(name)}.png")
-                if (hero == null && (idx == null || name in idx.snaps)) newHero = image("$RAW/$repo/master/Named_Snaps/${enc(name)}.png")
-            }
-        }
-        // 3. SteamGridDB, with the user's own key
-        val key = sgdbKey
-        if (key != null && ((cover == null && newCover == null) || (hero == null && newHero == null) || logo == null)) {
-            steamGridGame(key, g)?.let { gid ->
-                if (cover == null && newCover == null) newCover = steamGridImage(key, "grids/game/$gid?dimensions=600x900,342x482,660x930&types=static")
-                if (hero == null && newHero == null) newHero = steamGridImage(key, "heroes/game/$gid?types=static")
-                if (logo == null) steamGridImage(key, "logos/game/$gid?types=static")?.let { b ->
-                    val f = File(dir, "$id-logo.png"); f.writeBytes(b); logo = f.absolutePath
-                    df?.write("media/${g.systemId}/logos", title, "image/png", b)
+        for (src in order) {
+            if (cover != null && hero != null && logo != null && (haveInfo || ss == null)) break
+            when (src) {
+                "folder" -> if (df != null) {
+                    if (cover == null) cover = keep("covers", df.read("media/${g.systemId}/covers", title), false)
+                    if (hero == null) hero = keep("screenshots", df.read("media/${g.systemId}/screenshots", title), false)
+                    if (logo == null) logo = keep("logos", df.read("media/${g.systemId}/logos", title), false)
+                }
+                "steamgriddb" -> {
+                    val key = sgdbKey ?: continue
+                    if (cover != null && hero != null && logo != null) continue
+                    steamGridGame(key, g)?.let { gid ->
+                        if (cover == null) cover = keep("covers", steamGridImage(key, "grids/game/$gid?dimensions=600x900,342x482,660x930&types=static"))
+                        if (hero == null) hero = keep("screenshots", steamGridImage(key, "heroes/game/$gid?types=static"))
+                        if (logo == null) logo = keep("logos", steamGridImage(key, "logos/game/$gid?types=static"))
+                    }
+                }
+                "screenscraper" -> {
+                    val client = ss ?: continue
+                    val r = client.lookup(g) ?: continue
+                    if (cover == null) cover = keep("covers", r.cover?.let(client::download))
+                    if (hero == null) hero = keep("screenshots", r.hero?.let(client::download))
+                    if (logo == null) logo = keep("logos", r.logo?.let(client::download))
+                    if (!haveInfo && (r.description != null || r.genre != null || r.year != null)) {
+                        db.games().setInfo(g.uri, r.description, r.genre, r.year, r.developer, r.players)
+                        haveInfo = true
+                    }
+                }
+                "libretro" -> {
+                    val repo = repos[g.systemId] ?: continue
+                    if (cover != null && hero != null) continue
+                    val idx = index(repo)
+                    val name = (if (idx != null) bestMatch(g, idx.boxes) else safeName(g.fileName.substringBeforeLast('.'))) ?: continue
+                    if (cover == null) cover = keep("covers", image("$RAW/$repo/master/Named_Boxarts/${enc(name)}.png"))
+                    if (hero == null && (idx == null || name in idx.snaps)) hero = keep("screenshots", image("$RAW/$repo/master/Named_Snaps/${enc(name)}.png"))
                 }
             }
         }
-        newCover?.let { coverFile.writeBytes(it); cover = coverFile.absolutePath; df?.write("media/${g.systemId}/covers", title, "image/png", it) }
-        newHero?.let { heroFile.writeBytes(it); hero = heroFile.absolutePath; df?.write("media/${g.systemId}/screenshots", title, "image/png", it) }
         return Triple(cover, hero, logo)
     }
 

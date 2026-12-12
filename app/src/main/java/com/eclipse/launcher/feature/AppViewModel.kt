@@ -87,6 +87,14 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     // ---- SteamGridDB key (encrypted on the device; the screen only ever learns whether one is saved)
     val hasSteamGridKey = MutableStateFlow(app.secrets.has(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB))
+    /** The saved ScreenScraper user name (the password is never read back to the screen). */
+    val screenScraperUser = MutableStateFlow(app.secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_USER))
+    fun setScreenScraperLogin(user: String?, password: String?) {
+        app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_USER, user?.takeIf { it.isNotBlank() })
+        app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_PASS, password?.takeIf { it.isNotBlank() && !user.isNullOrBlank() })
+        screenScraperUser.value = user?.takeIf { it.isNotBlank() }
+        if (!user.isNullOrBlank()) viewModelScope.launch { app.art.retryAll() }
+    }
     fun setSteamGridKey(key: String?) {
         app.secrets.put(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB, key)
         hasSteamGridKey.value = !key.isNullOrBlank()

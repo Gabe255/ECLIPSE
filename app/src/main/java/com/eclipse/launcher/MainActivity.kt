@@ -243,6 +243,9 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onGetArt = vm::fetchArt, onSteamGridKey = vm::setSteamGridKey, onChooseDataFolder = pickers.dataFolder,
                 onClearDataFolder = vm::clearDataFolder, onBackupToFolder = vm::backupToDataFolder, onBackupToFile = pickers.backup,
                 onRestore = pickers.restore, onUnhide = { vm.setHidden(it, false) }, onRunSetup = { nav.navigate("setup") },
+                screenScraperReady = com.eclipse.launcher.core.art.ScreenScraper.devConfigured,
+                screenScraperUser = vm.screenScraperUser.collectAsState().value,
+                onScreenScraperLogin = vm::setScreenScraperLogin,
             )
             s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi) }
         }

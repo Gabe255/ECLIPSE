@@ -42,5 +42,9 @@ class Secrets(context: Context) {
 
     fun has(name: String) = prefs.contains(name)
 
-    companion object { const val STEAMGRIDDB = "steamgriddb_key" }
+    companion object {
+        const val STEAMGRIDDB = "steamgriddb_key"
+        const val SS_USER = "screenscraper_user"
+        const val SS_PASS = "screenscraper_password"
+    }
 }

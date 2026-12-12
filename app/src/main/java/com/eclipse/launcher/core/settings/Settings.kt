@@ -22,6 +22,9 @@ data class EclipseSettings(
     val bootAnimation: Boolean = true,
     /** Home wallpaper: "art" (the game's art), a built-in sky id, or "custom" (a picture the user chose). */
     val wallpaper: String = "art",
+    /** Where art and game info come from, in priority order: each source fills only what the ones before it missed. */
+    val artSources: List<String> = ART_SOURCES,
+    val artSourcesOff: Set<String> = emptySet(),
     val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
@@ -60,6 +63,8 @@ class SettingsStore(private val context: Context) {
         private val DATA = stringPreferencesKey("data_folder")
         private val SETUP = booleanPreferencesKey("setup_done")
         private val WALL = stringPreferencesKey("wallpaper")
+        private val SOURCES = stringPreferencesKey("art_sources")
+        private val SOURCES_OFF = stringPreferencesKey("art_sources_off")
     }
 
     private fun read(p: Preferences) = EclipseSettings(
@@ -73,6 +78,8 @@ class SettingsStore(private val context: Context) {
         dataFolder = p[DATA]?.takeIf { it.isNotBlank() },
         setupDone = p[SETUP] ?: false,
         wallpaper = p[WALL] ?: "art",
+        artSources = p[SOURCES]?.split(',')?.filter { it in ART_SOURCES }?.let { it + ART_SOURCES.filter { s -> s !in it } } ?: ART_SOURCES,
+        artSourcesOff = p[SOURCES_OFF]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -102,6 +109,8 @@ class SettingsStore(private val context: Context) {
             p[DATA] = next.dataFolder ?: ""
             p[SETUP] = next.setupDone
             p[WALL] = next.wallpaper
+            p[SOURCES] = next.artSources.joinToString(",")
+            p[SOURCES_OFF] = next.artSourcesOff.joinToString(",")
             p[SCHEMA] = VERSION
         }
     }
@@ -121,3 +130,7 @@ class SettingsStore(private val context: Context) {
         }
     }
 }
+
+
+/** Art and info sources, default order. "folder" = art already in the user's data folder. */
+val ART_SOURCES = listOf("folder", "steamgriddb", "screenscraper", "libretro")

@@ -15,7 +15,7 @@ class EclipseApp : Application() {
     val emulators by lazy { com.eclipse.launcher.core.launch.EmulatorCatalog(this) }
     val launcher by lazy { GameLauncher(this, emulators) }
     val secrets by lazy { com.eclipse.launcher.core.settings.Secrets(this) }
-    val art by lazy { com.eclipse.launcher.core.art.CoverArt(this, db, secrets) { dataFolder() } }
+    val art by lazy { com.eclipse.launcher.core.art.CoverArt(this, db, secrets, { dataFolder() }, { settings.settings.first().let { s -> s.artSources.filter { it !in s.artSourcesOff } } }) }
 
     /** The user's data folder, if they chose one and Android still lets ECLIPSE use it. */
     suspend fun dataFolder(): com.eclipse.launcher.core.data.DataFolder? {

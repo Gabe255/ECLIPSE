@@ -45,6 +45,12 @@ data class GameEntity(
     @ColumnInfo(defaultValue = "0") val playSeconds: Long = 0,
     /** A transparent title logo (SteamGridDB), drawn over the art instead of plain text when present. */
     val logoPath: String? = null,
+    /** Game info from ScreenScraper. Only real scraped data; null when no source had it. */
+    val description: String? = null,
+    val genre: String? = null,
+    val releaseYear: Int? = null,
+    val developer: String? = null,
+    val players: String? = null,
 )
 
 /** A ROM folder the user picked. */
@@ -106,8 +112,12 @@ interface GameDao {
     @Query("DELETE FROM games WHERE folderUri = :folder")
     suspend fun removeFolder(folder: String)
 
-    @Query("SELECT * FROM games WHERE hidden = 0 AND (coverPath IS NULL OR heroPath IS NULL) AND (artCheckedAt IS NULL OR artCheckedAt < :before) ORDER BY lastPlayedAt DESC, titleKey LIMIT :limit")
-    suspend fun needingArt(before: Long, limit: Int): List<GameEntity>
+    @Query("SELECT * FROM games WHERE hidden = 0 AND (coverPath IS NULL OR heroPath IS NULL OR (:info AND description IS NULL)) AND (artCheckedAt IS NULL OR artCheckedAt < :before) ORDER BY lastPlayedAt DESC, titleKey LIMIT :limit")
+    suspend fun needingArt(before: Long, limit: Int, info: Boolean = false): List<GameEntity>
+
+    @Query("""UPDATE games SET description = COALESCE(:description, description), genre = COALESCE(:genre, genre),
+        releaseYear = COALESCE(:year, releaseYear), developer = COALESCE(:developer, developer), players = COALESCE(:players, players) WHERE uri = :uri""")
+    suspend fun setInfo(uri: String, description: String?, genre: String?, year: Int?, developer: String?, players: String?)
 
     @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), logoPath = COALESCE(:logo, logoPath), artCheckedAt = :at WHERE uri = :uri")
     suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long, logo: String? = null)
@@ -160,7 +170,7 @@ interface SourceDao {
  * Schema history: v1 first release; v2 adds artCheckedAt and playSeconds. Future versions must add a Migration (never fallbackToDestructiveMigration):
  * the library is user data. Schemas are exported to app/schemas for migration tests.
  */
-@Database(entities = [GameEntity::class, SourceEntity::class], version = 3, exportSchema = true)
+@Database(entities = [GameEntity::class, SourceEntity::class], version = 4, exportSchema = true)
 abstract class EclipseDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun sources(): SourceDao
@@ -180,7 +190,14 @@ abstract class EclipseDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE games ADD COLUMN logoPath TEXT")
             }
         }
-        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2, MIGRATION_2_3)
+        /** v3 → v4 only adds game-info columns. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                for (col in listOf("description TEXT", "genre TEXT", "releaseYear INTEGER", "developer TEXT", "players TEXT"))
+                    db.execSQL("ALTER TABLE games ADD COLUMN $col")
+            }
+        }
+        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun build(context: Context): EclipseDatabase =
             Room.databaseBuilder(context, EclipseDatabase::class.java, NAME)

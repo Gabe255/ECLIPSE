@@ -18,6 +18,11 @@ android {
         // CI numbers each build so every nightly installs as an update over the last one.
         versionCode = 1200 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "12.0.0-alpha1"
+        // ScreenScraper's developer login comes from the build machine (a GitHub secret), never from the code.
+        // Empty when the secret isn't set: ScreenScraper then shows as unavailable in Settings.
+        fun q(v: String?) = "\"" + (v ?: "").replace("\\", "").replace("\"", "") + "\""
+        buildConfigField("String", "SS_DEVID", q(System.getenv("SCREENSCRAPER_DEVID")))
+        buildConfigField("String", "SS_DEVPASSWORD", q(System.getenv("SCREENSCRAPER_DEVPASSWORD")))
     }
 
     signingConfigs {
