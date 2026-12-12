@@ -52,6 +52,12 @@ class MainActivity : ComponentActivity() {
     private val pickDataFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.setDataFolder(uri) }
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.backup(uri) }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.restore(uri) }
+    /** One image picker for artwork and wallpapers; the screen that asked gets the picture's bytes. */
+    private var onImage: ((ByteArray) -> Unit)? = null
+    private val openImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val cb = onImage; onImage = null
+        if (uri != null && cb != null) runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let(cb)
+    }
 
     private val vm: AppViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
@@ -73,7 +79,8 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds) {
                     EclipseNav(vm, s.bootAnimation && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
-                        backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }))
+                        backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
                 }
             }
         }
@@ -105,7 +112,7 @@ private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 private fun dec(s: String) = URLDecoder.decode(s, "UTF-8")
 
 /** System file pickers, owned by the activity. */
-class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val backup: () -> Unit, val restore: () -> Unit)
+class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val backup: () -> Unit, val restore: () -> Unit, val image: ((ByteArray) -> Unit) -> Unit = {})
 
 private fun folderLabel(uri: String?): String? = uri?.let {
     runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)).replace("primary:", "Internal storage/").replace(":", "/") }.getOrDefault(it)
@@ -177,7 +184,14 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onHide = { if (!it.uri.startsWith("app:")) vm.setHidden(it.uri, true) },
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
-                onRefreshArt = { vm.refreshArt(it.uri) })
+                onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") })
+        }
+        composable("art/{uri}") { entry ->
+            val uri = dec(entry.arguments?.getString("uri") ?: "")
+            val game by remember(uri) { vm.game(uri) }.collectAsState(null)
+            val key by vm.hasSteamGridKey.collectAsState()
+            val g = game ?: return@composable
+            com.eclipse.launcher.feature.game.ArtPickerScreen(g, vm.artService, key, pickers.image) { nav.popBackStack() }
         }
         composable("entertainment") {
             val d by vm.dashboard.collectAsState()
@@ -198,7 +212,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val sys = SystemCatalog.byId(g.systemId) ?: return@composable
             GameDetailScreen(g, sys, remember(sys.id) { vm.emulatorsFor(sys.id) }, remember(sys.id) { vm.emulatorSuggestions(sys.id) },
                 onPlay = { vm.launch(g) }, onFavorite = { vm.setFavorite(g.uri, it) }, onEmulator = { vm.setEmulator(g.uri, it) },
-                onBack = { nav.popBackStack() }, onHide = { vm.setHidden(g.uri, true); nav.popBackStack() })
+                onBack = { nav.popBackStack() }, onHide = { vm.setHidden(g.uri, true); nav.popBackStack() },
+                onChangeArt = { nav.navigate("art/${enc(g.uri)}") })
         }
         composable("search") {
             var q by rememberSaveable { mutableStateOf("") }

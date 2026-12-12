@@ -43,6 +43,8 @@ data class GameEntity(
     val artCheckedAt: Long? = null,
     /** Time spent in the game, counted from when ECLIPSE opened it until ECLIPSE came back to the front. */
     @ColumnInfo(defaultValue = "0") val playSeconds: Long = 0,
+    /** A transparent title logo (SteamGridDB), drawn over the art instead of plain text when present. */
+    val logoPath: String? = null,
 )
 
 /** A ROM folder the user picked. */
@@ -107,15 +109,19 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE hidden = 0 AND (coverPath IS NULL OR heroPath IS NULL) AND (artCheckedAt IS NULL OR artCheckedAt < :before) ORDER BY lastPlayedAt DESC, titleKey LIMIT :limit")
     suspend fun needingArt(before: Long, limit: Int): List<GameEntity>
 
-    @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), artCheckedAt = :at WHERE uri = :uri")
-    suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long)
+    @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), logoPath = COALESCE(:logo, logoPath), artCheckedAt = :at WHERE uri = :uri")
+    suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long, logo: String? = null)
+
+    @Query("UPDATE games SET coverPath = :path WHERE uri = :uri") suspend fun setCover(uri: String, path: String?)
+    @Query("UPDATE games SET heroPath = :path WHERE uri = :uri") suspend fun setHero(uri: String, path: String?)
+    @Query("UPDATE games SET logoPath = :path WHERE uri = :uri") suspend fun setLogo(uri: String, path: String?)
 
     /** One game per system to represent it on Home: the last one played there, else one with art. */
     @Query("""SELECT * FROM games g WHERE g.uri = (SELECT h.uri FROM games h WHERE h.systemId = g.systemId AND h.hidden = 0
         ORDER BY (h.lastPlayedAt IS NULL), h.lastPlayedAt DESC, (h.heroPath IS NULL AND h.coverPath IS NULL), h.titleKey LIMIT 1)""")
     fun systemFaces(): Flow<List<GameEntity>>
 
-    @Query("UPDATE games SET coverPath = NULL, heroPath = NULL, artCheckedAt = NULL WHERE uri = :uri")
+    @Query("UPDATE games SET coverPath = NULL, heroPath = NULL, logoPath = NULL, artCheckedAt = NULL WHERE uri = :uri")
     suspend fun clearArt(uri: String)
 
     @Query("UPDATE games SET artCheckedAt = NULL WHERE coverPath IS NULL OR heroPath IS NULL")
@@ -154,7 +160,7 @@ interface SourceDao {
  * Schema history: v1 first release; v2 adds artCheckedAt and playSeconds. Future versions must add a Migration (never fallbackToDestructiveMigration):
  * the library is user data. Schemas are exported to app/schemas for migration tests.
  */
-@Database(entities = [GameEntity::class, SourceEntity::class], version = 2, exportSchema = true)
+@Database(entities = [GameEntity::class, SourceEntity::class], version = 3, exportSchema = true)
 abstract class EclipseDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun sources(): SourceDao
@@ -168,7 +174,13 @@ abstract class EclipseDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE games ADD COLUMN playSeconds INTEGER NOT NULL DEFAULT 0")
             }
         }
-        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2)
+        /** v2 → v3 only adds the logo column. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN logoPath TEXT")
+            }
+        }
+        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2, MIGRATION_2_3)
 
         fun build(context: Context): EclipseDatabase =
             Room.databaseBuilder(context, EclipseDatabase::class.java, NAME)

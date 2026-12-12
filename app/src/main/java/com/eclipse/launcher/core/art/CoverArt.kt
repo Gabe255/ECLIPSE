@@ -114,9 +114,9 @@ class CoverArt(
             todo.forEachIndexed { i, g ->
                 _state.value = ArtState.Running(i, todo.size)
                 val r = runCatching { fetch(g) }
-                r.onSuccess { (cover, hero) ->
+                r.onSuccess { (cover, hero, logo) ->
                     if (cover != null || hero != null) found++
-                    games.setArt(g.uri, cover, hero, System.currentTimeMillis())
+                    games.setArt(g.uri, cover, hero, System.currentTimeMillis(), logo)
                 }.onFailure { e ->
                     // Offline or GitHub refused: stop now and try again later instead of marking every game as missing.
                     error = if (e is java.net.UnknownHostException) "No internet connection." else (e.message ?: "Couldn't reach the art server.")
@@ -129,11 +129,12 @@ class CoverArt(
 
     suspend fun retryAll() { db.games().retryArt(); fetchMissing() }
 
-    private fun fetch(g: GameEntity): Pair<String?, String?> {
+    private fun fetch(g: GameEntity): Triple<String?, String?, String?> {
         val id = hash(g.uri)
         val coverFile = File(dir, "$id-box.png"); val heroFile = File(dir, "$id-snap.png")
         var cover = g.coverPath?.takeIf { File(it).exists() }
         var hero = g.heroPath?.takeIf { File(it).exists() }
+        var logo = g.logoPath?.takeIf { File(it).exists() }
         val title = safeName(g.title) + ".png"
         val df = folder
         // 1. Art already in the data folder
@@ -154,15 +155,96 @@ class CoverArt(
         }
         // 3. SteamGridDB, with the user's own key
         val key = sgdbKey
-        if (key != null && ((cover == null && newCover == null) || (hero == null && newHero == null))) {
+        if (key != null && ((cover == null && newCover == null) || (hero == null && newHero == null) || logo == null)) {
             steamGridGame(key, g)?.let { gid ->
                 if (cover == null && newCover == null) newCover = steamGridImage(key, "grids/game/$gid?dimensions=600x900,342x482,660x930&types=static")
                 if (hero == null && newHero == null) newHero = steamGridImage(key, "heroes/game/$gid?types=static")
+                if (logo == null) steamGridImage(key, "logos/game/$gid?types=static")?.let { b ->
+                    val f = File(dir, "$id-logo.png"); f.writeBytes(b); logo = f.absolutePath
+                    df?.write("media/${g.systemId}/logos", title, "image/png", b)
+                }
             }
         }
         newCover?.let { coverFile.writeBytes(it); cover = coverFile.absolutePath; df?.write("media/${g.systemId}/covers", title, "image/png", it) }
         newHero?.let { heroFile.writeBytes(it); hero = heroFile.absolutePath; df?.write("media/${g.systemId}/screenshots", title, "image/png", it) }
-        return cover to hero
+        return Triple(cover, hero, logo)
+    }
+
+    // ---- Choosing art by hand ----
+
+    enum class Kind(val label: String) { COVER("Cover"), HERO("Background"), LOGO("Logo") }
+    /** One picture the user can pick: a small preview and the full image. */
+    data class Choice(val thumb: String, val full: String, val source: String)
+
+    /** Every picture we can find for a game of one kind: libretro first (free), then all of SteamGridDB's when there's a key. */
+    suspend fun choices(g: GameEntity, kind: Kind): Result<List<Choice>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val out = ArrayList<Choice>()
+            val repo = repos[g.systemId]
+            if (repo != null && kind != Kind.LOGO) {
+                val idx = index(repo)
+                val name = if (idx != null) bestMatch(g, idx.boxes) else null
+                if (name != null) {
+                    val folders = if (kind == Kind.COVER) listOf("Named_Boxarts") else listOf("Named_Snaps", "Named_Titles")
+                    for (f in folders) {
+                        val url = "$RAW/$repo/master/$f/${enc(name)}.png"
+                        if (f == "Named_Boxarts" || idx == null || name in idx.snaps || f == "Named_Titles") out += Choice(url, url, "libretro")
+                    }
+                }
+            }
+            val key = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)
+            if (key != null && g.systemId != "android") {
+                val gid = steamGridGame(key, g) ?: steamGridSearch(key, g.title)
+                if (gid != null) {
+                    val path = when (kind) {
+                        Kind.COVER -> "grids/game/$gid?dimensions=600x900,342x482,660x930&types=static"
+                        Kind.HERO -> "heroes/game/$gid?types=static"
+                        Kind.LOGO -> "logos/game/$gid?types=static"
+                    }
+                    val data = JSONObject(String(getBytes("https://www.steamgriddb.com/api/v2/$path", key) ?: ByteArray(0)).ifEmpty { "{}" }).optJSONArray("data")
+                    if (data != null) for (i in 0 until minOf(data.length(), 60)) {
+                        val o = data.getJSONObject(i)
+                        val full = o.optString("url").takeIf { it.startsWith("https://") } ?: continue
+                        out += Choice(o.optString("thumb").takeIf { it.startsWith("https://") } ?: full, full, "SteamGridDB")
+                    }
+                }
+            }
+            out
+        }
+    }
+
+    /** Downloads a chosen picture and makes it the game's art. A new file name each time, so the screen shows the change at once. */
+    suspend fun apply(g: GameEntity, kind: Kind, choice: Choice): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = (if (choice.source == "libretro") image(choice.full) else getBytes(choice.full)) ?: error("That picture couldn't be downloaded.")
+            save(g, kind, bytes)
+        }
+    }
+
+    /** Uses a picture from the device as the game's art. */
+    suspend fun applyBytes(g: GameEntity, kind: Kind, bytes: ByteArray): Result<Unit> = withContext(Dispatchers.IO) { runCatching { save(g, kind, bytes) } }
+
+    private suspend fun save(g: GameEntity, kind: Kind, bytes: ByteArray) {
+        val id = hash(g.uri)
+        val tag = when (kind) { Kind.COVER -> "box"; Kind.HERO -> "snap"; Kind.LOGO -> "logo" }
+        dir.listFiles { f -> f.name.startsWith("$id-$tag") }?.forEach { it.delete() }
+        val f = File(dir, "$id-$tag-${System.currentTimeMillis()}.png"); f.writeBytes(bytes)
+        val games = db.games()
+        when (kind) { Kind.COVER -> games.setCover(g.uri, f.absolutePath); Kind.HERO -> games.setHero(g.uri, f.absolutePath); Kind.LOGO -> games.setLogo(g.uri, f.absolutePath) }
+        val folderName = when (kind) { Kind.COVER -> "covers"; Kind.HERO -> "screenshots"; Kind.LOGO -> "logos" }
+        runCatching { dataFolder()?.write("media/${g.systemId}/$folderName", safeName(g.title) + ".png", "image/png", bytes) }
+    }
+
+    /** Removes one kind of art from a game (it falls back to the title card). */
+    suspend fun clear(g: GameEntity, kind: Kind) {
+        val games = db.games()
+        when (kind) { Kind.COVER -> games.setCover(g.uri, null); Kind.HERO -> games.setHero(g.uri, null); Kind.LOGO -> games.setLogo(g.uri, null) }
+    }
+
+    /** When no name matches exactly, the first search result: only used when the user is choosing by eye. */
+    private fun steamGridSearch(key: String, title: String): Int? {
+        val json = JSONObject(String(getBytes("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(title)}", key) ?: return null))
+        return json.optJSONArray("data")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 }
     }
 
     /** SteamGridDB game id for a title, only when its name really matches (no guessing a different game). */

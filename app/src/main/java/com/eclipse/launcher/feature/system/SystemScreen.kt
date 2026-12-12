@@ -90,6 +90,7 @@ fun SystemScreen(
     onLaunchWith: (GameEntity, String) -> Unit = { _, _ -> },
     onSetEmulator: (GameEntity, String?) -> Unit = { _, _ -> },
     onRefreshArt: (GameEntity) -> Unit = {},
+    onChangeArt: (GameEntity) -> Unit = {},
 ) {
     val env = Environments.forSystem(system)
     var introShowing by rememberSaveable { mutableStateOf(intro) }
@@ -157,7 +158,7 @@ fun SystemScreen(
                     onPlay = { menuFor = null; onPlay(live) }, onDetails = { menuFor = null; onDetails(live) },
                     onFavorite = { onFavorite(live, !live.favorite) }, onHide = { menuFor = null; onHide(live) },
                     onLaunchWith = { id -> menuFor = null; onLaunchWith(live, id) }, onSetEmulator = { id -> onSetEmulator(live, id) },
-                    onRefreshArt = { menuFor = null; onRefreshArt(live) })
+                    onRefreshArt = { menuFor = null; onRefreshArt(live) }, onChangeArt = { menuFor = null; onChangeArt(live) })
             }
             if (introShowing) SystemIntro(system, env) { introShowing = false }
         }
@@ -275,7 +276,7 @@ private fun EmptyFilter(filter: Filter, modifier: Modifier) {
 @Composable
 private fun GameMenu(
     game: GameEntity, emulators: List<com.eclipse.launcher.core.launch.InstalledEmulator>, onClose: () -> Unit, onPlay: () -> Unit, onDetails: () -> Unit,
-    onFavorite: () -> Unit, onHide: () -> Unit, onLaunchWith: (String) -> Unit, onSetEmulator: (String?) -> Unit, onRefreshArt: () -> Unit,
+    onFavorite: () -> Unit, onHide: () -> Unit, onLaunchWith: (String) -> Unit, onSetEmulator: (String?) -> Unit, onRefreshArt: () -> Unit, onChangeArt: () -> Unit = {},
 ) {
     val c = Eclipse.colors
     val app = game.uri.startsWith("app:")
@@ -295,6 +296,7 @@ private fun GameMenu(
                         MenuItem(if (game.favorite) "Remove from favorites" else "Add to favorites", onFavorite)
                         if (emulators.size > 1) MenuItem("Launch with…", { page = 1 })
                         if (emulators.isNotEmpty()) MenuItem("Always open with…", { page = 2 })
+                        if (!game.uri.startsWith("app:")) MenuItem("Change artwork", onChangeArt)
                         MenuItem("Look for art again", onRefreshArt)
                         MenuItem("Details", onDetails)
                         MenuItem("Hide this game", onHide)

@@ -51,6 +51,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     }
 
     val art = app.art.state
+    val artService get() = app.art
     val coverCount = games.withCoverCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val hiddenGames = games.hiddenGames()
 

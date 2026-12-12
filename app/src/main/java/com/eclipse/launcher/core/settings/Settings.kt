@@ -19,7 +19,7 @@ data class EclipseSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.NEBULA,
     val reducedMotion: Boolean = false,
-    val bootAnimation: Boolean = false,
+    val bootAnimation: Boolean = true,
     val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
@@ -41,7 +41,7 @@ private val Context.store: DataStore<Preferences> by preferencesDataStore("eclip
 
 class SettingsStore(private val context: Context) {
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         private val THEME = stringPreferencesKey("theme_mode")
         private val ACCENT = stringPreferencesKey("accent")
         private val REDUCED = booleanPreferencesKey("reduced_motion")
@@ -63,7 +63,7 @@ class SettingsStore(private val context: Context) {
         themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         accent = p[ACCENT]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.NEBULA,
         reducedMotion = p[REDUCED] ?: false,
-        bootAnimation = p[BOOT] ?: false,
+        bootAnimation = if ((p[SCHEMA] ?: VERSION) < 2) true else p[BOOT] ?: true,
         systemIntros = p[INTROS] ?: true,
         emulatorChoice = p[EMUS]?.split('\n')?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
         uiSounds = p[SOUNDS] ?: true,
@@ -74,7 +74,7 @@ class SettingsStore(private val context: Context) {
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         showEmptySystems = p[EMPTY] ?: false,
         homeLayout = p[LAYOUT]?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: HomeLayout.ROW,
-        schemaVersion = p[SCHEMA] ?: VERSION,
+        schemaVersion = p[SCHEMA] ?: 0,
     )
 
     val settings: Flow<EclipseSettings> = context.store.data.map { read(it) }

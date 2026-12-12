@@ -103,11 +103,12 @@ object CinemaDashboard : DashboardPreset {
                             val g = focused.game
                             Text(listOfNotNull(SystemCatalog.byId(g.systemId)?.name, relativeTime(g.lastPlayedAt)?.let { "played $it" }, playTimeText(g.playSeconds)).joinToString("  |  "),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f))
-                            Text(g.title, style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 44.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            GameTitle(g, g.title, MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, lineHeight = 44.sp), Color.White)
                         }
                         is HomeItem.System -> {
                             Text("${focused.tile.gameCount} games  |  ${focused.tile.system.maker}, ${focused.tile.system.year}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
                             Text(focused.tile.system.name, style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp), color = Color.White)
+                            focused.tile.face?.let { f -> Text("Last: ${f.title}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
                         }
                         is HomeItem.Shortcut -> Text(focused.label, style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp), color = Color.White)
                         null -> Text(if (state.hasSources) "No games yet" else "Add a game folder in Settings", style = MaterialTheme.typography.displayMedium, color = Color.White)

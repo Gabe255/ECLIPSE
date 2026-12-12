@@ -203,7 +203,7 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
             }
             Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = c.textDim)
             Spacer(Modifier.height(6.dp))
-            Text(title, style = MaterialTheme.typography.displayLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GameTitle(g, title, MaterialTheme.typography.displayLarge, c.text, maxLines = 1, logoHeight = 84.dp)
             Spacer(Modifier.height(4.dp))
             Text(meta, style = MaterialTheme.typography.bodyLarge, color = c.textDim, maxLines = 2)
             Spacer(Modifier.height(14.dp))

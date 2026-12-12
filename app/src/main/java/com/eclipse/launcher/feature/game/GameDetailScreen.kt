@@ -42,6 +42,7 @@ fun GameDetailScreen(
     onEmulator: (String?) -> Unit,
     onBack: () -> Unit,
     onHide: () -> Unit = {},
+    onChangeArt: () -> Unit = {},
 ) {
     val c = Eclipse.colors
     val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
@@ -81,6 +82,7 @@ fun GameDetailScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EclipseButton("Play", onPlay, primary = true)
                     EclipseButton(if (game.favorite) "Unfavorite" else "Favorite", { onFavorite(!game.favorite) })
+                    EclipseButton("Artwork", onChangeArt)
                     EclipseButton("Hide", onHide)
                     EclipseButton("Back", onBack)
                 }

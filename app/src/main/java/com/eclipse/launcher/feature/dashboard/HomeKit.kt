@@ -14,6 +14,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -77,4 +80,15 @@ fun GameBackdrop(game: GameEntity?, modifier: Modifier = Modifier, scrim: Brush?
             scrim?.let { Box(Modifier.fillMaxSize().background(it)) }
         }
     }
+}
+
+
+/** The game's SteamGridDB logo when it has one, else its name as text: how consoles show a title over art. */
+@Composable
+fun GameTitle(game: GameEntity?, text: String, style: androidx.compose.ui.text.TextStyle, color: Color, maxLines: Int = 2, logoHeight: androidx.compose.ui.unit.Dp = 96.dp) {
+    val logo = game?.logoPath
+    if (logo != null && File(logo).exists())
+        AsyncImage(File(logo), text, contentScale = ContentScale.Fit, alignment = androidx.compose.ui.Alignment.CenterStart,
+            modifier = Modifier.height(logoHeight).widthIn(max = 420.dp).padding(vertical = 4.dp))
+    else androidx.compose.material3.Text(text, style = style, color = color, maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
