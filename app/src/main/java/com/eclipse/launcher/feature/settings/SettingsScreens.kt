@@ -95,7 +95,16 @@ fun SettingsScreen(
                     }
                     Section.HOME -> {
                         item { Toggle("Show systems with no games", "Off: Home only shows systems ECLIPSE found games for.", settings.showEmptySystems) { v -> onChange { it.copy(showEmptySystems = v) } } }
-                        item { Text("Systems: A hides or shows. Use Move up to change the order on Home.", style = MaterialTheme.typography.bodyMedium, color = c.textDim) }
+                        item { Text("Tip: on Home, press X on a system (or long-press it) to pick it up and move it with left/right.", style = MaterialTheme.typography.bodyMedium, color = c.textDim) }
+                        item {
+                            Choice<String>("Sort systems", listOf("maker" to "By maker", "year" to "By release year", "name" to "A–Z"), "") { how ->
+                                onChange { st -> st.copy(systemOrder = SystemCatalog.all.sortedWith(when (how) {
+                                    "maker" -> compareBy<com.eclipse.launcher.core.library.GameSystem>({ it.maker }, { it.year })
+                                    "year" -> compareBy { it.year }
+                                    else -> compareBy { it.name }
+                                }).map { it.id }) }
+                            }
+                        }
                         val order = orderedIds(settings)
                         items(order, key = { it }) { id ->
                             val s = SystemCatalog.byId(id) ?: return@items
@@ -104,7 +113,8 @@ fun SettingsScreen(
                                 SystemPlanet(s, Modifier.size(44.dp), showLabel = false)
                                 Text(s.name, style = MaterialTheme.typography.titleMedium, color = if (hidden) c.textFaint else c.text, modifier = Modifier.weight(1f))
                                 EclipseButton(if (hidden) "Show" else "Hide", { onChange { st -> st.copy(hiddenSystems = if (hidden) st.hiddenSystems - id else st.hiddenSystems + id) } })
-                                EclipseButton("Move up", { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st), id)) } })
+                                EclipseButton("Up", { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st), id)) } })
+                                EclipseButton("Down", { onChange { st -> st.copy(systemOrder = moveUp(orderedIds(st).reversed(), id).reversed()) } })
                             }
                         }
                     }

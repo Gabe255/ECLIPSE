@@ -41,6 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
 import com.eclipse.launcher.core.design.playTimeText
 import com.eclipse.launcher.core.design.GameCover
 import androidx.compose.ui.draw.blur
@@ -120,7 +127,7 @@ object EclipseOriginalDashboard : DashboardPreset {
                     else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.")
                 }
                 HintBar(
-                    left = if (tab == 0) listOf("A" to "Open", "Y" to "Search") else listOf("A" to "Open"),
+                    left = if (tab == 0) listOf("A" to "Open", "X" to "Move system", "Y" to "Search") else listOf("A" to "Open"),
                     right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
                 )
             }
@@ -150,7 +157,7 @@ private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId:
             )
         } else {
             Text("Systems", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(start = 40.dp, bottom = 6.dp))
-            SystemsRow(state.systems, focusedId, onFocus, actions::openSystem)
+            SystemsRow(state.systems, focusedId, onFocus, actions::openSystem, actions::reorderSystems)
             val focused = state.systems.firstOrNull { it.system.id == focusedId } ?: state.systems.first()
             Text(
                 "${focused.system.name}  ·  ${focused.gameCount} ${if (focused.gameCount == 1) "game" else "games"}  ·  ${focused.system.maker}, ${focused.system.year}",
@@ -228,9 +235,25 @@ private fun HeroBackdrop(game: com.eclipse.launcher.core.data.GameEntity, space:
 }
 
 @Composable
-private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (String) -> Unit, open: (String) -> Unit) {
+private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (String) -> Unit, open: (String) -> Unit, reorder: (List<String>) -> Unit) {
     val list = rememberLazyListState()
+    // Cocoon-style rearranging: X (or long-press) picks a system up, left/right moves it, A or B drops it.
+    var moving by remember { mutableStateOf<String?>(null) }
+    var order by remember(systems.map { it.system.id }) { mutableStateOf(systems) }
+    val shown = order
     val requesters = remember(systems.map { it.system.id }) { systems.associate { it.system.id to FocusRequester() } }
+    val ui = LocalUiActions.current
+    fun drop() { moving = null; reorder(order.map { it.system.id }) }
+    LaunchedEffect(ui, focusedId) {
+        ui.collect { if (it == UiAction.OPTIONS) { if (moving != null) drop() else if (focusedId != null) moving = focusedId } }
+    }
+    fun shift(delta: Int) {
+        val id = moving ?: return
+        val i = order.indexOfFirst { it.system.id == id }
+        val j = (i + delta).coerceIn(0, order.lastIndex)
+        if (i == j) return
+        order = order.toMutableList().apply { add(j, removeAt(i)) }
+    }
     // Put focus back on the system you came from (or the first one) whenever Home is shown.
     LaunchedEffect(systems.isNotEmpty()) {
         if (systems.isEmpty()) return@LaunchedEffect
@@ -239,17 +262,40 @@ private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (
         snapshotFlow { list.layoutInfo.visibleItemsInfo.any { it.index == idx } }.first { it }
         runCatching { requesters[systems[idx].system.id]?.requestFocus() }
     }
+    // Keep the system being moved on screen and focused.
+    LaunchedEffect(order, moving) {
+        val id = moving ?: return@LaunchedEffect
+        val i = order.indexOfFirst { it.system.id == id }
+        if (list.layoutInfo.visibleItemsInfo.none { it.index == i }) list.animateScrollToItem((i - 1).coerceAtLeast(0))
+        runCatching { requesters[id]?.requestFocus() }
+    }
     LazyRow(
         state = list,
         contentPadding = PaddingValues(start = 34.dp, end = 40.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            if (moving == null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent moving != null && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp
+            when (e.key) {
+                Key.DirectionLeft -> { shift(-1); true }
+                Key.DirectionRight -> { shift(1); true }
+                Key.DirectionCenter, Key.Enter, Key.Back, Key.ButtonA, Key.ButtonB, Key.ButtonX -> { drop(); true }
+                else -> true // up/down do nothing while moving, so the system can't be dropped by accident
+            }
+        },
     ) {
-        items(systems, key = { it.system.id }) { t ->
-            Tile(
-                onClick = { open(t.system.id) },
-                modifier = Modifier.size(width = 190.dp, height = 126.dp).focusRequester(requesters.getValue(t.system.id)),
-                onFocused = { onFocus(t.system.id) },
-            ) { SystemFace(t) }
+        items(shown, key = { it.system.id }) { t ->
+            val isMoving = t.system.id == moving
+            Box(Modifier.animateItem()) {
+                Tile(
+                    onClick = { if (moving != null) drop() else open(t.system.id) },
+                    modifier = Modifier.size(width = 190.dp, height = 126.dp).focusRequester(requesters.getValue(t.system.id))
+                        .graphicsLayer { if (isMoving) { translationY = -14f; scaleX = 1.06f; scaleY = 1.06f } }
+                        .pointerInput(t.system.id) { detectTapGestures(onLongPress = { moving = t.system.id }) },
+                    onFocused = { onFocus(t.system.id) },
+                ) { SystemFace(t) }
+                if (isMoving) Text("◀  move  ▶", style = MaterialTheme.typography.labelMedium, color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp))
+            }
         }
     }
 }

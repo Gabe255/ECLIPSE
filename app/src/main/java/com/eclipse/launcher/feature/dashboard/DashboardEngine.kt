@@ -37,6 +37,8 @@ interface DashboardActions {
     fun addGameFolder()
     fun openSearch()
     fun launchApp(packageName: String)
+    /** Saves a new order for the systems shown on Home (ids in display order). */
+    fun reorderSystems(ids: List<String>) {}
 }
 
 /**

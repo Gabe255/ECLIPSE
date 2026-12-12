@@ -129,6 +129,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun addGameFolder() = onPickFolder()
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
+        override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
     }
     LaunchedEffect(Unit) {
         actions.collect { a ->

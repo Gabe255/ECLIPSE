@@ -90,6 +90,12 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         message.value = if (df.write("backups", name, "application/json", bytes)) "Backup saved in your data folder: backups/$name" else "Couldn't write to the data folder."
     }
 
+    /** New order for the systems on Home; systems not shown (hidden or empty) keep their place after them. */
+    fun reorderSystems(ids: List<String>) = updateSettings { st ->
+        val rest = (st.systemOrder + SystemCatalog.all.map { it.id }).distinct().filter { it !in ids }
+        st.copy(systemOrder = ids + rest)
+    }
+
     fun finishSetup() = updateSettings { it.copy(setupDone = true) }
 
     /** Every installed emulator ECLIPSE knows, for the setup screen. */
