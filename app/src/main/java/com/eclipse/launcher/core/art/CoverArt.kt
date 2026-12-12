@@ -1,0 +1,235 @@
+package com.eclipse.launcher.core.art
+
+import android.content.Context
+import com.eclipse.launcher.core.data.EclipseDatabase
+import com.eclipse.launcher.core.data.GameEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+
+sealed interface ArtState {
+    data object Idle : ArtState
+    data class Running(val done: Int, val total: Int) : ArtState
+    data class Done(val found: Int, val checked: Int, val error: String?) : ArtState
+}
+
+/**
+ * Art comes from, in order: the user's data folder (art saved earlier, even by another device), libretro-thumbnails,
+ * then SteamGridDB if the user added their own free key (it covers Switch and other gaps, and has wide hero banners).
+ *
+ * Free cover art with no account or key: the libretro-thumbnails project on GitHub, which has box art and
+ * in-game screenshots for most systems, named after the No-Intro / Redump file names most ROM sets use.
+ *
+ * For each game ECLIPSE first tries the file's own name, then the closest title in that system's list of art (fetched
+ * once per system and cached). Box art becomes the cover; a screenshot becomes the hero background. Images are saved in
+ * the app's own storage so the library looks the same offline. A game with no match is not asked about again for a
+ * week. Nothing is invented: no match means the clean title card stays.
+ */
+class CoverArt(
+    private val context: Context,
+    private val db: EclipseDatabase,
+    private val secrets: com.eclipse.launcher.core.settings.Secrets,
+    private val dataFolder: suspend () -> com.eclipse.launcher.core.data.DataFolder?,
+) {
+    private val _state = MutableStateFlow<ArtState>(ArtState.Idle)
+    val state: StateFlow<ArtState> = _state.asStateFlow()
+    private val lock = Mutex()
+    private val dir get() = File(context.filesDir, "art").apply { mkdirs() }
+    private val indexDir get() = File(context.cacheDir, "art-index").apply { mkdirs() }
+    private val indexes = HashMap<String, ArtIndex?>()
+
+    companion object {
+        private const val RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
+        private const val WEEK = 7L * 24 * 3600 * 1000
+
+        /** ECLIPSE system id → libretro-thumbnails repository. Switch and Android have no free source. */
+        val repos = mapOf(
+            "nes" to "Nintendo_-_Nintendo_Entertainment_System", "snes" to "Nintendo_-_Super_Nintendo_Entertainment_System",
+            "n64" to "Nintendo_-_Nintendo_64", "gc" to "Nintendo_-_GameCube", "wii" to "Nintendo_-_Wii", "wiiu" to "Nintendo_-_Wii_U",
+            "gb" to "Nintendo_-_Game_Boy", "gbc" to "Nintendo_-_Game_Boy_Color", "gba" to "Nintendo_-_Game_Boy_Advance",
+            "nds" to "Nintendo_-_Nintendo_DS", "3ds" to "Nintendo_-_Nintendo_3DS",
+            "psx" to "Sony_-_PlayStation", "ps2" to "Sony_-_PlayStation_2", "ps3" to "Sony_-_PlayStation_3",
+            "psp" to "Sony_-_PlayStation_Portable", "psvita" to "Sony_-_PlayStation_Vita",
+            "xbox" to "Microsoft_-_Xbox", "xbox360" to "Microsoft_-_Xbox_360",
+            "genesis" to "Sega_-_Mega_Drive_-_Genesis", "sms" to "Sega_-_Master_System_-_Mark_III", "gg" to "Sega_-_Game_Gear",
+            "segacd" to "Sega_-_Mega-CD_-_Sega_CD", "32x" to "Sega_-_32X", "saturn" to "Sega_-_Saturn", "dreamcast" to "Sega_-_Dreamcast",
+            "arcade" to "FBNeo_-_Arcade_Games", "pce" to "NEC_-_PC_Engine_-_TurboGrafx_16", "atari2600" to "Atari_-_2600",
+            "lynx" to "Atari_-_Lynx", "ngp" to "SNK_-_Neo_Geo_Pocket_Color", "ws" to "Bandai_-_WonderSwan_Color", "dos" to "DOS",
+        )
+
+        /** libretro's file-name rule: these characters become underscores. */
+        fun safeName(name: String) = name.replace(Regex("""[&*/:`<>?\\|"]"""), "_")
+
+        /** Title without tags, articles or punctuation, for matching "Zelda, The (USA) [!]" to "The Legend of Zelda (USA)". */
+        fun matchKey(name: String): String {
+            var t = name.substringBeforeLast(".png").replace(Regex("""\s*[\(\[][^)\]]*[\)\]]"""), "").lowercase()
+            t = t.replace(Regex(""",\s*(the|a|an)\b"""), "").replace(Regex("""^(the|a|an)\s+"""), "")
+            return t.replace("&", "and").replace(Regex("[^a-z0-9]"), "")
+        }
+
+        /** Picks the best art name for a game from a system's list: exact file name, then same title (region and disc 1 first). */
+        fun bestMatch(game: GameEntity, names: List<String>): String? {
+            val base = safeName(game.fileName.substringBeforeLast('.'))
+            names.firstOrNull { it.equals(base, ignoreCase = true) }?.let { return it }
+            val key = matchKey(game.title)
+            if (key.isEmpty()) return null
+            val same = names.filter { matchKey(it) == key }
+            if (same.isEmpty()) return null
+            val region = game.region?.lowercase()
+            return same.maxByOrNull { n ->
+                val l = n.lowercase()
+                (if (region != null && region in l) 8 else 0) +
+                    (if ("(usa" in l || "world" in l) 3 else 0) + (if ("europe" in l) 2 else 0) +
+                    (if ("(disc" !in l || "disc 1" in l) 2 else 0) - (if ("(beta" in l || "(proto" in l || "(demo" in l) 5 else 0) -
+                    l.length / 40
+            }
+        }
+    }
+
+    private var folder: com.eclipse.launcher.core.data.DataFolder? = null
+    private var sgdbKey: String? = null
+
+    private class ArtIndex(val boxes: List<String>, val snaps: Set<String>)
+
+    /** Looks for art for every game that lacks it. Safe to call repeatedly; only one run happens at a time. */
+    suspend fun fetchMissing(): Unit = withContext(Dispatchers.IO) {
+        if (!lock.tryLock()) return@withContext
+        try {
+            val games = db.games()
+            folder = dataFolder()
+            sgdbKey = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)
+            val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000).filter { it.systemId in repos || (sgdbKey != null && it.systemId != "android") }
+            var found = 0
+            var error: String? = null
+            todo.forEachIndexed { i, g ->
+                _state.value = ArtState.Running(i, todo.size)
+                val r = runCatching { fetch(g) }
+                r.onSuccess { (cover, hero) ->
+                    if (cover != null || hero != null) found++
+                    games.setArt(g.uri, cover, hero, System.currentTimeMillis())
+                }.onFailure { e ->
+                    // Offline or GitHub refused: stop now and try again later instead of marking every game as missing.
+                    error = if (e is java.net.UnknownHostException) "No internet connection." else (e.message ?: "Couldn't reach the art server.")
+                }
+                if (r.isFailure) { _state.value = ArtState.Done(found, i, error); return@withContext }
+            }
+            _state.value = ArtState.Done(found, todo.size, error)
+        } finally { lock.unlock() }
+    }
+
+    suspend fun retryAll() { db.games().retryArt(); fetchMissing() }
+
+    private fun fetch(g: GameEntity): Pair<String?, String?> {
+        val id = hash(g.uri)
+        val coverFile = File(dir, "$id-box.png"); val heroFile = File(dir, "$id-snap.png")
+        var cover = g.coverPath?.takeIf { File(it).exists() }
+        var hero = g.heroPath?.takeIf { File(it).exists() }
+        val title = safeName(g.title) + ".png"
+        val df = folder
+        // 1. Art already in the data folder
+        if (df != null) {
+            if (cover == null) df.read("media/${g.systemId}/covers", title)?.let { coverFile.writeBytes(it); cover = coverFile.absolutePath }
+            if (hero == null) df.read("media/${g.systemId}/screenshots", title)?.let { heroFile.writeBytes(it); hero = heroFile.absolutePath }
+        }
+        var newCover: ByteArray? = null; var newHero: ByteArray? = null
+        // 2. libretro-thumbnails
+        val repo = repos[g.systemId]
+        if (repo != null && (cover == null || hero == null)) {
+            val idx = index(repo)
+            val name = if (idx != null) bestMatch(g, idx.boxes) else safeName(g.fileName.substringBeforeLast('.'))
+            if (name != null) {
+                if (cover == null) newCover = image("$RAW/$repo/master/Named_Boxarts/${enc(name)}.png")
+                if (hero == null && (idx == null || name in idx.snaps)) newHero = image("$RAW/$repo/master/Named_Snaps/${enc(name)}.png")
+            }
+        }
+        // 3. SteamGridDB, with the user's own key
+        val key = sgdbKey
+        if (key != null && ((cover == null && newCover == null) || (hero == null && newHero == null))) {
+            steamGridGame(key, g)?.let { gid ->
+                if (cover == null && newCover == null) newCover = steamGridImage(key, "grids/game/$gid?dimensions=600x900,342x482,660x930&types=static")
+                if (hero == null && newHero == null) newHero = steamGridImage(key, "heroes/game/$gid?types=static")
+            }
+        }
+        newCover?.let { coverFile.writeBytes(it); cover = coverFile.absolutePath; df?.write("media/${g.systemId}/covers", title, "image/png", it) }
+        newHero?.let { heroFile.writeBytes(it); hero = heroFile.absolutePath; df?.write("media/${g.systemId}/screenshots", title, "image/png", it) }
+        return cover to hero
+    }
+
+    /** SteamGridDB game id for a title, only when its name really matches (no guessing a different game). */
+    private fun steamGridGame(key: String, g: GameEntity): Int? {
+        val json = JSONObject(String(getBytes("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(g.title)}", key) ?: return null))
+        val data = json.optJSONArray("data") ?: return null
+        val want = matchKey(g.title)
+        for (i in 0 until data.length()) {
+            val o = data.getJSONObject(i)
+            if (matchKey(o.optString("name")) == want) return o.getInt("id")
+        }
+        return null
+    }
+
+    private fun steamGridImage(key: String, path: String): ByteArray? {
+        val json = JSONObject(String(getBytes("https://www.steamgriddb.com/api/v2/$path", key) ?: return null))
+        val url = json.optJSONArray("data")?.optJSONObject(0)?.optString("url")?.takeIf { it.startsWith("https://") } ?: return null
+        return getBytes(url)
+    }
+
+    /** The list of art names for one repository, from GitHub's API once, then from the cache for 30 days. */
+    private fun index(repo: String): ArtIndex? = indexes.getOrPut(repo) {
+        val box = File(indexDir, "$repo.box"); val snap = File(indexDir, "$repo.snap")
+        val fresh = box.exists() && System.currentTimeMillis() - box.lastModified() < 30L * 24 * 3600 * 1000
+        if (!fresh) runCatching {
+            val root = JSONObject(get("https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/master"))
+            fun treeOf(folder: String): List<String> {
+                val arr = root.getJSONArray("tree")
+                val sha = (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.getString("path") == folder }?.getString("sha") ?: return emptyList()
+                val t = JSONObject(get("https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/$sha")).getJSONArray("tree")
+                return (0 until t.length()).map { t.getJSONObject(it).getString("path") }.filter { it.endsWith(".png") }.map { it.removeSuffix(".png") }
+            }
+            box.writeText(treeOf("Named_Boxarts").joinToString("\n"))
+            snap.writeText(treeOf("Named_Snaps").joinToString("\n"))
+        }
+        if (!box.exists()) null
+        else ArtIndex(box.readLines().filter { it.isNotBlank() }, if (snap.exists()) snap.readLines().toHashSet() else emptySet())
+    }
+
+    /** Downloads a PNG. libretro stores some entries as links to another file; those are followed once. */
+    private fun image(url: String, depth: Int = 0): ByteArray? {
+        val bytes = getBytes(url) ?: return null
+        val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
+        if (png) return bytes
+        val target = String(bytes).trim()
+        if (depth > 0 || target.isEmpty() || target.length > 300 || '\n' in target) return null
+        return image(url.substringBeforeLast('/') + "/" + enc(target.substringAfterLast('/').removeSuffix(".png")) + ".png", depth + 1)
+    }
+
+    private fun get(url: String): String = getBytes(url)?.let { String(it) } ?: error("Not found")
+
+    private fun getBytes(url: String, bearer: String? = null): ByteArray? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000; c.readTimeout = 20_000
+        c.setRequestProperty("User-Agent", "ECLIPSE-launcher")
+        bearer?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        return try {
+            when (c.responseCode) {
+                200 -> c.inputStream.use { it.readBytes() }
+                404 -> null
+                401 -> error("SteamGridDB didn't accept the API key. Check it in Settings → Art.")
+                403, 429 -> error("The art server is busy. Try again in an hour.")
+                else -> error("Art server error ${c.responseCode}")
+            }
+        } finally { c.disconnect() }
+    }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
+}

@@ -3,7 +3,7 @@ package com.eclipse.launcher.core.input
 import android.view.KeyEvent
 
 /** What a button means inside ECLIPSE, independent of the physical controller. */
-enum class UiAction { CONFIRM, BACK, MENU, OPTIONS, PAGE_LEFT, PAGE_RIGHT, SWAP_LAYOUT, SEARCH }
+enum class UiAction { CONFIRM, BACK, MENU, OPTIONS, PAGE_LEFT, PAGE_RIGHT, SWAP_LAYOUT, SEARCH, SORT }
 
 /**
  * Central controller mapping. Compose already moves focus with the D-pad and confirms with
@@ -22,7 +22,7 @@ object InputMap {
 
     fun action(keyCode: Int): UiAction? = when (keyCode) {
         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> UiAction.MENU
-        KeyEvent.KEYCODE_BUTTON_SELECT -> UiAction.OPTIONS
+        KeyEvent.KEYCODE_BUTTON_SELECT -> UiAction.SORT
         KeyEvent.KEYCODE_BUTTON_Y -> UiAction.SEARCH
         KeyEvent.KEYCODE_BUTTON_X -> UiAction.OPTIONS
         KeyEvent.KEYCODE_BUTTON_L1 -> UiAction.PAGE_LEFT

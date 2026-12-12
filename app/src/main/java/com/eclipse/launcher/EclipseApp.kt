@@ -1,6 +1,7 @@
 package com.eclipse.launcher
 
 import android.app.Application
+import kotlinx.coroutines.flow.first
 import com.eclipse.launcher.core.data.EclipseDatabase
 import com.eclipse.launcher.core.launch.GameLauncher
 import com.eclipse.launcher.core.library.LibraryRepository
@@ -13,5 +14,14 @@ class EclipseApp : Application() {
     val library by lazy { LibraryRepository(this, db) }
     val emulators by lazy { com.eclipse.launcher.core.launch.EmulatorCatalog(this) }
     val launcher by lazy { GameLauncher(this, emulators) }
+    val secrets by lazy { com.eclipse.launcher.core.settings.Secrets(this) }
+    val art by lazy { com.eclipse.launcher.core.art.CoverArt(this, db, secrets) { dataFolder() } }
+
+    /** The user's data folder, if they chose one and Android still lets ECLIPSE use it. */
+    suspend fun dataFolder(): com.eclipse.launcher.core.data.DataFolder? {
+        val uri = settings.settings.first().dataFolder ?: return null
+        return com.eclipse.launcher.core.data.DataFolder(this, android.net.Uri.parse(uri)).takeIf { it.isUsable() }
+    }
+    val backup by lazy { com.eclipse.launcher.core.data.Backup(db, settings) }
     val apps by lazy { com.eclipse.launcher.core.apps.AppsRepository(this) }
 }

@@ -12,6 +12,8 @@ import com.eclipse.launcher.core.settings.EclipseSettings
 data class DashboardState(
     val systems: List<SystemTile>,
     val continuePlaying: GameEntity?,
+    /** The hero's game: the last one played, or else something new with art, so Home has a picture from the start. */
+    val featured: GameEntity? = continuePlaying,
     val recentlyPlayed: List<GameEntity>,
     val recentlyAdded: List<GameEntity>,
     val favorites: List<GameEntity>,

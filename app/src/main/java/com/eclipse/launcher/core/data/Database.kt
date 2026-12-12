@@ -1,6 +1,7 @@
 package com.eclipse.launcher.core.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -38,6 +39,10 @@ data class GameEntity(
     val coverPath: String? = null,
     val heroPath: String? = null,
     val emulatorPackage: String? = null,
+    /** When ECLIPSE last looked for art (null = never). Stops it asking the internet again for every game on every scan. */
+    val artCheckedAt: Long? = null,
+    /** Time spent in the game, counted from when ECLIPSE opened it until ECLIPSE came back to the front. */
+    @ColumnInfo(defaultValue = "0") val playSeconds: Long = 0,
 )
 
 /** A ROM folder the user picked. */
@@ -98,6 +103,35 @@ interface GameDao {
 
     @Query("DELETE FROM games WHERE folderUri = :folder")
     suspend fun removeFolder(folder: String)
+
+    @Query("SELECT * FROM games WHERE hidden = 0 AND (coverPath IS NULL OR heroPath IS NULL) AND (artCheckedAt IS NULL OR artCheckedAt < :before) ORDER BY lastPlayedAt DESC, titleKey LIMIT :limit")
+    suspend fun needingArt(before: Long, limit: Int): List<GameEntity>
+
+    @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), artCheckedAt = :at WHERE uri = :uri")
+    suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long)
+
+    @Query("UPDATE games SET artCheckedAt = NULL WHERE coverPath IS NULL OR heroPath IS NULL")
+    suspend fun retryArt()
+
+    @Query("SELECT COUNT(*) FROM games WHERE hidden = 0 AND coverPath IS NOT NULL")
+    fun withCoverCount(): Flow<Int>
+
+    @Query("UPDATE games SET hidden = :hidden WHERE uri = :uri")
+    suspend fun setHidden(uri: String, hidden: Boolean)
+
+    @Query("SELECT * FROM games WHERE hidden = 1 ORDER BY titleKey")
+    fun hiddenGames(): Flow<List<GameEntity>>
+
+    @Query("UPDATE games SET playSeconds = playSeconds + :seconds WHERE uri = :uri")
+    suspend fun addPlayTime(uri: String, seconds: Long)
+
+    @Query("SELECT * FROM games")
+    suspend fun everything(): List<GameEntity>
+
+    @Query("SELECT * FROM games WHERE systemId = :systemId AND titleKey = :titleKey")
+    suspend fun byTitle(systemId: String, titleKey: String): List<GameEntity>
+
+    @androidx.room.Update suspend fun update(game: GameEntity)
 }
 
 @Dao
@@ -109,17 +143,24 @@ interface SourceDao {
 }
 
 /**
- * Version 1 of the schema. Future versions must add a Migration (never fallbackToDestructiveMigration):
+ * Schema history: v1 first release; v2 adds artCheckedAt and playSeconds. Future versions must add a Migration (never fallbackToDestructiveMigration):
  * the library is user data. Schemas are exported to app/schemas for migration tests.
  */
-@Database(entities = [GameEntity::class, SourceEntity::class], version = 1, exportSchema = true)
+@Database(entities = [GameEntity::class, SourceEntity::class], version = 2, exportSchema = true)
 abstract class EclipseDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun sources(): SourceDao
 
     companion object {
         const val NAME = "eclipse.db"
-        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>()
+        /** v1 → v2 only adds columns, so every existing game, favourite and play count is kept. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN artCheckedAt INTEGER")
+                db.execSQL("ALTER TABLE games ADD COLUMN playSeconds INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2)
 
         fun build(context: Context): EclipseDatabase =
             Room.databaseBuilder(context, EclipseDatabase::class.java, NAME)

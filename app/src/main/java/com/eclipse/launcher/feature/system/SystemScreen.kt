@@ -68,6 +68,8 @@ object Environments {
     fun forSystem(system: GameSystem) = if (system.id in bright) Environment.BRIGHT else Environment.CINEMATIC
 }
 
+private enum class Sort(val label: String) { AZ("A–Z"), RECENT("Last played"), MOST("Most played"), ADDED("Recently added") }
+
 private enum class Filter(val label: String) { ALL("All games"), FAVORITES("Favorites"), RECENT("Recently played") }
 
 /**
@@ -83,17 +85,26 @@ fun SystemScreen(
     onFavorite: (GameEntity, Boolean) -> Unit,
     onBack: () -> Unit,
     intro: Boolean = false,
+    onHide: (GameEntity) -> Unit = {},
 ) {
     val env = Environments.forSystem(system)
     var introShowing by rememberSaveable { mutableStateOf(intro) }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(env == Environment.BRIGHT) }
     var focusedUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = remember(games, filter) {
-        when (filter) {
+    var sort by rememberSaveable { mutableStateOf(Sort.AZ) }
+    var menuFor by remember { mutableStateOf<GameEntity?>(null) }
+    val shown = remember(games, filter, sort) {
+        val list = when (filter) {
             Filter.ALL -> games
             Filter.FAVORITES -> games.filter { it.favorite }
-            Filter.RECENT -> games.filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }
+            Filter.RECENT -> games.filter { it.lastPlayedAt != null }
+        }
+        when (sort) {
+            Sort.AZ -> if (filter == Filter.RECENT) list.sortedByDescending { it.lastPlayedAt } else list
+            Sort.RECENT -> list.sortedWith(compareByDescending<GameEntity> { it.lastPlayedAt ?: 0 }.thenBy { it.titleKey })
+            Sort.MOST -> list.sortedWith(compareByDescending<GameEntity> { it.playSeconds }.thenByDescending { it.launchCount }.thenBy { it.titleKey })
+            Sort.ADDED -> list.sortedByDescending { it.addedAt }
         }
     }
     val focused = shown.firstOrNull { it.uri == focusedUri } ?: shown.firstOrNull()
@@ -105,7 +116,8 @@ fun SystemScreen(
                 UiAction.PAGE_LEFT -> filter = Filter.entries[(filter.ordinal + Filter.entries.size - 1) % Filter.entries.size]
                 UiAction.PAGE_RIGHT -> filter = Filter.entries[(filter.ordinal + 1) % Filter.entries.size]
                 UiAction.SWAP_LAYOUT -> grid = !grid
-                UiAction.OPTIONS -> current?.let(onDetails)
+                UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
+                UiAction.OPTIONS -> if (menuFor == null) menuFor = current
                 else -> {}
             }
         }
@@ -124,15 +136,21 @@ fun SystemScreen(
                 if (shown.isEmpty()) {
                     EmptyFilter(filter, Modifier.weight(1f))
                 } else if (grid) {
-                    GameGrid(shown, system, filter to introShowing, focusedUri, { focusedUri = it.uri }, onPlay, Modifier.weight(1f))
+                    GameGrid(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay, Modifier.weight(1f))
                 } else {
                     Info(focused!!, system, onPlay, onDetails, onFavorite, Modifier.weight(1f).padding(start = 40.dp, top = 34.dp, end = 40.dp))
-                    CoverRow(shown, system, filter to introShowing, focusedUri, { focusedUri = it.uri }, onPlay)
+                    CoverRow(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
-                    left = listOf("A" to "Play", "B" to "Back", "X" to "Details"),
-                    right = listOf("L1 R1" to "Filter", "R3" to if (grid) "Row" else "Grid"),
+                    left = listOf("A" to "Play", "B" to "Back", "X" to "Menu"),
+                    right = listOf("L1 R1" to "Filter", "SELECT" to "Sort: ${sort.label}", "R3" to if (grid) "Row" else "Grid"),
                 )
+            }
+            menuFor?.let { g ->
+                val live = games.firstOrNull { it.uri == g.uri } ?: g
+                GameMenu(live, onClose = { menuFor = null },
+                    onPlay = { menuFor = null; onPlay(live) }, onDetails = { menuFor = null; onDetails(live) },
+                    onFavorite = { onFavorite(live, !live.favorite) }, onHide = { menuFor = null; onHide(live) })
             }
             if (introShowing) SystemIntro(system, env) { introShowing = false }
         }
@@ -144,7 +162,8 @@ fun SystemScreen(
 private fun Backdrop(game: GameEntity, system: GameSystem) {
     val c = Eclipse.colors
     Box(Modifier.fillMaxSize()) {
-        if (game.coverPath != null) GameCover(game, system, Modifier.fillMaxSize().blur(24.dp))
+        if (game.heroPath != null) coil.compose.AsyncImage(java.io.File(game.heroPath), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else if (game.coverPath != null) GameCover(game, system, Modifier.fillMaxSize().blur(24.dp))
         else {
             val col = remember(game.titleKey) { placeholderColor(system.tint, game.titleKey) }
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(lerp(col, Color.Black, 0.6f), col, lerp(col, Color.White, 0.35f)))))
@@ -164,13 +183,13 @@ private fun Info(game: GameEntity, system: GameSystem, onPlay: (GameEntity) -> U
         Text(game.title.uppercase(), style = MaterialTheme.typography.displayLarge.copy(fontSize = 54.sp, lineHeight = 54.sp), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         Text(
-            listOfNotNull(game.region, game.fileName.substringAfterLast('.', "").uppercase().ifEmpty { null }, "${game.sizeBytes / 1_000_000} MB").joinToString("   ·   "),
+            listOfNotNull(com.eclipse.launcher.core.design.playTimeText(game.playSeconds)?.let { "$it played" }, game.region, game.fileName.substringAfterLast('.', "").uppercase().ifEmpty { null }, "${game.sizeBytes / 1_000_000} MB").joinToString("   ·   "),
             style = MaterialTheme.typography.bodyMedium, color = c.textDim,
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActionPill("Play", { onPlay(game) }, button = "A", primary = true)
-            ActionPill("Details", { onDetails(game) }, button = "X")
+            ActionPill("Details", { onDetails(game) })
             ActionPill(if (game.favorite) "★ Favorite" else "☆ Favorite", { onFavorite(game, !game.favorite) })
         }
     }
@@ -239,5 +258,36 @@ private fun EmptyFilter(filter: Filter, modifier: Modifier) {
             },
             style = MaterialTheme.typography.bodyLarge, color = c.textDim,
         )
+    }
+}
+
+/** The quick menu for one game (X). Back closes it. */
+@Composable
+private fun GameMenu(game: GameEntity, onClose: () -> Unit, onPlay: () -> Unit, onDetails: () -> Unit, onFavorite: () -> Unit, onHide: () -> Unit) {
+    val c = Eclipse.colors
+    val first = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.CenterEnd) {
+        Column(Modifier.padding(28.dp).widthIn(min = 300.dp, max = 340.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(game.title, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            MenuItem("Play", onPlay, Modifier.focusRequester(first))
+            MenuItem(if (game.favorite) "Remove from favorites" else "Add to favorites", onFavorite)
+            MenuItem("Details and emulator", onDetails)
+            MenuItem("Hide this game", onHide)
+            MenuItem("Close", onClose)
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Eclipse.colors
+    Tile(onClick, modifier.fillMaxWidth().height(46.dp), radius = 12.dp, gap = 2.dp, lift = 1f) { f ->
+        Box(Modifier.fillMaxSize().background(if (f) c.accentSoft else c.surfaceHigh), contentAlignment = Alignment.CenterStart) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(horizontal = 16.dp))
+        }
     }
 }

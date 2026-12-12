@@ -41,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.eclipse.launcher.core.design.playTimeText
+import com.eclipse.launcher.core.design.GameCover
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -100,7 +103,9 @@ object EclipseOriginalDashboard : DashboardPreset {
         }
         val tint = SystemCatalog.byId(focusedSystem ?: "")?.tint
         Box(Modifier.fillMaxSize().background(c.space)) {
-            EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
+            val featured = state.featured
+            if (tab == 0 && featured != null && (featured.heroPath != null || featured.coverPath != null)) HeroBackdrop(featured, c.space)
+            else EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
             Column(Modifier.fillMaxSize()) {
                 TopBar(tabs, tab, { tab = it }, trailing = {
                     TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
@@ -159,17 +164,23 @@ private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId:
 @Composable
 private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Modifier) {
     val c = Eclipse.colors
-    val g = state.continuePlaying
+    val g = state.featured
     val total = state.systems.sumOf { it.gameCount }
     val motion = Eclipse.motion
     AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
+        Row(verticalAlignment = Alignment.Bottom) {
+        if (g?.coverPath != null) {
+            GameCover(g, SystemCatalog.byId(g.systemId), Modifier.padding(end = 20.dp).size(width = 104.dp, height = 136.dp).clip(RoundedCornerShape(10.dp)))
+        }
         Column(Modifier.widthIn(max = 620.dp)) {
             val eyebrow: String; val title: String; val meta: String
             when {
                 g != null -> {
-                    eyebrow = "JUMP BACK IN  ·  ${(SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()}"
+                    val sys = (SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()
+                    eyebrow = if (g.lastPlayedAt != null) "JUMP BACK IN  ·  $sys" else "NEW IN YOUR LIBRARY  ·  $sys"
                     title = g.title
-                    meta = listOfNotNull(relativeTime(g.lastPlayedAt)?.let { "Last played $it" }, "opened ${g.launchCount}× from ECLIPSE").joinToString("  ·  ")
+                    meta = if (g.lastPlayedAt == null) "Added ${relativeTime(g.addedAt) ?: "recently"}"
+                        else listOfNotNull(relativeTime(g.lastPlayedAt)?.let { "Last played $it" }, playTimeText(g.playSeconds)?.let { "$it played" }).joinToString("  ·  ")
                 }
                 !state.hasSources -> {
                     eyebrow = "WELCOME"; title = "Welcome to ECLIPSE"
@@ -186,11 +197,32 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 when {
-                    g != null -> { ActionPill("Continue", { actions.launchGame(g.uri) }, button = "A", primary = true); ActionPill("Details", { actions.openGame(g.uri) }) }
+                    g != null -> { ActionPill(if (g.lastPlayedAt != null) "Continue" else "Play", { actions.launchGame(g.uri) }, button = "A", primary = true); ActionPill("Details", { actions.openGame(g.uri) }) }
                     !state.hasSources -> ActionPill("Add game folder", actions::addGameFolder, button = "A", primary = true)
                     else -> {}
                 }
             }
+        }
+        }
+    }
+}
+
+/**
+ * The big picture behind the hero, Cocoon-style: the featured game's in-game screenshot (or its cover, blurred) across the
+ * top of Home, fading into the page on the left and at the bottom so the title and the systems row stay readable.
+ */
+@Composable
+private fun HeroBackdrop(game: com.eclipse.launcher.core.data.GameEntity, space: Color) {
+    val motion = Eclipse.motion
+    AnimatedContent(game.uri, transitionSpec = { fadeIn(tween(motion.ms(400))) togetherWith fadeOut(tween(motion.ms(300))) }, label = "backdrop",
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { _ ->
+        Box(Modifier.fillMaxSize()) {
+            val hero = game.heroPath
+            if (hero != null) coil.compose.AsyncImage(java.io.File(hero), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else coil.compose.AsyncImage(java.io.File(game.coverPath!!), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(28.dp))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to space.copy(alpha = 0.92f), 0.45f to space.copy(alpha = 0.55f), 1f to space.copy(alpha = 0.05f))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to space.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.7f to space.copy(alpha = 0.6f), 1f to space)))
         }
     }
 }

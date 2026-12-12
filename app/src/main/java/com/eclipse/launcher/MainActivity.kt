@@ -49,6 +49,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.addSource(uri)
     }
 
+    private val pickDataFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.setDataFolder(uri) }
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.backup(uri) }
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.restore(uri) }
+
     private val vm: AppViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -67,7 +71,9 @@ class MainActivity : ComponentActivity() {
             sounds.enabled = s.uiSounds
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds) {
-                    EclipseNav(vm, s.bootAnimation && freshStart, actions, onPickFolder = { pickFolder.launch(null) })
+                    EclipseNav(vm, s.bootAnimation && freshStart, actions, Pickers(
+                        folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
+                        backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }))
                 }
             }
         }
@@ -75,6 +81,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        vm.endSession()    // count play time for the game ECLIPSE just opened, if any
         vm.refreshApps()   // apps may have been installed or removed while ECLIPSE was in the background
     }
 
@@ -97,8 +104,16 @@ class MainActivity : ComponentActivity() {
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 private fun dec(s: String) = URLDecoder.decode(s, "UTF-8")
 
+/** System file pickers, owned by the activity. */
+class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val backup: () -> Unit, val restore: () -> Unit)
+
+private fun folderLabel(uri: String?): String? = uri?.let {
+    runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)).replace("primary:", "Internal storage/").replace(":", "/") }.getOrDefault(it)
+}
+
 @Composable
-private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, onPickFolder: () -> Unit) {
+private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, pickers: Pickers) {
+    val onPickFolder = pickers.folder
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
     val message by vm.message.collectAsState()
@@ -125,10 +140,23 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             }
         }
     }
-    NavHost(nav, startDestination = if (boot) "boot" else "home") {
+    // First run: setup instead of Home. People who already added folders before setup existed aren't sent there.
+    val needsSetup = remember { vm.settings.value?.setupDone == false && vm.dashboard.value?.hasSources != true }
+    val home = if (needsSetup) "setup" else "home"
+    NavHost(nav, startDestination = if (boot) "boot" else home) {
         composable("boot") {
             var done by remember { mutableStateOf(false) }
-            BootScreen { if (!done) { done = true; nav.navigate("home") { popUpTo("boot") { inclusive = true } } } }
+            BootScreen { if (!done) { done = true; nav.navigate(home) { popUpTo("boot") { inclusive = true } } } }
+        }
+        composable("setup") {
+            val s by vm.settings.collectAsState()
+            val sources by remember { vm.sources() }.collectAsState(emptyList())
+            val scan by vm.scan.collectAsState()
+            val key by vm.hasSteamGridKey.collectAsState()
+            val emus = remember(sources.size) { vm.installedEmulatorNames() }
+            com.eclipse.launcher.feature.setup.SetupScreen(sources, scan, folderLabel(s?.dataFolder), emus, key,
+                onAddFolder = onPickFolder, onChooseDataFolder = pickers.dataFolder, onSteamGridKey = vm::setSteamGridKey,
+                onFinish = { vm.finishSetup(); nav.navigate("home") { popUpTo("setup") { inclusive = true } } })
         }
         composable("home") {
             val state by vm.dashboard.collectAsState()
@@ -139,7 +167,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val games by remember(sys.id) { vm.gamesFor(sys.id) }.collectAsState(emptyList())
             SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
                 onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() },
-                intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false)
+                intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false,
+                onHide = { if (!it.uri.startsWith("app:")) vm.setHidden(it.uri, true) })
         }
         composable("game/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")
@@ -148,7 +177,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val sys = SystemCatalog.byId(g.systemId) ?: return@composable
             GameDetailScreen(g, sys, remember(sys.id) { vm.emulatorsFor(sys.id) }, remember(sys.id) { vm.emulatorSuggestions(sys.id) },
                 onPlay = { vm.launch(g) }, onFavorite = { vm.setFavorite(g.uri, it) }, onEmulator = { vm.setEmulator(g.uri, it) },
-                onBack = { nav.popBackStack() })
+                onBack = { nav.popBackStack() }, onHide = { vm.setHidden(g.uri, true); nav.popBackStack() })
         }
         composable("search") {
             var q by rememberSaveable { mutableStateOf("") }
@@ -164,7 +193,22 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 dashState?.systems.orEmpty().filter { it.system.id != "android" }
                     .map { com.eclipse.launcher.feature.settings.EmulatorRow(it.system, vm.emulatorsFor(it.system.id), vm.emulatorSuggestions(it.system.id)) }
             }
-            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows) }
+            val art by vm.art.collectAsState()
+            val covers by vm.coverCount.collectAsState()
+            val key by vm.hasSteamGridKey.collectAsState()
+            val hidden by remember { vm.hiddenGames }.collectAsState(emptyList())
+            val artUi = com.eclipse.launcher.feature.settings.ArtDataUi(
+                status = when (val a = art) {
+                    is com.eclipse.launcher.core.art.ArtState.Running -> "Looking for art: ${a.done} of ${a.total}…"
+                    is com.eclipse.launcher.core.art.ArtState.Done -> "Last check: ${a.found} new of ${a.checked} looked up." + (a.error?.let { " $it" } ?: "")
+                    else -> ""
+                },
+                coverCount = covers, hasSteamGridKey = key, dataFolderLabel = folderLabel(s?.dataFolder), hidden = hidden,
+                onGetArt = vm::fetchArt, onSteamGridKey = vm::setSteamGridKey, onChooseDataFolder = pickers.dataFolder,
+                onClearDataFolder = vm::clearDataFolder, onBackupToFolder = vm::backupToDataFolder, onBackupToFile = pickers.backup,
+                onRestore = pickers.restore, onUnhide = { vm.setHidden(it, false) }, onRunSetup = { nav.navigate("setup") },
+            )
+            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi) }
         }
         composable("themes") {
             val s by vm.settings.collectAsState()

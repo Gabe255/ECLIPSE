@@ -92,3 +92,9 @@ fun AppIcon(packageName: String, modifier: Modifier) {
     if (bmp != null) Image(bmp, null, modifier.clip(RoundedCornerShape(10.dp)))
     else Box(modifier.clip(RoundedCornerShape(10.dp)).background(Eclipse.colors.surfaceHigh))
 }
+
+/** "3 h 20 min", "45 min", or null when there's nothing to show. */
+fun playTimeText(seconds: Long): String? {
+    val m = seconds / 60
+    return when { m < 1 -> null; m < 60 -> "$m min"; else -> "${m / 60} h" + (if (m % 60 > 0) " ${m % 60} min" else "") }
+}

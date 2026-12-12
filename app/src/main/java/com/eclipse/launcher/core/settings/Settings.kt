@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.eclipse.launcher.core.design.Accent
 import com.eclipse.launcher.core.design.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Everything the user can customise, in one immutable snapshot. Dashboards only read this. */
@@ -23,6 +24,9 @@ data class EclipseSettings(
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
     val uiSounds: Boolean = true,
+    /** The ECLIPSE data folder (a folder-picker URI), or null when the user hasn't chosen one. */
+    val dataFolder: String? = null,
+    val setupDone: Boolean = false,
     val dashboard: String = "eclipse",
     val systemOrder: List<String> = emptyList(),
     val hiddenSystems: Set<String> = emptySet(),
@@ -51,6 +55,8 @@ class SettingsStore(private val context: Context) {
         private val EMPTY = booleanPreferencesKey("show_empty_systems")
         private val LAYOUT = stringPreferencesKey("home_layout")
         private val SCHEMA = intPreferencesKey("schema_version")
+        private val DATA = stringPreferencesKey("data_folder")
+        private val SETUP = booleanPreferencesKey("setup_done")
     }
 
     private fun read(p: Preferences) = EclipseSettings(
@@ -61,6 +67,8 @@ class SettingsStore(private val context: Context) {
         systemIntros = p[INTROS] ?: true,
         emulatorChoice = p[EMUS]?.split('\n')?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
         uiSounds = p[SOUNDS] ?: true,
+        dataFolder = p[DATA]?.takeIf { it.isNotBlank() },
+        setupDone = p[SETUP] ?: false,
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -87,7 +95,24 @@ class SettingsStore(private val context: Context) {
             p[HIDDEN] = next.hiddenSystems.joinToString(",")
             p[EMPTY] = next.showEmptySystems
             p[LAYOUT] = next.homeLayout.name
+            p[DATA] = next.dataFolder ?: ""
+            p[SETUP] = next.setupDone
             p[SCHEMA] = VERSION
+        }
+    }
+
+    /** Every stored setting as plain values, for backups. */
+    suspend fun snapshot(): Map<String, Any> = context.store.data.first().asMap().mapKeys { it.key.name }.mapValues { it.value as Any }
+
+    /** Puts a backup's settings back. Unknown keys are ignored, so a backup from a newer ECLIPSE can't break this one. */
+    suspend fun restore(values: Map<String, Any?>) {
+        val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY).associateBy { it.name }
+        context.store.edit { p ->
+            for ((k, v) in values) {
+                known[k]?.let { key -> (v as? String)?.let { p[key] = it } }
+                bools[k]?.let { key -> (v as? Boolean)?.let { p[key] = it } }
+            }
         }
     }
 }

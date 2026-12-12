@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.eclipse.launcher.core.data.GameEntity
 import com.eclipse.launcher.core.design.CosmicBackground
@@ -40,12 +41,15 @@ fun GameDetailScreen(
     onFavorite: (Boolean) -> Unit,
     onEmulator: (String?) -> Unit,
     onBack: () -> Unit,
+    onHide: () -> Unit = {},
 ) {
     val c = Eclipse.colors
     val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
     CosmicBackground(tint = system.tint) {
         Row(Modifier.fillMaxSize().padding(40.dp)) {
-            SystemPlanet(system, Modifier.size(220.dp))
+            if (game.coverPath != null) com.eclipse.launcher.core.design.GameCover(game, system,
+                Modifier.size(width = 220.dp, height = 290.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
+            else SystemPlanet(system, Modifier.size(220.dp))
             Spacer(Modifier.width(32.dp))
             Column(Modifier.weight(1f)) {
                 Eyebrow(system.name)
@@ -55,6 +59,7 @@ fun GameDetailScreen(
                 Fact("Size", "%.1f MB".format(game.sizeBytes / 1_048_576.0))
                 game.region?.let { Fact("Region", it) }
                 Fact("Added", df.format(Date(game.addedAt)))
+                Fact("Time played", com.eclipse.launcher.core.design.playTimeText(game.playSeconds) ?: "Not tracked yet")
                 Fact("Launched from ECLIPSE", if (game.launchCount == 0) "Never" else "${game.launchCount}× · last ${df.format(Date(game.lastPlayedAt ?: 0))}")
                 Spacer(Modifier.height(20.dp))
                 Eyebrow("Opens with")
@@ -76,6 +81,7 @@ fun GameDetailScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EclipseButton("Play", onPlay, primary = true)
                     EclipseButton(if (game.favorite) "Unfavorite" else "Favorite", { onFavorite(!game.favorite) })
+                    EclipseButton("Hide", onHide)
                     EclipseButton("Back", onBack)
                 }
             }

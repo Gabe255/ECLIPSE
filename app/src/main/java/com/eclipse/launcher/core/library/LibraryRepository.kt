@@ -124,7 +124,7 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
             addedAt = old?.addedAt ?: now, lastSeenAt = now,
             favorite = old?.favorite ?: false, hidden = old?.hidden ?: false, launchCount = old?.launchCount ?: 0,
             lastPlayedAt = old?.lastPlayedAt, coverPath = old?.coverPath, heroPath = old?.heroPath,
-            emulatorPackage = old?.emulatorPackage,
+            emulatorPackage = old?.emulatorPackage, artCheckedAt = old?.artCheckedAt, playSeconds = old?.playSeconds ?: 0,
         )
     }
 

@@ -45,7 +45,7 @@ import com.eclipse.launcher.core.library.SystemCatalog
 import com.eclipse.launcher.core.settings.EclipseSettings
 import com.eclipse.launcher.feature.dashboard.Dashboards
 
-private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), EMULATORS("Emulators"), CONTROLS("Controls"), ABOUT("About") }
+private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), ART("Art & data"), EMULATORS("Emulators"), CONTROLS("Controls"), ABOUT("About") }
 
 /** One line of the Emulators page: a system you have games for, and the emulators installed for it. */
 data class EmulatorRow(val system: com.eclipse.launcher.core.library.GameSystem, val installed: List<com.eclipse.launcher.core.launch.InstalledEmulator>, val suggestions: List<String>)
@@ -63,6 +63,7 @@ fun SettingsScreen(
     onThemeStudio: () -> Unit,
     onBack: () -> Unit,
     emulatorRows: List<EmulatorRow> = emptyList(),
+    artData: ArtDataUi? = null,
 ) {
     var section by remember { mutableStateOf(Section.APPEARANCE) }
     val c = Eclipse.colors
@@ -126,6 +127,7 @@ fun SettingsScreen(
                         }
                         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { EclipseButton("Add game folder", onAddFolder, primary = true); EclipseButton("Rescan", onRescan) } }
                     }
+                    Section.ART -> if (artData != null) artSection(artData, settings)
                     Section.EMULATORS -> {
                         item { Text("ECLIPSE finds the emulators you have installed. Pick which one each system uses; a game can still override it in its details.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
                         if (emulatorRows.isEmpty()) item { Text("Add a game folder first. Systems you have games for show up here.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
@@ -194,6 +196,89 @@ private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: 
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((v, label) in options) EclipseButton((if (v == selected) "• " else "") + label, { onPick(v) }, primary = v == selected)
+        }
+    }
+}
+
+/** Everything the Art & data section shows and does. */
+class ArtDataUi(
+    val status: String,
+    val coverCount: Int,
+    val hasSteamGridKey: Boolean,
+    val dataFolderLabel: String?,
+    val hidden: List<com.eclipse.launcher.core.data.GameEntity>,
+    val onGetArt: () -> Unit,
+    val onSteamGridKey: (String?) -> Unit,
+    val onChooseDataFolder: () -> Unit,
+    val onClearDataFolder: () -> Unit,
+    val onBackupToFolder: () -> Unit,
+    val onBackupToFile: () -> Unit,
+    val onRestore: () -> Unit,
+    val onUnhide: (String) -> Unit,
+    val onRunSetup: () -> Unit,
+)
+
+private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings) {
+    item {
+        Eyebrow("Cover art")
+        Text("${a.coverCount} games have art. ${a.status}", style = MaterialTheme.typography.bodyLarge, color = Eclipse.colors.textDim)
+        Text("Free art comes from the libretro-thumbnails project. Nothing is guessed: a game with no match keeps its title card.",
+            style = MaterialTheme.typography.bodyMedium, color = Eclipse.colors.textFaint)
+        Spacer(Modifier.height(8.dp))
+        EclipseButton("Look for missing art", a.onGetArt, primary = true)
+    }
+    item { SteamGridKey(a.hasSteamGridKey, a.onSteamGridKey) }
+    item {
+        Eyebrow("Data folder")
+        Text(a.dataFolderLabel?.let { "Using: $it" } ?: "Not set. Choose a folder (for example ECLIPSE on your SD card) and ECLIPSE also saves art and backups there, so they survive reinstalling the app.",
+            style = MaterialTheme.typography.bodyLarge, color = Eclipse.colors.textDim)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            EclipseButton(if (a.dataFolderLabel == null) "Choose data folder" else "Change", a.onChooseDataFolder, primary = a.dataFolderLabel == null)
+            if (a.dataFolderLabel != null) EclipseButton("Stop using it", a.onClearDataFolder)
+        }
+    }
+    item {
+        Eyebrow("Backup")
+        Text("Saves settings, favorites, hidden games, play time and emulator choices. Restoring adds to what's here and never deletes anything.",
+            style = MaterialTheme.typography.bodyLarge, color = Eclipse.colors.textDim)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (a.dataFolderLabel != null) EclipseButton("Back up to data folder", a.onBackupToFolder, primary = true)
+            EclipseButton("Back up to file", a.onBackupToFile)
+            EclipseButton("Restore", a.onRestore)
+        }
+    }
+    item {
+        Eyebrow("Hidden games")
+        if (a.hidden.isEmpty()) Text("None. Hide a game from its menu (X) and it shows up here.", style = MaterialTheme.typography.bodyMedium, color = Eclipse.colors.textFaint)
+    }
+    items(a.hidden, key = { "h" + it.uri }) { g ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${g.title}  ·  ${SystemCatalog.byId(g.systemId)?.short ?: g.systemId}", style = MaterialTheme.typography.titleMedium, color = Eclipse.colors.text, modifier = Modifier.weight(1f))
+            EclipseButton("Unhide", { a.onUnhide(g.uri) })
+        }
+    }
+    item { EclipseButton("Run first-time setup again", a.onRunSetup) }
+}
+
+/** SteamGridDB key entry. The key itself is never shown again after saving. */
+@Composable
+fun SteamGridKey(has: Boolean, onSave: (String?) -> Unit) {
+    val c = Eclipse.colors
+    var text by remember { mutableStateOf("") }
+    Column {
+        Eyebrow("SteamGridDB (optional)")
+        Text(if (has) "Key saved (stored encrypted on this device). Used for Switch covers, missing covers and wide hero banners."
+            else "Add your own free key for Switch covers and wide hero banners: on steamgriddb.com sign in, open Preferences → API, and copy the key.",
+            style = MaterialTheme.typography.bodyLarge, color = c.textDim)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.OutlinedTextField(text, { text = it.trim() }, singleLine = true, modifier = Modifier.width(360.dp),
+                placeholder = { Text(if (has) "Paste a new key to replace it" else "Paste your API key") },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            EclipseButton("Save", { if (text.isNotBlank()) { onSave(text); text = "" } }, primary = text.isNotBlank())
+            if (has) EclipseButton("Remove", { onSave(null) })
         }
     }
 }

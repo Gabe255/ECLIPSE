@@ -48,7 +48,53 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         }
     }
 
-    init { refreshApps() }
+    val art = app.art.state
+    val coverCount = games.withCoverCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val hiddenGames = games.hiddenGames()
+
+    init {
+        refreshApps()
+        // Art: look for missing covers at start and after every scan finishes.
+        viewModelScope.launch { app.art.fetchMissing() }
+        viewModelScope.launch { app.library.scan.collect { if (it is ScanState.Done) app.art.fetchMissing() } }
+    }
+
+    fun fetchArt() = viewModelScope.launch { app.art.retryAll() }
+
+    // ---- SteamGridDB key (encrypted on the device; the screen only ever learns whether one is saved)
+    val hasSteamGridKey = MutableStateFlow(app.secrets.has(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB))
+    fun setSteamGridKey(key: String?) {
+        app.secrets.put(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB, key)
+        hasSteamGridKey.value = !key.isNullOrBlank()
+        if (!key.isNullOrBlank()) fetchArt()
+    }
+
+    // ---- Data folder
+    fun setDataFolder(uri: Uri) = viewModelScope.launch {
+        runCatching {
+            app.contentResolver.takePersistableUriPermission(uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }.onFailure { message.value = "Couldn't use that folder."; return@launch }
+        app.settings.update { it.copy(dataFolder = uri.toString()) }
+        message.value = "Data folder set. Art and backups will also be saved there."
+        app.art.retryAll()
+    }
+
+    fun clearDataFolder() = viewModelScope.launch { app.settings.update { it.copy(dataFolder = null) } }
+
+    /** Backup straight into the data folder, no file picker needed. */
+    fun backupToDataFolder() = viewModelScope.launch(Dispatchers.IO) {
+        val df = app.dataFolder() ?: run { message.value = "Choose a data folder first, or use Back up to file."; return@launch }
+        val name = "eclipse-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
+        val bytes = java.io.ByteArrayOutputStream().also { app.backup.export(it) }.toByteArray()
+        message.value = if (df.write("backups", name, "application/json", bytes)) "Backup saved in your data folder: backups/$name" else "Couldn't write to the data folder."
+    }
+
+    fun finishSetup() = updateSettings { it.copy(setupDone = true) }
+
+    /** Every installed emulator ECLIPSE knows, for the setup screen. */
+    fun installedEmulatorNames(): List<String> =
+        SystemCatalog.all.flatMap { app.emulators.installedFor(it.id) }.map { it.name }.distinct().sorted()
 
     val dashboard: StateFlow<DashboardState?> = combine(
         games.systemCounts(),
@@ -69,6 +115,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         DashboardState(
             systems = tiles,
             continuePlaying = recent.firstOrNull(),
+            featured = recent.firstOrNull() ?: added.firstOrNull { it.heroPath != null || it.coverPath != null } ?: added.firstOrNull(),
             recentlyPlayed = recent,
             recentlyAdded = added,
             favorites = q.favorites,
@@ -103,6 +150,33 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     fun removeSource(uri: String) = viewModelScope.launch { app.library.removeSource(uri) }
     fun rescan() = viewModelScope.launch { app.library.scanAll() }
     fun setFavorite(uri: String, fav: Boolean) = viewModelScope.launch { games.setFavorite(uri, fav) }
+    fun setHidden(uri: String, hidden: Boolean) = viewModelScope.launch {
+        games.setHidden(uri, hidden)
+        if (hidden) message.value = "Game hidden. Unhide it in Settings → Library."
+    }
+
+    // ---- Play time: from the moment ECLIPSE opens a game until ECLIPSE is back on screen. Kept on disk so it survives
+    // Android closing ECLIPSE in the background while you play.
+    private val session = app.getSharedPreferences("play_session", android.content.Context.MODE_PRIVATE)
+
+    fun endSession() {
+        val uri = session.getString("uri", null) ?: return
+        val secs = (System.currentTimeMillis() - session.getLong("start", 0)) / 1000
+        session.edit().clear().apply()
+        // Ignore nonsense: under 20 s (the game didn't start) or over 16 h (the device slept with the game open).
+        if (secs in 20..16 * 3600) viewModelScope.launch { games.addPlayTime(uri, secs) }
+    }
+
+    fun backup(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
+        message.value = runCatching { app.contentResolver.openOutputStream(uri)!!.use { app.backup.export(it) }; "Backup saved." }
+            .getOrElse { "Backup failed: ${it.message}" }
+    }
+
+    fun restore(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
+        message.value = runCatching { val n = app.contentResolver.openInputStream(uri)!!.use { app.backup.restore(it) }; "Backup restored ($n games matched)." }
+            .getOrElse { it.message ?: "Restore failed." }
+    }
+
     fun setEmulator(uri: String, pkg: String?) = viewModelScope.launch { games.setEmulator(uri, pkg) }
     fun emulatorsFor(systemId: String) = app.emulators.installedFor(systemId)
     fun emulatorSuggestions(systemId: String) = app.emulators.suggestionsFor(systemId)
@@ -131,7 +205,10 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
             return
         }
         when (val r = app.launcher.launch(game, emulator)) {
-            is LaunchResult.Started -> viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
+            is LaunchResult.Started -> {
+                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
+            }
             is LaunchResult.Failed -> message.value = r.reason
         }
     }
