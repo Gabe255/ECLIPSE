@@ -112,7 +112,9 @@ object EclipseOriginalDashboard : DashboardPreset {
         Box(Modifier.fillMaxSize().background(c.space)) {
             val focusedTile = state.systems.firstOrNull { it.system.id == focusedSystem }
             val featured = focusedTile?.face ?: state.featured
-            if (tab == 0 && featured != null && (featured.heroPath != null || featured.coverPath != null)) HeroBackdrop(featured, c.space)
+            val wall = state.settings.wallpaper
+            if (wall != "art" && WallpaperLayer(wall)) Unit
+            else if (tab == 0 && featured != null && (featured.heroPath != null || featured.coverPath != null)) HeroBackdrop(featured, c.space)
             else EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
             Column(Modifier.fillMaxSize()) {
                 TopBar(tabs, tab, { tab = it }, trailing = {

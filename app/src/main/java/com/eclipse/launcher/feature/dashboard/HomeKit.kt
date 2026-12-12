@@ -92,3 +92,37 @@ fun GameTitle(game: GameEntity?, text: String, style: androidx.compose.ui.text.T
             modifier = Modifier.height(logoHeight).widthIn(max = 420.dp).padding(vertical = 4.dp))
     else androidx.compose.material3.Text(text, style = style, color = color, maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
+
+
+/** Built-in wallpapers: drawn, not downloaded, so they cost nothing and work offline. */
+object Wallpapers {
+    data class Wall(val id: String, val label: String, val colors: List<Color>)
+    val builtIn = listOf(
+        Wall("eclipse", "Eclipse", listOf(Color(0xFF05040B), Color(0xFF1B1440), Color(0xFF3A2470))),
+        Wall("midnight", "Midnight", listOf(Color(0xFF02040A), Color(0xFF0B1A33), Color(0xFF13325C))),
+        Wall("aurora", "Aurora", listOf(Color(0xFF031014), Color(0xFF0C3B3A), Color(0xFF1F6F5C))),
+        Wall("dusk", "Dusk", listOf(Color(0xFF120612), Color(0xFF4A1A3A), Color(0xFFB0563F))),
+        Wall("ocean", "Ocean", listOf(Color(0xFF020A14), Color(0xFF0A2E52), Color(0xFF1B6FA8))),
+        Wall("graphite", "Graphite", listOf(Color(0xFF0B0B0D), Color(0xFF1C1D22), Color(0xFF34363E))),
+    )
+    fun file(context: android.content.Context) = File(context.filesDir, "wallpaper.img")
+}
+
+/** Draws the chosen wallpaper. Returns false for "art" so the caller shows game art instead. */
+@Composable
+fun WallpaperLayer(id: String, modifier: Modifier = Modifier): Boolean {
+    if (id == "custom") {
+        val f = Wallpapers.file(androidx.compose.ui.platform.LocalContext.current)
+        if (f.exists()) {
+            AsyncImage(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(f).memoryCacheKey("wall-${f.lastModified()}").diskCacheKey("wall-${f.lastModified()}").build(),
+                null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxSize())
+            Box(modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
+            return true
+        }
+        return false
+    }
+    val w = Wallpapers.builtIn.firstOrNull { it.id == id } ?: return false
+    Box(modifier.fillMaxSize().background(Brush.verticalGradient(w.colors.reversed())))
+    Box(modifier.fillMaxSize().background(Brush.radialGradient(listOf(w.colors.last().copy(alpha = 0.45f), Color.Transparent), radius = 1400f)))
+    return true
+}

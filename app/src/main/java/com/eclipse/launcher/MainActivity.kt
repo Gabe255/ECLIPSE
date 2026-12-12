@@ -248,7 +248,13 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         }
         composable("themes") {
             val s by vm.settings.collectAsState()
-            s?.let { ThemeStudioScreen(it, vm::updateSettings) { nav.popBackStack() } }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            s?.let { ThemeStudioScreen(it, vm::updateSettings, { nav.popBackStack() }, onPickWallpaper = {
+                pickers.image { bytes ->
+                    com.eclipse.launcher.feature.dashboard.Wallpapers.file(ctx).writeBytes(bytes)
+                    vm.updateSettings { st -> st.copy(wallpaper = "custom") }
+                }
+            }) }
         }
     }
 }

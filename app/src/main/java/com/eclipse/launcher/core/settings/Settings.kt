@@ -20,6 +20,8 @@ data class EclipseSettings(
     val accent: Accent = Accent.NEBULA,
     val reducedMotion: Boolean = false,
     val bootAnimation: Boolean = true,
+    /** Home wallpaper: "art" (the game's art), a built-in sky id, or "custom" (a picture the user chose). */
+    val wallpaper: String = "art",
     val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
@@ -57,6 +59,7 @@ class SettingsStore(private val context: Context) {
         private val SCHEMA = intPreferencesKey("schema_version")
         private val DATA = stringPreferencesKey("data_folder")
         private val SETUP = booleanPreferencesKey("setup_done")
+        private val WALL = stringPreferencesKey("wallpaper")
     }
 
     private fun read(p: Preferences) = EclipseSettings(
@@ -69,6 +72,7 @@ class SettingsStore(private val context: Context) {
         uiSounds = p[SOUNDS] ?: true,
         dataFolder = p[DATA]?.takeIf { it.isNotBlank() },
         setupDone = p[SETUP] ?: false,
+        wallpaper = p[WALL] ?: "art",
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -97,6 +101,7 @@ class SettingsStore(private val context: Context) {
             p[LAYOUT] = next.homeLayout.name
             p[DATA] = next.dataFolder ?: ""
             p[SETUP] = next.setupDone
+            p[WALL] = next.wallpaper
             p[SCHEMA] = VERSION
         }
     }

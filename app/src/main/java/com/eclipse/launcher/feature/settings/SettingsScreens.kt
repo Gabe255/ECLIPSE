@@ -296,7 +296,7 @@ fun SteamGridKey(has: Boolean, onSave: (String?) -> Unit) {
 /** Theme Studio: dashboard preset, accent and appearance, with a live preview of the current look. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit, onBack: () -> Unit) {
+fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit, onBack: () -> Unit, onPickWallpaper: () -> Unit = {}) {
     val c = Eclipse.colors
     CosmicBackground {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 28.dp)) {
@@ -322,6 +322,33 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                     }
                 }
                 Text("More dashboard styles are on the way. Switching never changes your games or settings.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
+            }
+            item {
+                Eyebrow("Wallpaper")
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    @Composable fun WallCard(id: String, label: String, onClick: () -> Unit, face: @Composable () -> Unit) {
+                        val sel = settings.wallpaper == id
+                        FocusCard(onClick = onClick, modifier = Modifier.size(width = 150.dp, height = 96.dp)) {
+                            Box(Modifier.fillMaxSize()) {
+                                face()
+                                Text((if (sel) "● " else "") + label, style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+                            }
+                        }
+                    }
+                    WallCard("art", "Game art", { onChange { it.copy(wallpaper = "art") } }) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.accent, c.space))))
+                    }
+                    for (w in com.eclipse.launcher.feature.dashboard.Wallpapers.builtIn) WallCard(w.id, w.label, { onChange { it.copy(wallpaper = w.id) } }) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(w.colors.reversed())))
+                    }
+                    WallCard("custom", "Your picture", onPickWallpaper) {
+                        Box(Modifier.fillMaxSize().background(c.surfaceHigh), contentAlignment = Alignment.Center) { Text("+", style = MaterialTheme.typography.displayMedium, color = c.textDim) }
+                    }
+                }
+                Text("Game art shows the focused system's last game behind Home. Your picture is copied into ECLIPSE, so the original can be moved or deleted.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
             }
             item {
                 Eyebrow("Accent colour")
