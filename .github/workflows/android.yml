@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -24,6 +24,15 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest -Proborazzi.test.record=true
       - name: Debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Publish screenshots to the ci/screenshots branch
+        if: always() && github.event_name == 'push'
+        run: |
+          if [ -d app/build/shots ]; then
+            mkdir -p /tmp/shots && cp app/build/shots/*.png /tmp/shots/ && cd /tmp/shots
+            git init -q -b ci/screenshots && git add -A
+            git -c user.name="eclipse-ci" -c user.email="ci@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA}"
+            git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ci/screenshots
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
