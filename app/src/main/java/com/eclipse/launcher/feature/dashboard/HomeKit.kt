@@ -52,7 +52,7 @@ fun shortcuts(actions: DashboardActions, c: com.eclipse.launcher.core.design.Ecl
     return listOf(
         HomeItem.Shortcut("lib", "My games & apps", i.List, Color(0xFF2F7D5B), actions::openLibrary),
         HomeItem.Shortcut("search", "Search", i.Search, Color(0xFF3F64C8), actions::openSearch),
-        HomeItem.Shortcut("watch", "Entertainment", i.Star, Color(0xFFB8455A), actions::openEntertainment),
+        HomeItem.Shortcut("watch", "Watch", i.Star, Color(0xFFB8455A), actions::openEntertainment),
         HomeItem.Shortcut("stream", "Stream", i.PlayArrow, Color(0xFF7A4CC9), actions::openStream),
         HomeItem.Shortcut("themes", "Theme Studio", i.Edit, Color(0xFFC9813A), actions::openThemeStudio),
         HomeItem.Shortcut("settings", "Settings", i.Settings, Color(0xFF5B6274), actions::openSettings),
