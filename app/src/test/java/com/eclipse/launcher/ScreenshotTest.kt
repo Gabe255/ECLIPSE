@@ -58,6 +58,14 @@ class ScreenshotTest {
     @Test fun homeOriginalLight() { val s = EclipseSettings(themeMode = ThemeMode.LIGHT); shot("home_original_light", ThemeMode.LIGHT, Accent.AURORA) { Dashboards.byId("eclipse").Render(state(s), noop) } }
     @Test fun homePocket() { val s = EclipseSettings(dashboard = "pocket"); shot("home_pocket_dark") { Dashboards.byId("pocket").Render(state(s), noop) } }
     @Test fun homePocketLight() { val s = EclipseSettings(dashboard = "pocket"); shot("home_pocket_light", ThemeMode.LIGHT) { Dashboards.byId("pocket").Render(state(s), noop) } }
+    @Test fun homeCinema() { shot("home_cinema") { Dashboards.byId("cinema").Render(state(EclipseSettings(dashboard = "cinema")), noop) } }
+    @Test fun homeBlocks() { shot("home_blocks") { Dashboards.byId("blocks").Render(state(EclipseSettings(dashboard = "blocks")), noop) } }
+    @Test fun homeSimple() { shot("home_simple", ThemeMode.LIGHT) { Dashboards.byId("simple").Render(state(EclipseSettings(dashboard = "simple")), noop) } }
+    @Test fun library() {
+        val s = state(EclipseSettings())
+        shot("library") { com.eclipse.launcher.feature.library.LibraryScreen(com.eclipse.launcher.feature.library.LibrarySection.GAMES,
+            s.recentlyAdded + s.recentlyPlayed, s.systems, emptyList(), emptyList(), {}, {}, {}, {}) }
+    }
     @Test fun homeEmpty() { val s = EclipseSettings(); shot("home_empty") { Dashboards.byId("eclipse").Render(state(s, empty = true), noop) } }
     @Test fun systemScreen() {
         val games = listOf("Crash Bandicoot", "Final Fantasy VII", "Metal Gear Solid", "Spyro the Dragon", "Tekken 3", "Vagrant Story").map { game(it, "psx") }

@@ -86,6 +86,10 @@ fun SystemScreen(
     onBack: () -> Unit,
     intro: Boolean = false,
     onHide: (GameEntity) -> Unit = {},
+    emulators: List<com.eclipse.launcher.core.launch.InstalledEmulator> = emptyList(),
+    onLaunchWith: (GameEntity, String) -> Unit = { _, _ -> },
+    onSetEmulator: (GameEntity, String?) -> Unit = { _, _ -> },
+    onRefreshArt: (GameEntity) -> Unit = {},
 ) {
     val env = Environments.forSystem(system)
     var introShowing by rememberSaveable { mutableStateOf(intro) }
@@ -117,7 +121,8 @@ fun SystemScreen(
                 UiAction.PAGE_RIGHT -> filter = Filter.entries[(filter.ordinal + 1) % Filter.entries.size]
                 UiAction.SWAP_LAYOUT -> grid = !grid
                 UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
-                UiAction.OPTIONS -> if (menuFor == null) menuFor = current
+                UiAction.SEARCH -> if (menuFor == null) menuFor = current
+                UiAction.OPTIONS -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
                 else -> {}
             }
         }
@@ -142,15 +147,17 @@ fun SystemScreen(
                     CoverRow(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
-                    left = listOf("A" to "Play", "B" to "Back", "X" to "Menu"),
+                    left = listOf("A" to "Play", "B" to "Back", "Y" to "Menu", "X" to "Favorite"),
                     right = listOf("L1 R1" to "Filter", "SELECT" to "Sort: ${sort.label}", "R3" to if (grid) "Row" else "Grid"),
                 )
             }
             menuFor?.let { g ->
                 val live = games.firstOrNull { it.uri == g.uri } ?: g
-                GameMenu(live, onClose = { menuFor = null },
+                GameMenu(live, emulators, onClose = { menuFor = null },
                     onPlay = { menuFor = null; onPlay(live) }, onDetails = { menuFor = null; onDetails(live) },
-                    onFavorite = { onFavorite(live, !live.favorite) }, onHide = { menuFor = null; onHide(live) })
+                    onFavorite = { onFavorite(live, !live.favorite) }, onHide = { menuFor = null; onHide(live) },
+                    onLaunchWith = { id -> menuFor = null; onLaunchWith(live, id) }, onSetEmulator = { id -> onSetEmulator(live, id) },
+                    onRefreshArt = { menuFor = null; onRefreshArt(live) })
             }
             if (introShowing) SystemIntro(system, env) { introShowing = false }
         }
@@ -261,23 +268,45 @@ private fun EmptyFilter(filter: Filter, modifier: Modifier) {
     }
 }
 
-/** The quick menu for one game (X). Back closes it. */
+/**
+ * The game menu (Y), like Cocoon's: play, favourite, launch with a different emulator once or make it this game's
+ * default, look for art again, details, hide. Back closes it (or goes back from the emulator list).
+ */
 @Composable
-private fun GameMenu(game: GameEntity, onClose: () -> Unit, onPlay: () -> Unit, onDetails: () -> Unit, onFavorite: () -> Unit, onHide: () -> Unit) {
+private fun GameMenu(
+    game: GameEntity, emulators: List<com.eclipse.launcher.core.launch.InstalledEmulator>, onClose: () -> Unit, onPlay: () -> Unit, onDetails: () -> Unit,
+    onFavorite: () -> Unit, onHide: () -> Unit, onLaunchWith: (String) -> Unit, onSetEmulator: (String?) -> Unit, onRefreshArt: () -> Unit,
+) {
     val c = Eclipse.colors
-    val first = remember { FocusRequester() }
-    androidx.activity.compose.BackHandler(onBack = onClose)
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val app = game.uri.startsWith("app:")
+    var page by remember { mutableStateOf(0) } // 0 = main, 1 = launch with, 2 = default emulator
+    val first = remember(page) { FocusRequester() }
+    androidx.activity.compose.BackHandler { if (page != 0) page = 0 else onClose() }
+    LaunchedEffect(page) { runCatching { first.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.CenterEnd) {
-        Column(Modifier.padding(28.dp).widthIn(min = 300.dp, max = 340.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp),
+        Column(Modifier.padding(28.dp).widthIn(min = 320.dp, max = 360.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(game.title, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(when (page) { 1 -> "Launch with…"; 2 -> "Always open with…"; else -> game.title }, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            MenuItem("Play", onPlay, Modifier.focusRequester(first))
-            MenuItem(if (game.favorite) "Remove from favorites" else "Add to favorites", onFavorite)
-            MenuItem("Details and emulator", onDetails)
-            MenuItem("Hide this game", onHide)
-            MenuItem("Close", onClose)
+            when (page) {
+                0 -> {
+                    MenuItem("Play", onPlay, Modifier.focusRequester(first))
+                    if (!app) {
+                        MenuItem(if (game.favorite) "Remove from favorites" else "Add to favorites", onFavorite)
+                        if (emulators.size > 1) MenuItem("Launch with…", { page = 1 })
+                        if (emulators.isNotEmpty()) MenuItem("Always open with…", { page = 2 })
+                        MenuItem("Look for art again", onRefreshArt)
+                        MenuItem("Details", onDetails)
+                        MenuItem("Hide this game", onHide)
+                    }
+                    MenuItem("Close", onClose)
+                }
+                1 -> emulators.forEachIndexed { i, e -> MenuItem(e.name, { onLaunchWith(e.id) }, if (i == 0) Modifier.focusRequester(first) else Modifier) }
+                else -> {
+                    MenuItem((if (game.emulatorPackage == null) "• " else "") + "System default", { onSetEmulator(null); page = 0 }, Modifier.focusRequester(first))
+                    emulators.forEach { e -> MenuItem((if (game.emulatorPackage == e.id) "• " else "") + e.name, { onSetEmulator(e.id); page = 0 }) }
+                }
+            }
         }
     }
 }

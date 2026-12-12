@@ -110,6 +110,9 @@ interface GameDao {
     @Query("UPDATE games SET coverPath = COALESCE(:cover, coverPath), heroPath = COALESCE(:hero, heroPath), artCheckedAt = :at WHERE uri = :uri")
     suspend fun setArt(uri: String, cover: String?, hero: String?, at: Long)
 
+    @Query("UPDATE games SET coverPath = NULL, heroPath = NULL, artCheckedAt = NULL WHERE uri = :uri")
+    suspend fun clearArt(uri: String)
+
     @Query("UPDATE games SET artCheckedAt = NULL WHERE coverPath IS NULL OR heroPath IS NULL")
     suspend fun retryArt()
 

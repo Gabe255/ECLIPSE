@@ -59,6 +59,27 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         viewModelScope.launch { app.library.scan.collect { if (it is ScanState.Done) app.art.fetchMissing() } }
     }
 
+    val allGames = games.all()
+
+    /** "Look for art again" for one game: forgets its art and fetches fresh. */
+    fun refreshArt(uri: String) = viewModelScope.launch {
+        games.clearArt(uri)
+        message.value = "Looking for new art…"
+        app.art.fetchMissing()
+    }
+
+    /** Launch with a specific emulator just this once (the game's saved choice doesn't change). */
+    fun launchWith(game: GameEntity, emulatorId: String) {
+        val emu = app.emulators.installedFor(game.systemId).firstOrNull { it.id == emulatorId } ?: return
+        when (val r = app.launcher.launch(game, emu)) {
+            is LaunchResult.Started -> {
+                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
+            }
+            is LaunchResult.Failed -> message.value = r.reason
+        }
+    }
+
     fun fetchArt() = viewModelScope.launch { app.art.retryAll() }
 
     // ---- SteamGridDB key (encrypted on the device; the screen only ever learns whether one is saved)

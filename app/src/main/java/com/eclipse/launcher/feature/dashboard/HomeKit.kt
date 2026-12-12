@@ -1,0 +1,78 @@
+package com.eclipse.launcher.feature.dashboard
+
+import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.eclipse.launcher.core.data.GameEntity
+import com.eclipse.launcher.core.design.Eclipse
+import com.eclipse.launcher.core.design.placeholderColor
+import com.eclipse.launcher.core.library.SystemCatalog
+import java.io.File
+
+/** Shared pieces for the home-screen styles. Every style uses the same data and actions; only the look differs. */
+
+/** One thing on a home row: a game, a system, or an ECLIPSE shortcut. */
+sealed interface HomeItem {
+    val key: String
+    val label: String
+    data class Game(val game: GameEntity) : HomeItem { override val key = "g:" + game.uri; override val label = game.title }
+    data class System(val tile: SystemTile) : HomeItem { override val key = "s:" + tile.system.id; override val label = tile.system.name }
+    data class Shortcut(override val key: String, override val label: String, val icon: ImageVector, val color: Color, val run: () -> Unit) : HomeItem
+}
+
+fun HomeItem.open(actions: DashboardActions) = when (this) {
+    is HomeItem.Game -> actions.launchGame(game.uri)
+    is HomeItem.System -> actions.openSystem(tile.system.id)
+    is HomeItem.Shortcut -> run()
+}
+
+/** ECLIPSE's own shortcuts (never another company's store or service). */
+fun shortcuts(actions: DashboardActions, c: com.eclipse.launcher.core.design.EclipseColors): List<HomeItem.Shortcut> {
+    val i = androidx.compose.material.icons.Icons.Rounded
+    return listOf(
+        HomeItem.Shortcut("lib", "My games & apps", i.List, Color(0xFF2F7D5B), actions::openLibrary),
+        HomeItem.Shortcut("search", "Search", i.Search, Color(0xFF3F64C8), actions::openSearch),
+        HomeItem.Shortcut("stream", "Stream", i.PlayArrow, Color(0xFF7A4CC9), actions::openStream),
+        HomeItem.Shortcut("themes", "Theme Studio", i.Star, Color(0xFFC9813A), actions::openThemeStudio),
+        HomeItem.Shortcut("settings", "Settings", i.Settings, Color(0xFF5B6274), actions::openSettings),
+    )
+}
+
+/** The focused game's screenshot (or blurred cover, or a colour wash) filling the screen behind a home style. */
+@Composable
+fun GameBackdrop(game: GameEntity?, modifier: Modifier = Modifier, scrim: Brush? = null) {
+    val motion = Eclipse.motion
+    AnimatedContent(game?.uri, transitionSpec = { fadeIn(tween(motion.ms(350))) togetherWith fadeOut(tween(motion.ms(250))) }, label = "bd", modifier = modifier) { _ ->
+        Box(Modifier.fillMaxSize()) {
+            when {
+                game?.heroPath != null -> AsyncImage(File(game.heroPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                game?.coverPath != null -> AsyncImage(File(game.coverPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(30.dp))
+                game != null -> {
+                    val col = placeholderColor(SystemCatalog.byId(game.systemId)?.tint ?: Color(0xFF3A3F55), game.titleKey)
+                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF07060F), col.copy(alpha = 0.8f), Color(0xFF07060F)))))
+                }
+                else -> Box(Modifier.fillMaxSize().background(Eclipse.colors.space))
+            }
+            scrim?.let { Box(Modifier.fillMaxSize().background(it)) }
+        }
+    }
+}

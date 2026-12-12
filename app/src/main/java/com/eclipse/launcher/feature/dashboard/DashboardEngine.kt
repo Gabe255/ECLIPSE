@@ -37,6 +37,9 @@ interface DashboardActions {
     fun addGameFolder()
     fun openSearch()
     fun launchApp(packageName: String)
+    fun openLibrary() {}
+    fun openStream() {}
+    fun toggleFavorite(uri: String, favorite: Boolean) {}
     /** Saves a new order for the systems shown on Home (ids in display order). */
     fun reorderSystems(ids: List<String>) {}
 }
@@ -54,6 +57,6 @@ interface DashboardPreset {
 }
 
 object Dashboards {
-    val all: List<DashboardPreset> = listOf(EclipseOriginalDashboard, PocketDashboard)
+    val all: List<DashboardPreset> = listOf(EclipseOriginalDashboard, CinemaDashboard, BlocksDashboard, SimpleDashboard, PocketDashboard)
     fun byId(id: String): DashboardPreset = all.firstOrNull { it.id == id } ?: EclipseOriginalDashboard
 }

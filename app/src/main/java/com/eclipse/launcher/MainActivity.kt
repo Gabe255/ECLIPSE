@@ -130,13 +130,17 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
         override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
+        override fun openLibrary() = nav.navigate("library/GAMES")
+        override fun openStream() = nav.navigate("library/STREAM")
+        override fun toggleFavorite(uri: String, favorite: Boolean) { vm.setFavorite(uri, favorite) }
     }
     LaunchedEffect(Unit) {
         actions.collect { a ->
             val here = nav.currentDestination?.route
             when (a) {
                 UiAction.MENU -> if (here != "settings") nav.navigate("settings")
-                UiAction.SEARCH -> if (here != "search") nav.navigate("search")
+                // On a system page Y opens the game menu instead
+                UiAction.SEARCH -> if (here != "search" && here != "system/{id}") nav.navigate("search")
                 else -> {}
             }
         }
@@ -169,7 +173,18 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
                 onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() },
                 intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false,
-                onHide = { if (!it.uri.startsWith("app:")) vm.setHidden(it.uri, true) })
+                onHide = { if (!it.uri.startsWith("app:")) vm.setHidden(it.uri, true) },
+                emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
+                onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
+                onRefreshArt = { vm.refreshArt(it.uri) })
+        }
+        composable("library/{section}") { entry ->
+            val start = runCatching { com.eclipse.launcher.feature.library.LibrarySection.valueOf(entry.arguments?.getString("section") ?: "") }
+                .getOrDefault(com.eclipse.launcher.feature.library.LibrarySection.GAMES)
+            val all by remember { vm.allGames }.collectAsState(emptyList())
+            val d by vm.dashboard.collectAsState()
+            com.eclipse.launcher.feature.library.LibraryScreen(start, all, d?.systems.orEmpty(), d?.streamApps.orEmpty(), d?.apps.orEmpty(),
+                onGame = { vm.launch(it) }, onSystem = { nav.navigate("system/$it") }, onApp = vm::launchApp, onSearch = { nav.navigate("search") })
         }
         composable("game/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")
