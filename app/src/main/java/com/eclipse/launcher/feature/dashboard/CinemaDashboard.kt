@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -140,7 +141,11 @@ object CinemaDashboard : DashboardPreset {
                         ItemFace(item)
                     }
                     if (isF) Text(item.label, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 12.dp, top = s - 34.dp).widthIn(max = 260.dp))
+                        // Takes no width in the row, so the next tiles stay close; it sits below them like on the console.
+                        modifier = Modifier.layout { m, c ->
+                            val p = m.measure(c.copy(minWidth = 0, maxWidth = 420.dp.roundToPx()))
+                            layout(0, p.height) { p.place(12.dp.roundToPx(), (s - 34.dp).roundToPx()) }
+                        })
                 }
             }
         }
