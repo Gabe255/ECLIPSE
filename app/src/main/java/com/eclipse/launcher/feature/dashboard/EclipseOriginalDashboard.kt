@@ -154,11 +154,11 @@ private class DockItem(val label: String, val glyph: String, val onClick: () -> 
 private fun Dock(items: List<DockItem>) {
     val c = Eclipse.colors
     Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 10.dp, vertical = 6.dp),
+        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for (d in items) {
-                Tile(d.onClick, Modifier.height(44.dp), radius = 22.dp, gap = 2.dp, lift = 1.04f) { f ->
-                    Row(Modifier.background(if (d.active) c.accent.copy(alpha = 0.28f) else if (f) c.text.copy(alpha = 0.16f) else Color.Transparent)
+                Tile(d.onClick, Modifier.height(48.dp), radius = 22.dp, gap = 2.dp, lift = 1.04f) { f ->
+                    Row(Modifier.fillMaxHeight().background(if (d.active) c.accent.copy(alpha = 0.28f) else if (f) c.text.copy(alpha = 0.16f) else Color.Transparent)
                         .padding(horizontal = if (f) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(d.glyph, style = MaterialTheme.typography.titleMedium, color = if (f || d.active) c.text else c.textDim)
                         if (f) Text("  " + d.label, style = MaterialTheme.typography.labelLarge, color = c.text)
