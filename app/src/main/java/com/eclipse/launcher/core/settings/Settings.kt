@@ -30,6 +30,8 @@ data class EclipseSettings(
     /** Apps pinned to Home's dock, in order. */
     val dockApps: List<String> = emptyList(),
     val showDock: Boolean = true,
+    /** Use a second screen (AYN Thor) when Android reports one. */
+    val dualScreen: Boolean = true,
     /** Home widgets in order (ids from [WIDGETS]); empty hides the widget row. */
     val widgets: List<String> = listOf("recent"),
     /** Play the startup animation every time ECLIPSE is opened, not only when it starts fresh. */
@@ -86,6 +88,7 @@ class SettingsStore(private val context: Context) {
         private val APP_ADD = stringPreferencesKey("android_added")
         private val DOCK_APPS = stringPreferencesKey("dock_apps")
         private val SHOW_DOCK = booleanPreferencesKey("show_dock")
+        private val DUAL = booleanPreferencesKey("dual_screen")
         private val WIDGETS_KEY = stringPreferencesKey("widgets")
         private val BOOT_EVERY = booleanPreferencesKey("boot_every")
         private val FAST_BOOT = booleanPreferencesKey("fast_boot")
@@ -111,6 +114,7 @@ class SettingsStore(private val context: Context) {
         androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dockApps = p[DOCK_APPS]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         showDock = p[SHOW_DOCK] ?: true,
+        dualScreen = p[DUAL] ?: true,
         widgets = p[WIDGETS_KEY]?.split(',')?.filter { it in WIDGETS } ?: listOf("recent"),
         bootEvery = p[BOOT_EVERY] ?: false,
         fastBoot = p[FAST_BOOT] ?: false,
@@ -152,6 +156,7 @@ class SettingsStore(private val context: Context) {
             p[APP_ADD] = next.androidAdded.joinToString(",")
             p[DOCK_APPS] = next.dockApps.joinToString(",")
             p[SHOW_DOCK] = next.showDock
+            p[DUAL] = next.dualScreen
             p[WIDGETS_KEY] = next.widgets.joinToString(",")
             p[BOOT_EVERY] = next.bootEvery
             p[FAST_BOOT] = next.fastBoot
@@ -169,7 +174,7 @@ class SettingsStore(private val context: Context) {
     /** Puts a backup's settings back. Unknown keys are ignored, so a backup from a newer ECLIPSE can't break this one. */
     suspend fun restore(values: Map<String, Any?>) {
         val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS).associateBy { it.name }
-        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE).associateBy { it.name }
         context.store.edit { p ->
             for ((k, v) in values) {
                 known[k]?.let { key -> (v as? String)?.let { p[key] = it } }

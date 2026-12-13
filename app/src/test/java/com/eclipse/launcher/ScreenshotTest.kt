@@ -89,6 +89,18 @@ class ScreenshotTest {
     }
     @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
     @Test fun settingsLight() { shot("settings_light", ThemeMode.LIGHT) { com.eclipse.launcher.feature.settings.SettingsScreen(EclipseSettings(themeMode = ThemeMode.LIGHT), emptyList(), com.eclipse.launcher.core.library.ScanState.Idle, {}, {}, {}, {}, {}, {}) } }
+    @Test fun widgets() {
+        val st = state(EclipseSettings(widgets = com.eclipse.launcher.core.settings.WIDGETS.keys.toList()))
+        shot("widgets") { com.eclipse.launcher.feature.dashboard.WidgetStrip(st.copy(favorites = st.recentlyPlayed.take(2), totalPlaySeconds = 41_000, mostPlayed = st.recentlyPlayed.first()), noop) }
+    }
+    @Test fun hubSystems() {
+        val dual = com.eclipse.launcher.core.display.DualScreen(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shot("hub_systems") { com.eclipse.launcher.feature.hub.HubScreen(state(EclipseSettings()), null, dual, {}, {}) }
+    }
+    @Test fun hubNowPlaying() {
+        val dual = com.eclipse.launcher.core.display.DualScreen(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        shot("hub_now_playing") { com.eclipse.launcher.feature.hub.HubScreen(state(EclipseSettings()), game("Spyro the Dragon", "psx", 5) to System.currentTimeMillis() - 754_000, dual, {}, {}) }
+    }
     @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
 
     /** Every system's default card (no art pack), to check the drawn console outlines. */

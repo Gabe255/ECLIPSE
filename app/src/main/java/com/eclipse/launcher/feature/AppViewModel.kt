@@ -89,6 +89,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         when (val r = app.launcher.launch(game, emu)) {
             is LaunchResult.Started -> {
                 session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                app.dual.nowPlaying.value = game to System.currentTimeMillis()
                 viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
             }
             is LaunchResult.Failed -> message.value = r.reason
@@ -231,6 +232,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     private val session = app.getSharedPreferences("play_session", android.content.Context.MODE_PRIVATE)
 
     fun endSession() {
+        app.dual.nowPlaying.value = null
         val uri = session.getString("uri", null) ?: return
         val secs = (System.currentTimeMillis() - session.getLong("start", 0)) / 1000
         session.edit().clear().apply()
@@ -278,6 +280,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         when (val r = app.launcher.launch(game, emulator)) {
             is LaunchResult.Started -> {
                 session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                app.dual.nowPlaying.value = game to System.currentTimeMillis()
                 viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
             }
             is LaunchResult.Failed -> message.value = r.reason

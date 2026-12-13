@@ -3,6 +3,9 @@ package com.eclipse.launcher
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -68,6 +71,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        lifecycleScope.launch {
+            // Settings load after the first frame: open the second screen as soon as they're in.
+            vm.settings.first { it != null }; openSecondScreen()
+        }
         enableEdgeToEdge()
         // The startup animation only plays when ECLIPSE starts fresh, never when Android recreates the screen.
         val freshStart = savedInstanceState == null
@@ -106,14 +114,50 @@ class MainActivity : ComponentActivity() {
         wasStopped = false
     }
 
+    private val app get() = application as EclipseApp
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) { openSecondScreen() }
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) {}
+    }
+
+    /** Opens the bottom-screen hub when there is a second screen and the user hasn't turned it off. */
+    private fun openSecondScreen() {
+        val s = vm.settings.value ?: return
+        if (s.dualScreen && !app.dual.hubShowing.value && app.dual.secondary() != null) app.dual.openHub(this)
+    }
+
     override fun onResume() {
         super.onResume()
+        openSecondScreen()
         vm.endSession()    // count play time for the game ECLIPSE just opened, if any
         vm.refreshApps()   // apps may have been installed or removed while ECLIPSE was in the background
     }
 
     /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
+    private var l3 = false
+    private var r3 = false
+    private var comboUsed = false
+
+    override fun onDestroy() {
+        getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(displayListener)
+        super.onDestroy()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            val down = event.action == KeyEvent.ACTION_DOWN
+            if (event.repeatCount > 0) return true
+            if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) l3 = down else r3 = down
+            if (down && l3 && r3) {
+                comboUsed = true
+                app.dual.swap(this, display?.displayId ?: android.view.Display.DEFAULT_DISPLAY)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+            } else if (!down) {
+                if (!comboUsed) actions.tryEmit(UiAction.SWAP_LAYOUT)
+                if (!l3 && !r3) comboUsed = false
+            }
+            return true
+        }
         val confirm = if (InputMap.swapConfirmBack) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         // Confirm button: a tap opens, holding it opens the options menu (like a long-press on the screen)
         if (event.keyCode == confirm) {
@@ -208,6 +252,21 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
     val message by vm.message.collectAsState()
+    // The second screen asks for things here; bring ECLIPSE forward (over a game, if one is running) and go there.
+    val dual = (context.applicationContext as EclipseApp).dual
+    LaunchedEffect(Unit) {
+        dual.events.collect { e ->
+            (context as? android.app.Activity)?.let { a ->
+                runCatching { a.startActivity(android.content.Intent(a, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+            }
+            when (e) {
+                com.eclipse.launcher.core.display.DualScreen.Event.Home -> nav.navigate("home") { popUpTo("home") { inclusive = true } }
+                is com.eclipse.launcher.core.display.DualScreen.Event.OpenSystem -> nav.navigate("system/${e.id}")
+                is com.eclipse.launcher.core.display.DualScreen.Event.OpenGame -> nav.navigate("game/${enc(e.uri)}")
+                is com.eclipse.launcher.core.display.DualScreen.Event.Route -> nav.navigate(e.route)
+            }
+        }
+    }
     LaunchedEffect(message) {
         message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.message.value = null }
     }
@@ -352,7 +411,15 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onScreenScraperLogin = vm::setScreenScraperLogin,
             )
             val picker by vm.appPicker.collectAsState()
-            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi,
+            val activity = context as android.app.Activity
+            val displayUi = com.eclipse.launcher.feature.settings.DisplayUi(
+                lines = dual.displays().map(dual::describe),
+                second = dual.secondary()?.let(dual::describe),
+                hubShowing = dual.hubShowing.collectAsState().value,
+                onOpen = { dual.openHub(activity)?.let { vm.message.value = it } },
+                onSwap = { dual.swap(activity, activity.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY)?.let { vm.message.value = it } },
+            )
+            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi, displayUi = displayUi,
                 androidApps = picker.first, androidGames = picker.second, onAndroidGame = vm::setAndroidGame) }
         }
         composable("themes") {

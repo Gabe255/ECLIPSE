@@ -54,7 +54,16 @@ import com.eclipse.launcher.core.library.SystemCatalog
 import com.eclipse.launcher.core.settings.EclipseSettings
 import com.eclipse.launcher.feature.dashboard.Dashboards
 
-private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), ART("Art & data"), EMULATORS("Emulators"), CONTROLS("Controls"), ABOUT("About") }
+private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), ART("Art & data"), EMULATORS("Emulators"), CONTROLS("Controls"), DISPLAY("Display"), ABOUT("About") }
+
+/** What the Display page shows: every display Android reports, and the second-screen actions. */
+data class DisplayUi(
+    val lines: List<String> = emptyList(),
+    val second: String? = null,
+    val hubShowing: Boolean = false,
+    val onOpen: () -> Unit = {},
+    val onSwap: () -> Unit = {},
+)
 
 /** One line of the Emulators page: a system you have games for, and the emulators installed for it. */
 data class EmulatorRow(val system: com.eclipse.launcher.core.library.GameSystem, val installed: List<com.eclipse.launcher.core.launch.InstalledEmulator>, val suggestions: List<String>)
@@ -76,6 +85,7 @@ fun SettingsScreen(
     androidApps: List<com.eclipse.launcher.core.apps.AppEntry> = emptyList(),
     androidGames: Set<String> = emptySet(),
     onAndroidGame: (String, Boolean) -> Unit = { _, _ -> },
+    displayUi: DisplayUi = DisplayUi(),
 ) {
     var section by remember { mutableStateOf(Section.APPEARANCE) }
     val c = Eclipse.colors
@@ -242,10 +252,36 @@ fun SettingsScreen(
                                     "SELECT" to "Sort",
                                     "START" to "Settings",
                                     "R3" to "Row or grid on a system page",
+                                    "L3 + R3" to "Swap screens (two-screen devices)",
                                 )) Row {
                                     Text(k, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.width(190.dp))
                                     Text(v, style = MaterialTheme.typography.bodyLarge, color = c.textDim)
                                 }
+                            }
+                        }
+                    }
+                    Section.DISPLAY -> {
+                        item { Toggle("Use the second screen", "On devices with two screens (like the AYN Thor), ECLIPSE puts your systems and dock on the second screen and Now Playing while you play. L3 + R3 swaps the screens.", settings.dualScreen) { v -> onChange { it.copy(dualScreen = v) } } }
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Eyebrow("Display check")
+                                Text(
+                                    when {
+                                        displayUi.second == null -> "This device reports one screen, so ECLIPSE runs on one screen."
+                                        displayUi.hubShowing -> "Second screen in use: ${displayUi.second}"
+                                        else -> "Second screen found but not in use: ${displayUi.second}"
+                                    }, style = MaterialTheme.typography.bodyLarge, color = c.text,
+                                )
+                                Text("Two-screen mode hasn't been tested on an AYN Thor yet. If something looks wrong, a screenshot of this page helps fix it.", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
+                                Spacer(Modifier.height(6.dp))
+                                Text("What Android reports:", style = MaterialTheme.typography.titleSmall, color = c.textDim)
+                                for (l in displayUi.lines) Text(l, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                            }
+                        }
+                        if (displayUi.second != null) item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                EclipseButton(if (displayUi.hubShowing) "Reopen second screen" else "Open second screen", displayUi.onOpen, primary = !displayUi.hubShowing)
+                                EclipseButton("Swap screens", displayUi.onSwap)
                             }
                         }
                     }

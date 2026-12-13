@@ -36,5 +36,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Second screen (AYN Thor bottom screen). Its own task so it can live on the other display. -->
+        <activity
+            android:name=".feature.hub.HubActivity"
+            android:exported="false"
+            android:taskAffinity="com.eclipse.launcher.hub"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode" />
     </application>
 </manifest>
