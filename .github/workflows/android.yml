@@ -20,8 +20,19 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads Android system jars from Maven Central, which sometimes answers 429 (too many requests).
+      # Keep them between runs, and retry the tests once after a pause if a download still fails.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: Unit tests and screenshots
-        run: ./gradlew --no-daemon :app:testDebugUnitTest -Proborazzi.test.record=true
+        run: |
+          ./gradlew --no-daemon :app:testDebugUnitTest -Proborazzi.test.record=true || {
+            echo "Tests failed; retrying once in 60 s in case it was a download limit"; sleep 60
+            ./gradlew --no-daemon :app:testDebugUnitTest -Proborazzi.test.record=true
+          }
       - name: Debug APK
         env:
           SCREENSCRAPER_DEVID: ${{ secrets.SCREENSCRAPER_DEVID }}
