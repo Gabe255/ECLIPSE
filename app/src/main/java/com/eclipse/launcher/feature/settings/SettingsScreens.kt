@@ -102,6 +102,26 @@ fun SettingsScreen(
                         item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
                         item { Toggle("Startup animation every time", "Also play it each time you come back to ECLIPSE from your other apps (not after a game).", settings.bootEvery) { v -> onChange { it.copy(bootEvery = v) } } }
                         item { Toggle("Dock", "The row of shortcuts and pinned apps at the bottom of Home. Pin apps from the Apps tab with Y.", settings.showDock) { v -> onChange { it.copy(showDock = v) } } }
+                        item { Eyebrow("Widgets · press down from your systems on Home to reach them") }
+                        for ((id, label) in com.eclipse.launcher.core.settings.WIDGETS) {
+                            val on = id in settings.widgets
+                            val pos = settings.widgets.indexOf(id)
+                            item {
+                                Toggle(if (on) "${pos + 1}.  $label" else label, when (id) {
+                                    "recent" -> "The last games you played, one press to jump back in."
+                                    "favorites" -> "Games you starred."
+                                    "stats" -> "Games, systems, total play time and your most played game."
+                                    else -> "The time and today's date."
+                                }, on) { v -> onChange { st -> st.copy(widgets = if (v) st.widgets + id else st.widgets - id) } }
+                            }
+                            if (on && pos > 0) item {
+                                EclipseButton("Move $label up", { onChange { st ->
+                                    val l = st.widgets.toMutableList(); val k = l.indexOf(id)
+                                    if (k > 0) { l.removeAt(k); l.add(k - 1, id) }
+                                    st.copy(widgets = l)
+                                } })
+                            }
+                        }
                         item { Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
                         item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
                         item { Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } } }

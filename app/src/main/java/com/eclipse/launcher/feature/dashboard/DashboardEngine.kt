@@ -23,6 +23,8 @@ data class DashboardState(
     val streamApps: List<AppEntry> = emptyList(),
     val apps: List<AppEntry> = emptyList(),
     val media: List<com.eclipse.launcher.core.apps.MediaApp> = emptyList(),
+    val totalPlaySeconds: Long = 0,
+    val mostPlayed: GameEntity? = null,
 )
 
 @Immutable

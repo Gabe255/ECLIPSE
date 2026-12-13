@@ -30,6 +30,8 @@ data class EclipseSettings(
     /** Apps pinned to Home's dock, in order. */
     val dockApps: List<String> = emptyList(),
     val showDock: Boolean = true,
+    /** Home widgets in order (ids from [WIDGETS]); empty hides the widget row. */
+    val widgets: List<String> = listOf("recent"),
     /** Play the startup animation every time ECLIPSE is opened, not only when it starts fresh. */
     val bootEvery: Boolean = false,
     /** Skips every splash: the startup animation and the system intros. */
@@ -84,6 +86,7 @@ class SettingsStore(private val context: Context) {
         private val APP_ADD = stringPreferencesKey("android_added")
         private val DOCK_APPS = stringPreferencesKey("dock_apps")
         private val SHOW_DOCK = booleanPreferencesKey("show_dock")
+        private val WIDGETS_KEY = stringPreferencesKey("widgets")
         private val BOOT_EVERY = booleanPreferencesKey("boot_every")
         private val FAST_BOOT = booleanPreferencesKey("fast_boot")
         private val INTRO_SOUNDS = booleanPreferencesKey("intro_sounds")
@@ -108,6 +111,7 @@ class SettingsStore(private val context: Context) {
         androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dockApps = p[DOCK_APPS]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         showDock = p[SHOW_DOCK] ?: true,
+        widgets = p[WIDGETS_KEY]?.split(',')?.filter { it in WIDGETS } ?: listOf("recent"),
         bootEvery = p[BOOT_EVERY] ?: false,
         fastBoot = p[FAST_BOOT] ?: false,
         introSounds = p[INTRO_SOUNDS] ?: false,
@@ -148,6 +152,7 @@ class SettingsStore(private val context: Context) {
             p[APP_ADD] = next.androidAdded.joinToString(",")
             p[DOCK_APPS] = next.dockApps.joinToString(",")
             p[SHOW_DOCK] = next.showDock
+            p[WIDGETS_KEY] = next.widgets.joinToString(",")
             p[BOOT_EVERY] = next.bootEvery
             p[FAST_BOOT] = next.fastBoot
             p[INTRO_SOUNDS] = next.introSounds
@@ -177,3 +182,11 @@ class SettingsStore(private val context: Context) {
 
 /** Art and info sources, default order. "folder" = art already in the user's data folder. */
 val ART_SOURCES = listOf("folder", "steamgriddb", "screenscraper", "libretro")
+
+/** Widgets Home can show, by id. Every one uses real data from the library or the device. */
+val WIDGETS = linkedMapOf(
+    "recent" to "Recently played",
+    "favorites" to "Favorites",
+    "stats" to "Play stats",
+    "clock" to "Clock and date",
+)

@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
 import com.eclipse.launcher.core.design.Eclipse
 import com.eclipse.launcher.core.design.HintBar
@@ -58,13 +59,16 @@ object SimpleDashboard : DashboardPreset {
             val c = Eclipse.colors
             val bg = if (dark) Color(0xFF2D2D2D) else Color(0xFFEBEBEB)
             val fg = if (dark) Color.White else Color(0xFF2D2D2D)
-            // Like the console: the game you last played first, then your systems
-            val items: List<HomeItem> = listOfNotNull(state.recentlyPlayed.firstOrNull()?.let { HomeItem.Game(it) }) + state.systems.map { HomeItem.System(it) }
+            // Systems only; recent games live in the widgets below
+            val items: List<HomeItem> = state.systems.map { HomeItem.System(it) }
             var focusedKey by rememberSaveable { mutableStateOf(items.firstOrNull()?.key) }
             val focused = items.firstOrNull { it.key == focusedKey }
             val first = remember { FocusRequester() }
             LaunchedEffect(items.isNotEmpty()) { runCatching { first.requestFocus() } }
-            Column(Modifier.fillMaxSize().background(bg)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
+            val screenH = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().height(screenH)) {
                 Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Round shortcuts to the systems you play most, where the console shows user icons
                     state.systems.take(4).forEach { t ->
@@ -100,6 +104,9 @@ object SimpleDashboard : DashboardPreset {
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().padding(horizontal = 36.dp).height(1.dp).background(fg.copy(alpha = 0.6f)))
                 HintBar(left = emptyList(), right = listOf("START" to "Settings", "A" to "Start"))
+            }
+            WidgetStrip(state, actions, Modifier.padding(bottom = 14.dp), light = !dark)
+            }
             }
         }
     }

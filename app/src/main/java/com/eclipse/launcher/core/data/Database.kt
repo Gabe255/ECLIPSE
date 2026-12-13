@@ -146,6 +146,12 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE hidden = 1 ORDER BY titleKey")
     fun hiddenGames(): Flow<List<GameEntity>>
 
+    @Query("SELECT COALESCE(SUM(playSeconds), 0) FROM games WHERE hidden = 0")
+    fun totalPlaySeconds(): Flow<Long>
+
+    @Query("SELECT * FROM games WHERE hidden = 0 AND playSeconds > 0 ORDER BY playSeconds DESC LIMIT 1")
+    fun mostPlayed(): Flow<GameEntity?>
+
     @Query("UPDATE games SET playSeconds = playSeconds + :seconds WHERE uri = :uri")
     suspend fun addPlayTime(uri: String, seconds: Long)
 

@@ -167,9 +167,9 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         games.recentlyPlayed(12),
         games.recentlyAdded(12),
         combine(games.favorites(), app.db.sources().all(), app.settings.settings, app.library.scan, games.systemFaces()) { f, s, st, sc, faces -> Quad(f, s.isNotEmpty(), st, sc, faces.associateBy { it.systemId }) },
-        combine(appLists, app.systemArt.version) { a, v -> a to v },
-    ) { counts, recent, added, q, appsV ->
-        val (apps, artVersion) = appsV
+        combine(appLists, app.systemArt.version, games.totalPlaySeconds(), games.mostPlayed()) { a, v, t, m -> Extras(a, v, t, m) },
+    ) { counts, recent, added, q, ex ->
+        val apps = ex.apps; val artVersion = ex.artVersion
         val settings = q.settings
         val countMap = counts.associate { it.systemId to it.count } + ("android" to apps.games.size)
         val ordered = SystemCatalog.all.sortedBy { s ->
@@ -192,9 +192,12 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
             streamApps = apps.streaming,
             apps = apps.all,
             media = apps.media,
+            totalPlaySeconds = ex.totalPlay,
+            mostPlayed = ex.mostPlayed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private data class Extras(val apps: AppLists, val artVersion: Int, val totalPlay: Long, val mostPlayed: GameEntity?)
     private data class Quad(val favorites: List<GameEntity>, val hasSources: Boolean, val settings: EclipseSettings, val scan: ScanState, val faces: Map<String, GameEntity>)
 
     fun gamesFor(systemId: String): Flow<List<GameEntity>> =

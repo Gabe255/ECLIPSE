@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -126,7 +127,14 @@ object EclipseOriginalDashboard : DashboardPreset {
             Column(Modifier.fillMaxSize()) {
                 TopBar(tabs, tab, { tab = it }, trailing = {})
                 when (tab) {
-                    0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile, homeMenu)
+                    0 -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+                        // Home fills the screen; press down from the systems to scroll to the widgets.
+                        val h = maxHeight
+                        Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                            HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.height(h), focusedTile, homeMenu)
+                            WidgetStrip(state, actions, Modifier.padding(bottom = 14.dp))
+                        }
+                    }
                     1 -> AppsTab(
                         state.streamApps, actions, Modifier.weight(1f), stream = true, pinned = state.settings.dockApps,
                         empty = "No streaming apps found. Install one and it shows up here:\n" +

@@ -59,14 +59,13 @@ private val Green = Color(0xFF3FA535)
 object BlocksDashboard : DashboardPreset {
     override val id = "blocks"
     override val name = "Blocks"
-    override val description = "Jump back in, coloured blocks and rows of games, like a modern Xbox home."
+    override val description = "Your systems, coloured blocks and widgets, like a modern Xbox home."
 
     @Composable
     override fun Render(state: DashboardState, actions: DashboardActions) {
         var bg by remember { mutableStateOf<GameEntity?>(state.featured) }
         val first = remember { FocusRequester() }
-        LaunchedEffect(state.recentlyPlayed.isNotEmpty() || state.recentlyAdded.isNotEmpty()) { runCatching { first.requestFocus() } }
-        val jump = state.recentlyPlayed.ifEmpty { state.recentlyAdded }
+        LaunchedEffect(state.systems.isNotEmpty()) { runCatching { first.requestFocus() } }
         val total = state.systems.sumOf { it.gameCount }
         Box(Modifier.fillMaxSize().background(Color(0xFF0E1012))) {
             GameBackdrop(bg, Modifier.fillMaxSize(), Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.45f to Color.Black.copy(alpha = 0.35f), 1f to Color(0xF20E1012)))
@@ -92,29 +91,24 @@ object BlocksDashboard : DashboardPreset {
                 }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 96.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
-                        Section("Jump back in")
+                        Section("Your systems")
                         LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            itemsIndexed(jump, key = { _, g -> "j" + g.uri }) { i, g ->
-                                GameSquare(g, 136.dp, { actions.launchGame(g.uri) }, { bg = g }, if (i == 0) Modifier.focusRequester(first) else Modifier)
+                            itemsIndexed(state.systems, key = { _, t -> "s" + t.system.id }) { i, t ->
+                                Tile({ actions.openSystem(t.system.id) }, Modifier.size(width = 196.dp, height = 136.dp).let { if (i == 0) it.focusRequester(first) else it }, radius = 4.dp, gap = 3.dp, lift = 1.04f,
+                                    onFocused = { bg = t.face }, ring = Green, ringWidth = 3.dp) {
+                                    SystemArtImage(t, Modifier.fillMaxSize())
+                                }
                             }
-                            if (jump.isEmpty()) item { Text(if (state.hasSources) "Play something and it shows up here." else "Add a game folder in Settings to start.", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(4.dp)) }
+                            if (state.systems.isEmpty()) item { Text(if (state.hasSources) "No games found yet." else "Add a game folder in Settings to start.", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(4.dp)) }
                         }
                     }
                     item {
                         val blocks = shortcuts(actions, com.eclipse.launcher.core.design.Eclipse.colors)
                         LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(blocks.take(2), key = { it.key }) { b -> Block(b.label, b.icon, b.color, 112.dp) { b.run() } }
-                            items(state.recentlyAdded.filter { it.heroPath != null || it.coverPath != null }.take(3), key = { "w" + it.uri }) { g ->
-                                WideBlock("New: ${g.title}", g) { actions.launchGame(g.uri) }
-                            }
-                            items(blocks.drop(2), key = { it.key }) { b -> Block(b.label, b.icon, b.color, 112.dp) { b.run() } }
-                            items(state.systems, key = { "s" + it.system.id }) { t ->
-                                Block("${t.system.name}\n${t.gameCount} games", null, t.system.tint, 112.dp) { actions.openSystem(t.system.id) }
-                            }
+                            items(blocks, key = { it.key }) { b -> Block(b.label, b.icon, b.color, 112.dp) { b.run() } }
                         }
                     }
-                    if (state.favorites.isNotEmpty()) item { GameRow("Favorites", state.favorites, actions) { bg = it } }
-                    if (state.recentlyAdded.isNotEmpty()) item { GameRow("Recently added", state.recentlyAdded, actions) { bg = it } }
+                    item { WidgetStrip(state, actions) }
                 }
                 HintBar(left = listOf("A" to "Open"), right = listOf("Y" to "Search", "START" to "Settings"))
             }

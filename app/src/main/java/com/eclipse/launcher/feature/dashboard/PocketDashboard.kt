@@ -57,20 +57,6 @@ object PocketDashboard : DashboardPreset {
                     return@Column
                 }
                 Spacer(Modifier.weight(1f))
-                if (state.recentlyPlayed.isNotEmpty()) {
-                    Text("Jump back in", style = MaterialTheme.typography.titleMedium, color = c.textDim)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-                        items(state.recentlyPlayed, key = { it.uri }) { g ->
-                            val sys = SystemCatalog.byId(g.systemId)
-                            FocusCard(onClick = { actions.launchGame(g.uri) }, modifier = Modifier.size(width = 200.dp, height = 64.dp), shape = RoundedCornerShape(14.dp)) {
-                                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(sys?.tint ?: c.accent))
-                                    Text("  ${g.title}", style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
                     items(state.systems, key = { it.system.id }) { t ->
                         FocusCard(

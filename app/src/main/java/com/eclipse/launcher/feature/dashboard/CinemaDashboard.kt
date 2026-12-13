@@ -73,10 +73,10 @@ object CinemaDashboard : DashboardPreset {
         var tab by rememberSaveable { mutableStateOf(0) }
         val ui = LocalUiActions.current
         LaunchedEffect(ui) { ui.collect { if (it == UiAction.PAGE_LEFT || it == UiAction.PAGE_RIGHT) tab = 1 - tab } }
-        // One row, grouped: the game you were playing, then one tile per system. A system's own games show
+        // One tile per system. A system's own games show
         // in the card row below when it has focus, so games never pile up from every system into one strip.
         val items: List<HomeItem> = if (tab == 0)
-            listOfNotNull(state.continuePlaying?.let { HomeItem.Game(it) }) + state.systems.map { HomeItem.System(it) } + shortcuts(actions, c).take(1)
+            state.systems.map { HomeItem.System(it) } + shortcuts(actions, c).take(1)
         else state.streamApps.map { a -> HomeItem.Shortcut("a:" + a.packageName, a.label, androidx.compose.material.icons.Icons.Rounded.PlayArrow, Color(0xFF3A3F55)) { actions.launchApp(a.packageName) } } +
             shortcuts(actions, c).drop(1)
         var focusedKey by rememberSaveable(tab) { mutableStateOf(items.firstOrNull()?.key) }
