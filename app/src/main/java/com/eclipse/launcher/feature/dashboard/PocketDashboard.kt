@@ -80,7 +80,7 @@ object PocketDashboard : DashboardPreset {
                             background = t.system.tint.copy(alpha = if (c.isDark) 0.22f else 0.16f),
                         ) { focused ->
                             Column(Modifier.fillMaxSize().padding(14.dp)) {
-                                SystemPlanet(t.system, Modifier.fillMaxWidth().weight(1f), showLabel = false)
+                                com.eclipse.launcher.core.design.ConsoleCard(t.system, Modifier.fillMaxWidth().weight(1f), showName = false)
                                 Text(t.system.name, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${t.gameCount} games", style = MaterialTheme.typography.bodyMedium, color = if (focused) c.accent else c.textDim)
                             }

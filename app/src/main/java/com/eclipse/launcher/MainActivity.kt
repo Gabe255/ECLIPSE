@@ -76,9 +76,10 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent   // first frame while settings load: window background shows
             sounds.enabled = s.uiSounds
+            com.eclipse.launcher.core.input.InputMap.swapConfirmBack = s.swapAB
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds) {
-                    EclipseNav(vm, s.bootAnimation && freshStart, actions, Pickers(
+                    EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val s = vm.settings.value
-        if (wasStopped && !com.eclipse.launcher.core.launch.OutsideLaunch.pending && s != null && s.bootAnimation && s.bootEvery && !s.reducedMotion) bootAgain = true
+        if (wasStopped && !com.eclipse.launcher.core.launch.OutsideLaunch.pending && s != null && s.bootAnimation && s.bootEvery && !s.fastBoot && !s.reducedMotion) bootAgain = true
         com.eclipse.launcher.core.launch.OutsideLaunch.pending = false
         wasStopped = false
     }
@@ -113,9 +114,26 @@ class MainActivity : ComponentActivity() {
 
     /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val confirm = if (InputMap.swapConfirmBack) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
+        // Confirm button: a tap opens, holding it opens the options menu (like a long-press on the screen)
+        if (event.keyCode == confirm) {
+            when {
+                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> { heldLong = false; handler.postDelayed(longPress, 450) }
+                event.action == KeyEvent.ACTION_UP -> {
+                    handler.removeCallbacks(longPress)
+                    if (!heldLong) { inject(KeyEvent.KEYCODE_DPAD_CENTER) }
+                }
+            }
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_BACK || InputMap.translate(event.keyCode) == KeyEvent.KEYCODE_BACK)) {
             sounds.play(com.eclipse.launcher.core.design.UiSounds.Kind.BACK)
+        }
+        // L2 / R2 jump five places at a time
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
+            if (event.action == KeyEvent.ACTION_DOWN) repeat(5) { inject(if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
+            return true
         }
         InputMap.translate(event.keyCode)?.let { mapped ->
             return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, mapped, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
@@ -124,6 +142,53 @@ class MainActivity : ComponentActivity() {
             InputMap.action(event.keyCode)?.let { actions.tryEmit(it); return true }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var heldLong = false
+    private val longPress = Runnable { heldLong = true; actions.tryEmit(UiAction.OPTIONS) }
+
+    /** Sends one press of [code] to the screen, as if it came from the D-pad. */
+    private fun inject(code: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+    }
+
+    // ---- Sticks: the left stick moves like the D-pad and speeds up while held; the right stick scrolls fast ----
+    private var stickDir = 0
+    private var stickSteps = 0
+    private val stickRepeat = object : Runnable {
+        override fun run() {
+            if (stickDir == 0) return
+            inject(stickDir)
+            stickSteps++
+            handler.postDelayed(this, if (fastStick) 45L else maxOf(55L, 150L - stickSteps * 12L))
+        }
+    }
+    private var fastStick = false
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        val joystick = ev.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && ev.action == android.view.MotionEvent.ACTION_MOVE
+        if (!joystick) return super.dispatchGenericMotionEvent(ev)
+        if (ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0f || ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0f) {
+            return super.dispatchGenericMotionEvent(ev)   // a D-pad that reports as a hat: let Android handle it
+        }
+        val lx = ev.getAxisValue(android.view.MotionEvent.AXIS_X); val ly = ev.getAxisValue(android.view.MotionEvent.AXIS_Y)
+        val ry = ev.getAxisValue(android.view.MotionEvent.AXIS_RZ)
+        val dead = 0.5f
+        val (dir, fast) = when {
+            kotlin.math.abs(ry) > dead -> (if (ry < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) to true
+            kotlin.math.abs(lx) < dead && kotlin.math.abs(ly) < dead -> 0 to false
+            kotlin.math.abs(lx) >= kotlin.math.abs(ly) -> (if (lx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) to false
+            else -> (if (ly < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) to false
+        }
+        if (dir != stickDir) {
+            handler.removeCallbacks(stickRepeat)
+            stickDir = dir; fastStick = fast; stickSteps = 0
+            if (dir != 0) { inject(dir); handler.postDelayed(stickRepeat, if (fast) 120L else 320L) }
+        }
+        return true
     }
 }
 
@@ -155,6 +220,9 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun addGameFolder() = onPickFolder()
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
+        override fun openSystemArt() = nav.navigate("systemart")
+        override fun scrapeSystem(id: String) { vm.scrapeSystem(id) }
+        override fun hideSystem(id: String) { vm.updateSettings { st -> st.copy(hiddenSystems = st.hiddenSystems + id) } }
         override fun toggleDockApp(packageName: String) {
             vm.updateSettings { st -> st.copy(dockApps = if (packageName in st.dockApps) st.dockApps - packageName else (st.dockApps + packageName).takeLast(8)) }
         }
@@ -169,7 +237,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val here = nav.currentDestination?.route
             when (a) {
                 UiAction.MENU -> if (here != "settings") nav.navigate("settings")
-                // On a system page Y opens the game menu instead
+                // On a system page Y marks the focused game as a favourite instead
                 UiAction.SEARCH -> if (here != "search" && here != "system/{id}") nav.navigate("search")
                 else -> {}
             }
@@ -202,7 +270,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val games by remember(sys.id) { vm.gamesFor(sys.id) }.collectAsState(emptyList())
             SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
                 onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() },
-                intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false,
+                intro = vm.settings.value?.let { it.systemIntros && !it.fastBoot && !it.reducedMotion } ?: false,
+                introSound = vm.settings.value?.introSounds ?: false,
                 onHide = { if (it.uri.startsWith("app:")) vm.setAndroidGame(it.fileName, false) else vm.setHidden(it.uri, true) },
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },

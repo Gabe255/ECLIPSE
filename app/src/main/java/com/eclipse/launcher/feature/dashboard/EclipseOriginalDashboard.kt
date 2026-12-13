@@ -100,6 +100,7 @@ object EclipseOriginalDashboard : DashboardPreset {
         val c = Eclipse.colors
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var focusedSystem by rememberSaveable { mutableStateOf(state.systems.firstOrNull()?.system?.id) }
+        val homeMenu = remember { HomeMenu() }
         val ui = LocalUiActions.current
         LaunchedEffect(ui) {
             ui.collect {
@@ -123,7 +124,7 @@ object EclipseOriginalDashboard : DashboardPreset {
             Column(Modifier.fillMaxSize()) {
                 TopBar(tabs, tab, { tab = it }, trailing = {})
                 when (tab) {
-                    0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile)
+                    0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile, homeMenu)
                     1 -> AppsTab(
                         state.streamApps, actions, Modifier.weight(1f), stream = true, pinned = state.settings.dockApps,
                         empty = "No streaming apps found. Install one and it shows up here:\n" +
@@ -144,12 +145,30 @@ object EclipseOriginalDashboard : DashboardPreset {
                     } + DockItem("Settings", "⚙", actions::openSettings))
                 }
                 HintBar(
-                    left = if (tab == 0) listOf("A" to "Open", "X" to "Move system", "Y" to "Search") else listOf("A" to "Open", "Y" to "Pin to dock"),
+                    left = if (tab == 0) listOf("A" to "Open", "X" to "Options", "Y" to "Search") else listOf("A" to "Open", "Y" to "Pin to dock"),
                     right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
                 )
             }
+            run menu@{
+                val id = homeMenu.open ?: return@menu
+                val t = state.systems.firstOrNull { it.system.id == id } ?: return@menu
+                com.eclipse.launcher.core.design.OptionsMenu(t.system.name, listOf(
+                    com.eclipse.launcher.core.design.MenuOption("Open") { homeMenu.open = null; actions.openSystem(id) },
+                    com.eclipse.launcher.core.design.MenuOption("Move") { homeMenu.open = null; homeMenu.move = id },
+                    com.eclipse.launcher.core.design.MenuOption("Change system art") { homeMenu.open = null; actions.openSystemArt() },
+                    com.eclipse.launcher.core.design.MenuOption("Scrape art for these games") { homeMenu.open = null; actions.scrapeSystem(id) },
+                    com.eclipse.launcher.core.design.MenuOption("Hide from Home") { homeMenu.open = null; actions.hideSystem(id) },
+                    com.eclipse.launcher.core.design.MenuOption("Close") { homeMenu.open = null },
+                )) { homeMenu.open = null }
+            }
         }
     }
+}
+
+/** Home's options menu and "Move" request, shared by the systems row and the menu overlay. */
+class HomeMenu {
+    var open by mutableStateOf<String?>(null)
+    var move by mutableStateOf<String?>(null)
 }
 
 private class DockItem(val label: String, val glyph: String, val onClick: () -> Unit, val active: Boolean = false, val pkg: String? = null, val onX: (() -> Unit)? = null)
@@ -191,7 +210,7 @@ private fun TopIcon(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId: String?, onFocus: (String) -> Unit, modifier: Modifier, tile: SystemTile? = null) {
+private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId: String?, onFocus: (String) -> Unit, modifier: Modifier, tile: SystemTile? = null, menu: HomeMenu = HomeMenu()) {
     val c = Eclipse.colors
     Column(modifier.fillMaxWidth()) {
         Hero(state, actions, Modifier.padding(start = 40.dp, top = 30.dp, end = 40.dp), tile)
@@ -203,7 +222,7 @@ private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId:
             )
         } else {
             Text("Systems", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(start = 40.dp, bottom = 6.dp))
-            SystemsRow(state.systems, focusedId, onFocus, actions::openSystem, actions::reorderSystems)
+            SystemsRow(state.systems, focusedId, onFocus, actions::openSystem, actions::reorderSystems, menu)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -288,7 +307,7 @@ private fun HeroBackdrop(game: com.eclipse.launcher.core.data.GameEntity, space:
 }
 
 @Composable
-private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (String) -> Unit, open: (String) -> Unit, reorder: (List<String>) -> Unit) {
+private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (String) -> Unit, open: (String) -> Unit, reorder: (List<String>) -> Unit, menu: HomeMenu) {
     val list = rememberLazyListState()
     // Cocoon-style rearranging: X (or long-press) picks a system up, left/right moves it, A or B drops it.
     var moving by remember { mutableStateOf<String?>(null) }
@@ -298,8 +317,10 @@ private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (
     val ui = LocalUiActions.current
     fun drop() { moving = null; reorder(order.map { it.system.id }) }
     LaunchedEffect(ui, focusedId) {
-        ui.collect { if (it == UiAction.OPTIONS) { if (moving != null) drop() else if (focusedId != null) moving = focusedId } }
+        ui.collect { if (it == UiAction.OPTIONS) { if (moving != null) drop() else if (focusedId != null && menu.open == null) menu.open = focusedId } }
     }
+    // "Move" chosen in the menu picks the system up
+    LaunchedEffect(menu.move) { menu.move?.let { moving = it; menu.move = null } }
     fun shift(delta: Int) {
         val id = moving ?: return
         val i = order.indexOfFirst { it.system.id == id }

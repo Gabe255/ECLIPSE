@@ -105,8 +105,11 @@ class CoverArt(
 
     private class ArtIndex(val boxes: List<String>, val snaps: Set<String>)
 
-    /** Looks for art for every game that lacks it. Safe to call repeatedly; only one run happens at a time. */
-    suspend fun fetchMissing(): Unit = withContext(Dispatchers.IO) {
+    /**
+     * Looks for art for every game that lacks it, or only one system's or one game's. Safe to call repeatedly;
+     * only one run happens at a time.
+     */
+    suspend fun fetchMissing(systemId: String? = null, uri: String? = null): Unit = withContext(Dispatchers.IO) {
         if (!lock.tryLock()) return@withContext
         try {
             val games = db.games()
@@ -117,7 +120,7 @@ class CoverArt(
                 .takeIf { it.usable && "screenscraper" in order }
             val libretro = "libretro" in order
             val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000, info = ss != null).filter {
-                it.systemId != "android" && ((libretro && it.systemId in repos) || sgdbKey != null || (ss != null && it.systemId in ScreenScraper.systems) || folder != null)
+                (systemId == null || it.systemId == systemId) && (uri == null || it.uri == uri) && it.systemId != "android" && ((libretro && it.systemId in repos) || sgdbKey != null || (ss != null && it.systemId in ScreenScraper.systems) || folder != null)
             }
             var found = 0
             var error: String? = null
@@ -137,7 +140,7 @@ class CoverArt(
         } finally { lock.unlock() }
     }
 
-    suspend fun retryAll() { db.games().retryArt(); fetchMissing() }
+    suspend fun retryAll(systemId: String? = null) { db.games().retryArt(); fetchMissing(systemId) }
 
     /**
      * Fills a game's missing art and info from each enabled source in the user's order. A source only

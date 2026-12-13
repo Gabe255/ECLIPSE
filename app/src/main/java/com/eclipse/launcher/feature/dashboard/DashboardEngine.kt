@@ -41,6 +41,9 @@ interface DashboardActions {
     fun launchApp(packageName: String)
     /** Pins an app to Home's dock, or unpins it. */
     fun toggleDockApp(packageName: String) {}
+    fun openSystemArt() {}
+    fun hideSystem(id: String) {}
+    fun scrapeSystem(id: String) {}
     fun openLibrary() {}
     fun openStream() {}
     fun openEntertainment() {}

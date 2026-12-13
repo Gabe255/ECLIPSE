@@ -68,9 +68,10 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     init {
         refreshApps()
-        // Art: look for missing covers at start and after every scan finishes.
-        viewModelScope.launch { app.art.fetchMissing() }
-        viewModelScope.launch { app.library.scan.collect { if (it is ScanState.Done) app.art.fetchMissing() } }
+        // Art: only on its own when "Find art automatically" is on. Otherwise new games stay plain until you
+        // scrape (Settings → Art & data, or a system's menu) or pick art yourself.
+        viewModelScope.launch { if (app.settings.settings.first().autoScrape) app.art.fetchMissing() }
+        viewModelScope.launch { app.library.scan.collect { if (it is ScanState.Done && app.settings.settings.first().autoScrape) app.art.fetchMissing() } }
     }
 
     val allGames = games.all()
@@ -79,7 +80,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     fun refreshArt(uri: String) = viewModelScope.launch {
         games.clearArt(uri)
         message.value = "Looking for new art…"
-        app.art.fetchMissing()
+        app.art.fetchMissing(uri = uri)
     }
 
     /** Launch with a specific emulator just this once (the game's saved choice doesn't change). */
@@ -95,6 +96,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     }
 
     fun fetchArt() = viewModelScope.launch { app.art.retryAll() }
+    fun scrapeSystem(id: String) = viewModelScope.launch { message.value = "Looking for art…"; app.art.retryAll(id) }
 
     // ---- SteamGridDB key (encrypted on the device; the screen only ever learns whether one is saved)
     val hasSteamGridKey = MutableStateFlow(app.secrets.has(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB))
@@ -109,7 +111,6 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     fun setSteamGridKey(key: String?) {
         app.secrets.put(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB, key)
         hasSteamGridKey.value = !key.isNullOrBlank()
-        if (!key.isNullOrBlank()) fetchArt()
     }
 
     // ---- Data folder

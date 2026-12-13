@@ -50,7 +50,7 @@ fun GameDetailScreen(
         Row(Modifier.fillMaxSize().padding(40.dp)) {
             if (game.coverPath != null) com.eclipse.launcher.core.design.GameCover(game, system,
                 Modifier.size(width = 220.dp, height = 290.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
-            else SystemPlanet(system, Modifier.size(220.dp))
+            else com.eclipse.launcher.core.design.ConsoleCard(system, Modifier.size(220.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)))
             Spacer(Modifier.width(32.dp))
             Column(Modifier.weight(1f)) {
                 Eyebrow(system.name)

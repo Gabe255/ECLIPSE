@@ -85,6 +85,7 @@ fun SystemScreen(
     onFavorite: (GameEntity, Boolean) -> Unit,
     onBack: () -> Unit,
     intro: Boolean = false,
+    introSound: Boolean = false,
     onHide: (GameEntity) -> Unit = {},
     emulators: List<com.eclipse.launcher.core.launch.InstalledEmulator> = emptyList(),
     onLaunchWith: (GameEntity, String) -> Unit = { _, _ -> },
@@ -122,8 +123,8 @@ fun SystemScreen(
                 UiAction.PAGE_RIGHT -> filter = Filter.entries[(filter.ordinal + 1) % Filter.entries.size]
                 UiAction.SWAP_LAYOUT -> grid = !grid
                 UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
-                UiAction.SEARCH -> if (menuFor == null) menuFor = current
-                UiAction.OPTIONS -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
+                UiAction.OPTIONS -> if (menuFor == null) menuFor = current
+                UiAction.SEARCH -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
                 else -> {}
             }
         }
@@ -148,7 +149,7 @@ fun SystemScreen(
                     CoverRow(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
-                    left = listOf("A" to "Play", "B" to "Back", "Y" to "Menu", "X" to "Favorite"),
+                    left = listOf("A" to "Play", "B" to "Back", "X" to "Options", "Y" to "Favorite"),
                     right = listOf("L1 R1" to "Filter", "SELECT" to "Sort: ${sort.label}", "R3" to if (grid) "Row" else "Grid"),
                 )
             }
@@ -160,7 +161,7 @@ fun SystemScreen(
                     onLaunchWith = { id -> menuFor = null; onLaunchWith(live, id) }, onSetEmulator = { id -> onSetEmulator(live, id) },
                     onRefreshArt = { menuFor = null; onRefreshArt(live) }, onChangeArt = { menuFor = null; onChangeArt(live) })
             }
-            if (introShowing) SystemIntro(system, env) { introShowing = false }
+            if (introShowing) SystemIntro(system, env, sound = introSound) { introShowing = false }
         }
     }
 }

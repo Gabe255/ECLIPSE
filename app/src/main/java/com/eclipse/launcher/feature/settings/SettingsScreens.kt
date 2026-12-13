@@ -102,7 +102,9 @@ fun SettingsScreen(
                         item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
                         item { Toggle("Startup animation every time", "Also play it each time you come back to ECLIPSE from your other apps (not after a game).", settings.bootEvery) { v -> onChange { it.copy(bootEvery = v) } } }
                         item { Toggle("Dock", "The row of shortcuts and pinned apps at the bottom of Home. Pin apps from the Apps tab with Y.", settings.showDock) { v -> onChange { it.copy(showDock = v) } } }
-                        item { Toggle("System intros", "A short intro in each system's colours when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
+                        item { Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } } }
                         item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
                         item { EclipseButton("Open Theme Studio", onThemeStudio, primary = true) }
                     }
@@ -186,7 +188,7 @@ fun SettingsScreen(
                             }
                         }
                         item { ScreenScraperLogin(artData) }
-                        artSection(artData, settings)
+                        artSection(artData, settings, onChange)
                     }
                     Section.EMULATORS -> {
                         item { Text("ECLIPSE finds the emulators you have installed. Pick which one each system uses; a game can still override it in its details.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
@@ -205,8 +207,27 @@ fun SettingsScreen(
                         }
                     }
                     Section.CONTROLS -> {
-                        item { Text("D-pad / left stick: move   ·   A: open   ·   B: back   ·   L1/R1: tabs and filters   ·   R3: row or grid   ·   START: settings", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
-                        item { Text("Button remapping and the Controller Hub come in a later milestone.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint) }
+                        item { Toggle("Swap A and B", "Nintendo-style: the right button opens, the bottom button goes back.", settings.swapAB) { v -> onChange { it.copy(swapAB = v) } } }
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for ((k, v) in listOf(
+                                    "D-pad / left stick" to "Move. Hold the stick and it speeds up",
+                                    "Right stick" to "Scroll fast up and down",
+                                    "A" to "Open or play.  Hold A: options for what's selected",
+                                    "B" to "Back",
+                                    "X" to "Options for what's selected (move, change art, hide…)",
+                                    "Y" to "Search on Home, favourite on a system page, pin in Apps",
+                                    "L1 / R1" to "Tabs and filters",
+                                    "L2 / R2" to "Jump five places",
+                                    "SELECT" to "Sort",
+                                    "START" to "Settings",
+                                    "R3" to "Row or grid on a system page",
+                                )) Row {
+                                    Text(k, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.width(190.dp))
+                                    Text(v, style = MaterialTheme.typography.bodyLarge, color = c.textDim)
+                                }
+                            }
+                        }
                     }
                     Section.ABOUT -> {
                         item { Eyebrow("ECLIPSE"); Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, color = c.text) }
@@ -325,15 +346,16 @@ class ArtDataUi(
     val onScreenScraperLogin: (String?, String?) -> Unit = { _, _ -> },
 )
 
-private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings) {
+private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit = {}) {
     item {
         Eyebrow("Cover art")
         Text("${a.coverCount} games have art. ${a.status}", style = MaterialTheme.typography.bodyLarge, color = Eclipse.colors.textDim)
         Text("Free art comes from the libretro-thumbnails project. Nothing is guessed: a game with no match keeps its title card.",
             style = MaterialTheme.typography.bodyMedium, color = Eclipse.colors.textFaint)
         Spacer(Modifier.height(8.dp))
-        EclipseButton("Look for missing art", a.onGetArt, primary = true)
+        EclipseButton("Scrape all games", a.onGetArt, primary = true)
     }
+    item { Toggle("Find art automatically", "Look for art on its own after every scan. Off: new games have no art until you scrape or pick it.", settings.autoScrape) { v -> onChange { it.copy(autoScrape = v) } } }
     item { SteamGridKey(a.hasSteamGridKey, a.onSteamGridKey) }
     item {
         Eyebrow("Data folder")
@@ -448,6 +470,15 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                     }
                 }
                 Text("More dashboard styles are on the way. Switching never changes your games or settings.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
+            }
+            item {
+                Eyebrow("Console intros")
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } }
+                    Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } }
+                    Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } }
+                }
             }
             item {
                 Eyebrow("System art")

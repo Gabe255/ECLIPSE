@@ -1,6 +1,12 @@
 package com.eclipse.launcher
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.eclipse.launcher.core.data.GameEntity
@@ -84,4 +90,43 @@ class ScreenshotTest {
     @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
     @Test fun settingsLight() { shot("settings_light", ThemeMode.LIGHT) { com.eclipse.launcher.feature.settings.SettingsScreen(EclipseSettings(themeMode = ThemeMode.LIGHT), emptyList(), com.eclipse.launcher.core.library.ScanState.Idle, {}, {}, {}, {}, {}, {}) } }
     @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
+
+    /** Every system's default card (no art pack), to check the drawn console outlines. */
+    @Test fun consoleCards() {
+        shot("console_cards") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier) {
+                SystemCatalog.all.chunked(7).forEach { row ->
+                    androidx.compose.foundation.layout.Row {
+                        row.forEach { sys ->
+                            com.eclipse.launcher.core.design.ConsoleCard(sys,
+                                androidx.compose.ui.Modifier.padding(3.dp).size(width = 131.dp, height = 96.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), nameSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Three moments of every system intro (text left out), to check the motion reads at each stage. */
+    @Test fun introFrames() {
+        val picks = listOf("gc", "ps2", "psx", "ps3", "psvita", "ps4", "wii", "switch", "nds", "n64", "gba", "genesis", "dreamcast", "xbox360", "3ds", "arcade")
+        shot("intro_frames") {
+            androidx.compose.foundation.layout.Column {
+                picks.chunked(4).forEach { row ->
+                    androidx.compose.foundation.layout.Row {
+                        row.forEach { id ->
+                            val sys = SystemCatalog.byId(id)!!
+                            val style = com.eclipse.launcher.feature.system.IntroStyle.of(id)
+                            androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.padding(2.dp)) {
+                                listOf(0.25f, 0.55f, 0.9f).forEach { t ->
+                                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(width = 78.dp, height = 130.dp).background(style.background(sys))) { style.draw(this, t, sys) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
