@@ -150,8 +150,9 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         games.recentlyPlayed(12),
         games.recentlyAdded(12),
         combine(games.favorites(), app.db.sources().all(), app.settings.settings, app.library.scan, games.systemFaces()) { f, s, st, sc, faces -> Quad(f, s.isNotEmpty(), st, sc, faces.associateBy { it.systemId }) },
-        appLists,
-    ) { counts, recent, added, q, apps ->
+        combine(appLists, app.systemArt.version) { a, v -> a to v },
+    ) { counts, recent, added, q, appsV ->
+        val (apps, artVersion) = appsV
         val settings = q.settings
         val countMap = counts.associate { it.systemId to it.count } + ("android" to apps.games.size)
         val ordered = SystemCatalog.all.sortedBy { s ->
@@ -160,7 +161,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         val tiles = ordered
             .filter { it.id !in settings.hiddenSystems }
             .filter { settings.showEmptySystems || (countMap[it.id] ?: 0) > 0 }
-            .map { SystemTile(it, countMap[it.id] ?: 0, q.faces[it.id]) }
+            .map { SystemTile(it, countMap[it.id] ?: 0, q.faces[it.id], app.systemArt.file(it.id)?.absolutePath, artVersion) }
         DashboardState(
             systems = tiles,
             continuePlaying = recent.firstOrNull(),

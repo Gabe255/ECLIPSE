@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.eclipse.launcher.core.data.GameEntity
 import com.eclipse.launcher.core.design.Eclipse
@@ -124,5 +125,43 @@ fun WallpaperLayer(id: String, modifier: Modifier = Modifier): Boolean {
     val w = Wallpapers.builtIn.firstOrNull { it.id == id } ?: return false
     Box(modifier.fillMaxSize().background(Brush.verticalGradient(w.colors.reversed())))
     Box(modifier.fillMaxSize().background(Brush.radialGradient(listOf(w.colors.last().copy(alpha = 0.45f), Color.Transparent), radius = 1400f)))
+    return true
+}
+
+
+/**
+ * A system's picture: its own art (pack or the user's) when set, else the cover of a game from it, else its
+ * colour with its name. Used by every home style so systems look the same everywhere.
+ */
+@Composable
+fun SystemArtImage(tile: SystemTile, modifier: Modifier = Modifier, showName: Boolean = true, nameSize: androidx.compose.ui.unit.TextUnit = 16.sp) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Box(modifier.background(Brush.verticalGradient(listOf(tile.system.tint, androidx.compose.ui.graphics.lerp(tile.system.tint, Color.Black, 0.35f))))) {
+        val own = tile.art
+        val cover = tile.face?.coverPath ?: tile.face?.heroPath
+        when {
+            own != null -> AsyncImage(coil.request.ImageRequest.Builder(ctx).data(File(own)).memoryCacheKey("sys-${tile.system.id}-${tile.artVersion}").diskCacheKey("sys-${tile.system.id}-${tile.artVersion}").crossfade(true).build(),
+                tile.system.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            cover != null -> {
+                AsyncImage(File(cover), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+            }
+        }
+        // Pack art already shows the system's name; everything else gets it written on
+        if (showName && own == null) androidx.compose.material3.Text(tile.system.name, style = com.eclipse.launcher.core.design.CardTitle.copy(fontSize = nameSize, lineHeight = nameSize * 1.05f),
+            color = Color.White, maxLines = 3, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(10.dp))
+    }
+}
+
+/** Full-screen background for a focused system: its own art if set, else its game art. */
+@Composable
+fun SystemBackdrop(tile: SystemTile?, modifier: Modifier = Modifier): Boolean {
+    val own = tile?.art ?: return false
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val inMs = Eclipse.motion.ms(350); val outMs = Eclipse.motion.ms(250)
+    AnimatedContent(own to tile.artVersion, transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) }, label = "sysbd", modifier = modifier) { (path, v) ->
+        AsyncImage(coil.request.ImageRequest.Builder(ctx).data(File(path)).memoryCacheKey("sys-${tile.system.id}-$v").diskCacheKey("sys-${tile.system.id}-$v").build(),
+            null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
     return true
 }

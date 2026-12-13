@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.eclipse.launcher.core.apps.AppEntry
 import com.eclipse.launcher.core.apps.StreamCatalog
@@ -113,13 +114,13 @@ object EclipseOriginalDashboard : DashboardPreset {
             val focusedTile = state.systems.firstOrNull { it.system.id == focusedSystem }
             val featured = focusedTile?.face ?: state.featured
             val wall = state.settings.wallpaper
-            if (wall != "art" && WallpaperLayer(wall)) Unit
+            if (tab == 0 && SystemBackdrop(focusedTile, Modifier.fillMaxSize())) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to c.space.copy(alpha = 0.92f))))
+            } else if (wall != "art" && WallpaperLayer(wall)) Unit
             else if (tab == 0 && featured != null && (featured.heroPath != null || featured.coverPath != null)) HeroBackdrop(featured, c.space)
             else EclipseSky(Modifier.fillMaxWidth().fillMaxHeight(0.66f), tint = if (tab == 0) tint else null)
             Column(Modifier.fillMaxSize()) {
-                TopBar(tabs, tab, { tab = it }, trailing = {
-                    TopIcon("Watch", actions::openEntertainment); TopIcon("Search", actions::openSearch); TopIcon("Settings", actions::openSettings)
-                })
+                TopBar(tabs, tab, { tab = it }, trailing = {})
                 when (tab) {
                     0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile)
                     1 -> AppsTab(
@@ -129,10 +130,40 @@ object EclipseOriginalDashboard : DashboardPreset {
                     )
                     else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.")
                 }
+                Dock(listOf(
+                    DockItem("Search", "⌕", actions::openSearch),
+                    DockItem("Games", "◆", { tab = 0 }, tab == 0),
+                    DockItem("Watch", "▶", actions::openEntertainment),
+                    DockItem("Stream", "⇆", { tab = 1 }, tab == 1),
+                    DockItem("Apps", "▦", { tab = 2 }, tab == 2),
+                    DockItem("Settings", "⚙", actions::openSettings),
+                ))
                 HintBar(
                     left = if (tab == 0) listOf("A" to "Open", "X" to "Move system", "Y" to "Search") else listOf("A" to "Open"),
                     right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
                 )
+            }
+        }
+    }
+}
+
+private class DockItem(val label: String, val glyph: String, val onClick: () -> Unit, val active: Boolean = false)
+
+/** A small row of round shortcuts along the bottom, like a console's dock. The focused one shows its name. */
+@Composable
+private fun Dock(items: List<DockItem>) {
+    val c = Eclipse.colors
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (d in items) {
+                Tile(d.onClick, Modifier.height(44.dp), radius = 22.dp, gap = 2.dp, lift = 1.04f) { f ->
+                    Row(Modifier.background(if (d.active) c.accent.copy(alpha = 0.28f) else if (f) c.text.copy(alpha = 0.16f) else Color.Transparent)
+                        .padding(horizontal = if (f) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.glyph, style = MaterialTheme.typography.titleMedium, color = if (f || d.active) c.text else c.textDim)
+                        if (f) Text("  " + d.label, style = MaterialTheme.typography.labelLarge, color = c.text)
+                    }
+                }
             }
         }
     }
@@ -161,11 +192,6 @@ private fun HomeTab(state: DashboardState, actions: DashboardActions, focusedId:
         } else {
             Text("Systems", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(start = 40.dp, bottom = 6.dp))
             SystemsRow(state.systems, focusedId, onFocus, actions::openSystem, actions::reorderSystems)
-            val focused = state.systems.firstOrNull { it.system.id == focusedId } ?: state.systems.first()
-            Text(
-                "${focused.system.name}  ·  ${focused.gameCount} ${if (focused.gameCount == 1) "game" else "games"}  ·  ${focused.system.maker}, ${focused.system.year}",
-                style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 40.dp, top = 4.dp),
-            )
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -185,6 +211,11 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
         Column(Modifier.widthIn(max = 620.dp)) {
             val eyebrow: String; val title: String; val meta: String
             when {
+                tile != null -> {
+                    eyebrow = tile.system.maker.uppercase() + "  ·  " + tile.system.year
+                    title = tile.system.name
+                    meta = "${tile.gameCount} ${if (tile.gameCount == 1) "game" else "games"}"
+                }
                 g != null -> {
                     val sys = (SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()
                     eyebrow = when {
@@ -211,6 +242,7 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 when {
+                    tile != null -> ActionPill("Open", { actions.openSystem(tile.system.id) }, button = "A", primary = true)
                     g != null -> { ActionPill(if (g.lastPlayedAt != null) "Continue" else "Play", { actions.launchGame(g.uri) }, button = "A", primary = true); ActionPill("Details", { actions.openGame(g.uri) }) }
                     !state.hasSources -> ActionPill("Add game folder", actions::addGameFolder, button = "A", primary = true)
                     else -> {}
@@ -310,18 +342,7 @@ private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (
 /** A system card: flat system colour, short name big, full name and count small. No logos: original art only. */
 @Composable
 private fun SystemFace(t: SystemTile) {
-    val base = t.system.tint
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(base, lerp(base, Color.Black, 0.22f))))) {
-        val art = t.face?.heroPath ?: t.face?.coverPath
-        if (art != null) {
-            coil.compose.AsyncImage(java.io.File(art), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 10.dp, end = 12.dp)) {
-            Text(t.system.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${t.gameCount} ${if (t.gameCount == 1) "game" else "games"}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
-        }
-    }
+    SystemArtImage(t, Modifier.fillMaxSize(), nameSize = 17.sp)
 }
 
 @Composable

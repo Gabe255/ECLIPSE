@@ -213,7 +213,9 @@ class CoverArt(
             val repo = repos[g.systemId]
             if (repo != null && kind != Kind.LOGO) {
                 val idx = index(repo)
-                val name = if (idx != null) bestMatch(g, idx.boxes) else null
+                val folder0 = if (kind == Kind.COVER) "Named_Boxarts" else "Named_Snaps"
+                val name = if (idx != null) bestMatch(g, idx.boxes)
+                    else guesses(g).firstOrNull { exists("$RAW/$repo/master/$folder0/${enc(it)}.png") }
                 if (name != null) {
                     val folders = if (kind == Kind.COVER) listOf("Named_Boxarts") else listOf("Named_Snaps", "Named_Titles")
                     for (f in folders) {
@@ -309,9 +311,39 @@ class CoverArt(
             }
             box.writeText(treeOf("Named_Boxarts").joinToString("\n"))
             snap.writeText(treeOf("Named_Snaps").joinToString("\n"))
+        }.onFailure {
+            // GitHub's API allows 60 requests an hour per device. libretro's own thumbnail server lists the same files with no limit.
+            runCatching {
+                val names = listing(repo, "Named_Boxarts")
+                if (names.isNotEmpty()) {
+                    box.writeText(names.joinToString("\n"))
+                    snap.writeText(runCatching { listing(repo, "Named_Snaps") }.getOrDefault(emptyList()).joinToString("\n"))
+                }
+            }
         }
         if (!box.exists()) null
         else ArtIndex(box.readLines().filter { it.isNotBlank() }, if (snap.exists()) snap.readLines().toHashSet() else emptySet())
+    }
+
+    /** File names in one folder of libretro's thumbnail server (a plain directory listing). */
+    private fun listing(repo: String, folder: String): List<String> {
+        val system = repo.replace('_', ' ')
+        val html = get("https://thumbnails.libretro.com/${enc(system)}/$folder/")
+        return Regex("href=\"([^\"/?]+)\\.png\"").findAll(html).map { java.net.URLDecoder.decode(it.groupValues[1].replace("+", "%2B"), "UTF-8") }.toList()
+    }
+
+    /** True if a file exists, without downloading it. */
+    private fun exists(url: String): Boolean = runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "HEAD"; c.connectTimeout = 8_000; c.readTimeout = 8_000
+        c.setRequestProperty("User-Agent", "ECLIPSE-launcher")
+        try { c.responseCode == 200 } finally { c.disconnect() }
+    }.getOrDefault(false)
+
+    /** Likely libretro names for a game when there's no index: its file name, then its title with common regions. */
+    private fun guesses(g: GameEntity): List<String> {
+        val t = safeName(g.title)
+        return listOfNotNull(safeName(g.fileName.substringBeforeLast('.')), "$t (USA)", "$t (USA, Europe)", "$t (World)", "$t (Europe)", "$t (Japan)", t).distinct()
     }
 
     /** Downloads a PNG. libretro stores some entries as links to another file; those are followed once. */

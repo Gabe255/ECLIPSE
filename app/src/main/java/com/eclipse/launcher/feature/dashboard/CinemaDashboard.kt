@@ -109,7 +109,6 @@ object CinemaDashboard : DashboardPreset {
                         is HomeItem.System -> {
                             Text("${focused.tile.gameCount} games  |  ${focused.tile.system.maker}, ${focused.tile.system.year}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
                             Text(focused.tile.system.name, style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp), color = Color.White)
-                            focused.tile.face?.let { f -> Text("Last: ${f.title}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
                         }
                         is HomeItem.Shortcut -> Text(focused.label, style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp), color = Color.White)
                         null -> Text(if (state.hasSources) "No games yet" else "Add a game folder in Settings", style = MaterialTheme.typography.displayMedium, color = Color.White)
@@ -178,16 +177,7 @@ object CinemaDashboard : DashboardPreset {
 fun ItemFace(item: HomeItem, round: Boolean = false) {
     when (item) {
         is HomeItem.Game -> GameCover(item.game, SystemCatalog.byId(item.game.systemId), Modifier.fillMaxSize(), titleSize = 13.sp)
-        is HomeItem.System -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(item.tile.system.tint, androidx.compose.ui.graphics.lerp(item.tile.system.tint, Color.Black, 0.3f))))) {
-            val art = item.tile.face?.coverPath ?: item.tile.face?.heroPath
-            if (art != null) {
-                coil.compose.AsyncImage(java.io.File(art), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
-            }
-            Text(item.tile.system.name, style = com.eclipse.launcher.core.design.CardTitle.copy(fontSize = if (round) 13.sp else 16.sp, lineHeight = if (round) 14.sp else 17.sp), color = Color.White, maxLines = 3,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.align(if (art != null) Alignment.BottomCenter else Alignment.Center).padding(8.dp))
-        }
+        is HomeItem.System -> SystemArtImage(item.tile, Modifier.fillMaxSize(), nameSize = if (round) 12.sp else 15.sp)
         is HomeItem.Shortcut -> Box(Modifier.fillMaxSize().background(item.color), contentAlignment = Alignment.Center) {
             Icon(item.icon, item.label, tint = Color.White, modifier = Modifier.size(34.dp))
         }

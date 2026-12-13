@@ -26,7 +26,8 @@ data class DashboardState(
 )
 
 @Immutable
-data class SystemTile(val system: GameSystem, val gameCount: Int, val face: GameEntity? = null)
+/** [art] is the system's own picture (wallpaper pack or the user's), [artVersion] changes when it's replaced. */
+data class SystemTile(val system: GameSystem, val gameCount: Int, val face: GameEntity? = null, val art: String? = null, val artVersion: Int = 0)
 
 /** What a dashboard can ask the app to do. Same actions for every preset. */
 interface DashboardActions {

@@ -14,6 +14,7 @@ class EclipseApp : Application() {
     val library by lazy { LibraryRepository(this, db) }
     val emulators by lazy { com.eclipse.launcher.core.launch.EmulatorCatalog(this) }
     val launcher by lazy { GameLauncher(this, emulators) }
+    val systemArt by lazy { com.eclipse.launcher.core.art.SystemArt(this) }
     val secrets by lazy { com.eclipse.launcher.core.settings.Secrets(this) }
     val art by lazy { com.eclipse.launcher.core.art.CoverArt(this, db, secrets, { dataFolder() }, { settings.settings.first().let { s -> s.artSources.filter { it !in s.artSourcesOff } } }) }
 

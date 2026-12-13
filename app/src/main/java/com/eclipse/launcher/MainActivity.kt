@@ -259,7 +259,11 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                     com.eclipse.launcher.feature.dashboard.Wallpapers.file(ctx).writeBytes(bytes)
                     vm.updateSettings { st -> st.copy(wallpaper = "custom") }
                 }
-            }) }
+            }, onSystemArt = { nav.navigate("systemart") }) }
+        }
+        composable("systemart") {
+            val d by vm.dashboard.collectAsState()
+            com.eclipse.launcher.feature.settings.SystemArtScreen(d?.systems ?: emptyList(), { cb -> pickers.image(cb) }, { nav.popBackStack() })
         }
     }
 }

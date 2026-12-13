@@ -420,7 +420,7 @@ fun SteamGridKey(has: Boolean, onSave: (String?) -> Unit) {
 /** Theme Studio: dashboard preset, accent and appearance, with a live preview of the current look. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit, onBack: () -> Unit, onPickWallpaper: () -> Unit = {}) {
+fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit, onBack: () -> Unit, onPickWallpaper: () -> Unit = {}, onSystemArt: () -> Unit = {}) {
     val c = Eclipse.colors
     CosmicBackground {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 28.dp)) {
@@ -446,6 +446,16 @@ fun ThemeStudioScreen(settings: EclipseSettings, onChange: ((EclipseSettings) ->
                     }
                 }
                 Text("More dashboard styles are on the way. Switching never changes your games or settings.", style = MaterialTheme.typography.bodyMedium, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
+            }
+            item {
+                Eyebrow("System art")
+                Spacer(Modifier.height(8.dp))
+                FocusCard(onClick = onSystemArt, modifier = Modifier.size(width = 440.dp, height = 96.dp), background = c.surface) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Change system art", style = MaterialTheme.typography.titleMedium, color = c.text)
+                        Text("Pick an art pack for every system at once, or use your own picture for one.", style = MaterialTheme.typography.bodyMedium, color = c.textDim, maxLines = 2)
+                    }
+                }
             }
             item {
                 Eyebrow("Wallpaper")

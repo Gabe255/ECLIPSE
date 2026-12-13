@@ -69,9 +69,7 @@ object SimpleDashboard : DashboardPreset {
                     state.systems.take(4).forEach { t ->
                         Tile({ actions.openSystem(t.system.id) }, Modifier.padding(end = 6.dp).size(46.dp), radius = 20.dp, gap = 2.dp, lift = 1.06f, ring = teal, ringWidth = 3.dp) {
                             Box(Modifier.fillMaxSize().background(t.system.tint), contentAlignment = Alignment.Center) {
-                                val art = t.face?.coverPath
-                                if (art != null) coil.compose.AsyncImage(java.io.File(art), t.system.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                else Text(t.system.name.take(1), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                SystemArtImage(t, Modifier.fillMaxSize(), showName = false)
                             }
                         }
                     }
