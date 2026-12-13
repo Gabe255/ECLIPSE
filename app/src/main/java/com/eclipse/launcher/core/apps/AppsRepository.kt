@@ -90,13 +90,25 @@ class AppsRepository(private val context: Context) {
     }
 
     /** Installed Android games (apps that mark themselves as games), for the Android system. */
-    fun games(all: List<AppEntry> = launchable(), exclude: Set<String> = emptySet()): List<AppEntry> = all.filter { a -> a.packageName !in exclude && !looksLikeTool(a) }.filter { a ->
-        runCatching {
-            val info = pm.getApplicationInfo(a.packageName, 0)
-            @Suppress("DEPRECATION")
-            info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
-        }.getOrDefault(false)
-    }
+    /**
+     * Android games: apps Android marks as games (minus emulators and tools), plus any app the user added
+     * (ports and games that don't mark themselves), minus any the user removed. Like ES-DE's game importer.
+     */
+    fun games(all: List<AppEntry> = launchable(), exclude: Set<String> = emptySet(), added: Set<String> = emptySet(), removed: Set<String> = emptySet()): List<AppEntry> =
+        all.filter { a ->
+            when {
+                a.packageName in removed -> false
+                a.packageName in added -> true
+                a.packageName in exclude || looksLikeTool(a) -> false
+                else -> isMarkedGame(a.packageName)
+            }
+        }
+
+    fun isMarkedGame(pkg: String): Boolean = runCatching {
+        val info = pm.getApplicationInfo(pkg, 0)
+        @Suppress("DEPRECATION")
+        info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
+    }.getOrDefault(false)
 
     /**
      * Installed watching/listening apps: known packages, then anything Android marks as video, audio or image/video
@@ -122,8 +134,17 @@ class AppsRepository(private val context: Context) {
     private fun looksLikeTool(a: AppEntry): Boolean {
         val l = a.label.lowercase(); val p = a.packageName.lowercase()
         return listOf("emulator", "retroarch", "launcher", "frontend", "controller", "mapper", "keymapper", "remote", "stream", "store", "daijisho", "es-de", "cocoon", "beacon", "pegasus", "obtainium", "firmware", "bios")
-            .any { it in l || p.contains(it.replace("-", "")) }
+            .any { it in l || p.contains(it.replace("-", "")) } ||
+            EMULATOR_WORDS.any { w -> Regex("\\b${Regex.escape(w)}\\b").containsMatchIn(l) || p.contains(w.replace(" ", "")) }
     }
+
+    /** Emulator names, for emulator forks and builds that aren't in any database yet. */
+    private val EMULATOR_WORDS = listOf(
+        "dolphin", "ppsspp", "duckstation", "aethersx2", "nethersx2", "armsx2", "armsx3", "citra", "azahar", "lime3ds", "drastic",
+        "melonds", "yuzu", "citron", "sudachi", "suyu", "strato", "kenjinx", "ryujinx", "vita3k", "cemu", "flycast", "redream",
+        "mupen64", "m64plus", "fbneo", "snes9x", "mgba", "dosbox", "winlator", "mobox", "xemu", "ax360e", "aps3e", "rpcsx",
+        "scummvm", "emucore", "bachata", "omnidroid", "lemuroid", "my boy", "pizza boy", "nostalgia.nes", "eden emulator", "eden duo",
+    )
 
     fun launch(packageName: String): Boolean {
         val intent = pm.getLaunchIntentForPackage(packageName) ?: return false

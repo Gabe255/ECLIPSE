@@ -25,6 +25,9 @@ data class EclipseSettings(
     /** Where art and game info come from, in priority order: each source fills only what the ones before it missed. */
     val artSources: List<String> = ART_SOURCES,
     val artSourcesOff: Set<String> = emptySet(),
+    /** Apps the user put in or took out of the Android system (ports, games that don't mark themselves). */
+    val androidAdded: Set<String> = emptySet(),
+    val androidRemoved: Set<String> = emptySet(),
     val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
@@ -65,6 +68,8 @@ class SettingsStore(private val context: Context) {
         private val WALL = stringPreferencesKey("wallpaper")
         private val SOURCES = stringPreferencesKey("art_sources")
         private val SOURCES_OFF = stringPreferencesKey("art_sources_off")
+        private val APP_ADD = stringPreferencesKey("android_added")
+        private val APP_DEL = stringPreferencesKey("android_removed")
     }
 
     private fun read(p: Preferences) = EclipseSettings(
@@ -80,6 +85,8 @@ class SettingsStore(private val context: Context) {
         wallpaper = p[WALL] ?: "art",
         artSources = p[SOURCES]?.split(',')?.filter { it in ART_SOURCES }?.let { it + ART_SOURCES.filter { s -> s !in it } } ?: ART_SOURCES,
         artSourcesOff = p[SOURCES_OFF]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+        androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+        androidRemoved = p[APP_DEL]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -111,6 +118,8 @@ class SettingsStore(private val context: Context) {
             p[WALL] = next.wallpaper
             p[SOURCES] = next.artSources.joinToString(",")
             p[SOURCES_OFF] = next.artSourcesOff.joinToString(",")
+            p[APP_ADD] = next.androidAdded.joinToString(",")
+            p[APP_DEL] = next.androidRemoved.joinToString(",")
             p[SCHEMA] = VERSION
         }
     }

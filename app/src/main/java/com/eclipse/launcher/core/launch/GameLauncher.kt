@@ -34,18 +34,28 @@ sealed interface LaunchResult {
 
 class EmulatorCatalog(private val context: Context) {
     val commands: List<LaunchCommand> by lazy {
-        context.assets.open("emulators/commands.tsv").bufferedReader().useLines { lines ->
-            lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { line ->
-                val p = line.split('\t')
-                if (p.size < 4) null else LaunchCommand(p[0], p[1], p[2].split(','), p[3])
-            }.toList()
+        // ES-DE's table first (its recommended order), then Daijishō's players for emulators ES-DE doesn't cover
+        listOf("emulators/commands.tsv", "emulators/daijisho.tsv").flatMap { file ->
+            runCatching {
+                context.assets.open(file).bufferedReader().useLines { lines ->
+                    lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { line ->
+                        val p = line.split('\t')
+                        if (p.size < 4) null else LaunchCommand(p[0], p[1], p[2].split(','), p[3])
+                    }.toList()
+                }
+            }.getOrDefault(emptyList())
         }
     }
 
     private val installedPackages = HashMap<String, Boolean>()
 
     /** Every package ECLIPSE knows as an emulator (from the launch commands), so they're never listed as Android games. */
-    fun knownPackages(): Set<String> = commands.flatMap { c -> c.components.map { it.substringBefore('/') } }.toSet()
+    fun knownPackages(): Set<String> = commands.flatMap { c -> c.components.map { it.substringBefore('/') } }.toSet() + allEmulatorPackages
+
+    /** Every emulator app Daijishō's database knows, including systems ECLIPSE doesn't list yet. */
+    private val allEmulatorPackages: Set<String> by lazy {
+        runCatching { context.assets.open("emulators/packages.txt").bufferedReader().readLines().filter { it.isNotBlank() && !it.startsWith("#") }.toSet() }.getOrDefault(emptySet())
+    }
 
     fun forget() = synchronized(installedPackages) { installedPackages.clear() }
 
@@ -99,8 +109,14 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
         val intent = Intent().setComponent(emulator.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         var grants = false
+        var type: String? = null
         fun value(raw: String): String {
             var v = raw.trim().removeSurrounding("\"")
+            if (v.contains("%INJECT%")) {
+                // The game file holds the value itself (PS4: the game id inside a small .ps4 file)
+                val inner = runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(256).toByteArray()).trim() } }.getOrNull()
+                v = v.replace("%INJECT%", inner?.takeIf { it.isNotEmpty() } ?: game.fileName.substringBeforeLast('.'))
+            }
             if (v.contains("%ROMSAF%") || v.contains("%ROMPROVIDER%")) grants = true
             v = v.replace("%ROMSAF%", game.uri).replace("%ROMPROVIDER%", game.uri)
             if (v.contains("%ROM%") || v.contains("%ROMPATHRAW%") || v.contains("%GAMEDIRRAW%")) {
@@ -119,12 +135,16 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
                 token == "%ACTIVITY_NO_HISTORY%" -> intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
                 key == "%ACTION%" -> intent.action = raw
                 key == "%CATEGORY%" -> intent.addCategory(raw)
+                key == "%TYPE%" -> type = raw
                 key == "%DATA%" -> intent.data = Uri.parse(value(raw))
                 key.startsWith("%EXTRABOOL_") -> intent.putExtra(key.removePrefix("%EXTRABOOL_").removeSuffix("%"), value(raw) == "true")
+                key.startsWith("%EXTRAINT_") -> raw.toIntOrNull()?.let { intent.putExtra(key.removePrefix("%EXTRAINT_").removeSuffix("%"), it) }
                 key.startsWith("%EXTRAARRAY_") -> intent.putExtra(key.removePrefix("%EXTRAARRAY_").removeSuffix("%"), value(raw).split(',').toTypedArray())
                 key.startsWith("%EXTRA_") -> intent.putExtra(key.removePrefix("%EXTRA_").removeSuffix("%"), value(raw))
             }
         }
+        // setType alone would clear the data, so both are set together
+        type?.let { intent.setDataAndType(intent.data, it) }
         if (grants) {
             intent.clipData = ClipData.newRawUri(game.title, uri)
             runCatching { context.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }

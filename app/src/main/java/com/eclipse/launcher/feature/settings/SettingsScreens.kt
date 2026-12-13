@@ -73,6 +73,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
     emulatorRows: List<EmulatorRow> = emptyList(),
     artData: ArtDataUi? = null,
+    androidApps: List<com.eclipse.launcher.core.apps.AppEntry> = emptyList(),
+    androidGames: Set<String> = emptySet(),
+    onAndroidGame: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var section by remember { mutableStateOf(Section.APPEARANCE) }
     val c = Eclipse.colors
@@ -142,6 +145,17 @@ fun SettingsScreen(
                             }
                         }
                         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { EclipseButton("Add game folder", onAddFolder, primary = true); EclipseButton("Rescan", onRescan) } }
+                        item {
+                            Text("Android games and ports", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.padding(start = 18.dp, top = 22.dp))
+                            Text("ECLIPSE adds apps that Android marks as games and leaves out emulators. Ports and games that don't mark themselves: turn them on here. A: in or out.",
+                                style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 4.dp))
+                        }
+                        items(androidApps.sortedWith(compareByDescending<com.eclipse.launcher.core.apps.AppEntry> { it.packageName in androidGames }.thenBy { it.label.lowercase() }), key = { "app-" + it.packageName }) { a ->
+                            val on = a.packageName in androidGames
+                            SettingRow(a.label, a.packageName, onClick = { onAndroidGame(a.packageName, !on) }) {
+                                Text(if (on) "Game" else "Not a game", style = MaterialTheme.typography.titleSmall, color = if (on) c.accent else c.textFaint)
+                            }
+                        }
                     }
                     Section.ART -> if (artData != null) {
                         item { Text("Sources, in order", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.padding(start = 18.dp)) }

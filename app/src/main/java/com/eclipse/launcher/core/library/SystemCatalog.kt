@@ -58,6 +58,8 @@ object SystemCatalog {
         sys("lynx", "Atari Lynx", "LYNX", "Atari", 1989, 0xFFB58A5A, "lnx,lyx,zip,7z", "lynx,atarilynx"),
         sys("ngp", "Neo Geo Pocket", "NGP", "SNK", 1998, 0xFF5F8FB8, "ngp,ngc,ngpc,zip,7z", "ngp,ngpc,neogeopocket"),
         sys("ws", "WonderSwan", "WS", "Bandai", 1999, 0xFF8FB85F, "ws,wsc,pc2,zip,7z", "ws,wsc,wonderswan"),
+        sys("ps4", "PlayStation 4", "PS4", "Sony", 2013, 0xFF2E4C9E, "ps4", "ps4,playstation4"),
+        sys("ports", "Ports", "PORTS", "Various", 1990, 0xFFE0A030, "port", "ports"),
         sys("dos", "DOS", "DOS", "PC", 1981, 0xFF7A8A99, "dosz,zip", "dos,pc"),
         sys("android", "Android", "APP", "Google", 2008, 0xFF5BB974, "", ""),
     )

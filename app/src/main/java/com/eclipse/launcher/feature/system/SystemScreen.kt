@@ -301,11 +301,12 @@ private fun GameMenu(
                         MenuItem(if (game.favorite) "Remove from favorites" else "Add to favorites", onFavorite)
                         if (emulators.size > 1) MenuItem("Launch with…", { page = 1 })
                         if (emulators.isNotEmpty()) MenuItem("Always open with…", { page = 2 })
-                        if (!game.uri.startsWith("app:")) MenuItem("Change artwork", onChangeArt)
+                        MenuItem("Change artwork", onChangeArt)
                         MenuItem("Look for art again", onRefreshArt)
                         MenuItem("Details", onDetails)
                         MenuItem("Hide this game", onHide)
                     }
+                    if (app) MenuItem("Not a game (take out of Android)", onHide)
                     MenuItem("Close", onClose)
                 }
                 1 -> emulators.forEachIndexed { i, e -> MenuItem(e.name, { onLaunchWith(e.id) }, if (i == 0) Modifier.focusRequester(first) else Modifier) }

@@ -46,7 +46,8 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
             val all = app.apps.launchable()
             val streaming = app.apps.streaming(all)
             val emulatorPkgs = app.emulators.knownPackages()
-            appLists.value = AppLists(all, streaming, app.apps.games(all, emulatorPkgs + streaming.map { it.packageName }), app.apps.media(all))
+            val st = app.settings.settings.first()
+            appLists.value = AppLists(all, streaming, app.apps.games(all, emulatorPkgs + streaming.map { it.packageName }, st.androidAdded, st.androidRemoved), app.apps.media(all))
         }
     }
 
@@ -54,6 +55,16 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     val artService get() = app.art
     val coverCount = games.withCoverCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val hiddenGames = games.hiddenGames()
+
+    /** Puts an app in or takes it out of the Android system. */
+    fun setAndroidGame(pkg: String, game: Boolean) = viewModelScope.launch {
+        app.settings.update { st -> if (game) st.copy(androidAdded = st.androidAdded + pkg, androidRemoved = st.androidRemoved - pkg)
+            else st.copy(androidRemoved = st.androidRemoved + pkg, androidAdded = st.androidAdded - pkg) }
+        refreshApps()
+    }
+    /** Every launchable app with whether it's currently in the Android system, for Settings → Library. */
+    val appPicker = appLists.map { l -> l.all.filter { it.packageName != app.packageName } to l.games.map { it.packageName }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<AppEntry>() to emptySet())
 
     init {
         refreshApps()

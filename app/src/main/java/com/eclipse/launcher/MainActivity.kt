@@ -181,7 +181,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             SystemScreen(sys, games, onPlay = vm::launch, onDetails = { dash.openGame(it.uri) },
                 onFavorite = { g, fav -> vm.setFavorite(g.uri, fav) }, onBack = { nav.popBackStack() },
                 intro = vm.settings.value?.let { it.systemIntros && !it.reducedMotion } ?: false,
-                onHide = { if (!it.uri.startsWith("app:")) vm.setHidden(it.uri, true) },
+                onHide = { if (it.uri.startsWith("app:")) vm.setAndroidGame(it.fileName, false) else vm.setHidden(it.uri, true) },
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
                 onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") })
@@ -247,7 +247,9 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 screenScraperUser = vm.screenScraperUser.collectAsState().value,
                 onScreenScraperLogin = vm::setScreenScraperLogin,
             )
-            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi) }
+            val picker by vm.appPicker.collectAsState()
+            s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi,
+                androidApps = picker.first, androidGames = picker.second, onAndroidGame = vm::setAndroidGame) }
         }
         composable("themes") {
             val s by vm.settings.collectAsState()

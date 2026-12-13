@@ -1,0 +1,88 @@
+# Derived from Daijishō's player database (github.com/TapiocaFox/Daijishou), MIT licence. Columns: system, label, components, arguments
+ps4	BachataS4 (Standalone)	com.bachatas4.android/.DirectLaunchActivity,com.bachatas4.android.github/com.bachatas4.android.DirectLaunchActivity	%EXTRA_game_id%=%INJECT%
+atari2600	Com.androidemu.atari (Standalone)	com.androidemu.atari/.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+atari2600	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=atari2600
+lynx	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=lynx
+dos	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=dos
+xbox360	X360 Mobile (Old) (Standalone)	emu.x360.mobile/.X360MobileGameLaunchActivity	%DATA%=%ROMSAF%
+ngp	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=ngp
+3ds	Borked 3DS (Standalone)	io.github.borked3ds.android/.activities.EmulationActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+3ds	Lemonade Alpha (Standalone)	org.gamerytb.lemonade.canary/org.citra.citra_emu.activities.EmulationActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+3ds	Azahar RF (Standalone)	io.github.rfandango.azahar/org.citra.citra_emu.activities.EmulationActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+3ds	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=3ds
+n64	Paulscode.android.mupen64plusae (Standalone)	paulscode.android.mupen64plusae/.MainActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+n64	Mupen64 Plus AE Turnip (Standalone)	org.mupen64plusae.turnip.pwnedbygary/paulscode.android.mupen64plusae.SplashActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+n64	Gopher64 (Standalone)	io.github.gopher64.gopher64/.SlintActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+n64	Joey64 (Standalone)	com.joeysretro.joey64/.MainActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+n64	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=n64
+nds	MelonDS Dev (Dual Screen Fork) (Standalone)	me.magnum.melonds.dev/me.magnum.melonds.ui.emulator.EmulatorActivity	%ACTION%=me.magnum.melonds.dev.LAUNCH_ROM %EXTRA_uri%=%ROMSAF%
+nds	WideMelon android (Standalone)	io.github.pruefsumme.widemelon/me.magnum.melonds.ui.emulator.EmulatorActivity	%ACTION%=me.magnum.melonds.dev.LAUNCH_ROM %EXTRA_uri%=%ROMSAF%
+nds	Pizza Boy Double Slice (Standalone)	com.pizzaemulators.pbds/.MainActivity	%EXTRA_rom_uri%=%ROMSAF% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+nds	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=nds
+nes	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=nes
+gb	Com.fastemulator.gbcfree (Standalone)	com.fastemulator.gbcfree/.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+gb	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=gb
+gba	Com.fastemulator.gbafree (Standalone)	com.fastemulator.gbafree/com.fastemulator.gba.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+gba	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=gba
+gbc	Com.fastemulator.gbcfree (Standalone)	com.fastemulator.gbcfree/.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+gbc	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=gbc
+gc	Dolphin handheld (Standalone)	org.dolphinemu.handheld/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROMSAF%
+gc	Dolphin org.mm.j fork (Standalone)	org.mm.j/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+gc	Dolphin mmjr3 (Standalone)	org.dolphinemu.mmjr3/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROMSAF%
+gc	Dolphin Ishiiruka (Standalone)	org.dolphin.ishiirukadark/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+gc	Dolphin (Primehack) (Standalone)	org.dolphinemu.primehack/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+gc	Dolphin (Primehack - Shiiion) (Standalone)	org.shiiion.primehack/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+gc	Dolphin (Debug Build) (Standalone)	org.dolphinemu.dolphinemu.debug/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+gc	DolphinCS (Standalone)	com.joeyos.dolphinemu/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+gc	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=gamecube
+snes	SuperZSNES (Standalone)	com.zsnes.superzsnes/com.unity3d.player.UnityPlayerActivity	%DATA%=%ROMSAF%
+snes	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=snes
+switch	Strato (Official) (Standalone)	org.stratoemu.strato/org.stratoemu.strato.EmulationActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+switch	eden (Nightly) (Standalone)	dev.eden.eden_nightly/org.yuzu.yuzu_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Eden Duo (Standalone)	dev.igawa6.edenduo/org.yuzu.yuzu_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Eden Duo (dev) (Standalone)	dev.igawa6.edenduo.dev/org.yuzu.yuzu_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Lemon (Standalone)	dev.lemon.lemon_emulator/dev.lemon.lemon_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Lemon (lite) (Standalone)	dev.lemon.lemon_emulator.lite/dev.lemon.lemon_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Yuzu (Standalone)	org.yuzu.yuzu_emu/org.yuzu.yuzu_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Yuzu (early access) (Standalone)	org.yuzu.yuzu_emu.ea/org.yuzu.yuzu_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Suyu (Standalone)	dev.suyu.suyu_emu.relWithDebInfo/dev.suyu.suyu_emu.activities.EmulationActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+switch	Sudachi (Mainline) (Standalone)	org.sudachi.sudachi_emu/org.sudachi.sudachi_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Sudachi (Early Access) (Standalone)	org.sudachi.sudachi_emu.ea/org.sudachi.sudachi_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Citron (Standalone)	org.citron.citron_emu/org.citron.citron_emu.activities.EmulationActivity	%ACTION%=android.nfc.action.TECH_DISCOVERED %DATA%=%ROMSAF%
+switch	Benji-SC (Standalone)	org.benjisc.android/org.kenjinx.android.MainActivity	%ACTION%=org.kenjinx.android.LAUNCH_GAME %EXTRA_bootPath%=%ROMSAF%
+switch	Peanuts Native (Standalone)	dev.nxnative.android.peanuts/.Launch	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+wii	Dolphin handheld (Standalone)	org.dolphinemu.handheld/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROMSAF%
+wii	Dolphin org.mm.j fork (Standalone)	org.mm.j/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+wii	Dolphin mmjr3 (Standalone)	org.dolphinemu.mmjr3/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROMSAF%
+wii	Dolphin Ishiiruka (Standalone)	org.dolphin.ishiirukadark/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.VIEW %EXTRA_AutoStartFile%=%ROM%
+wii	Dolphin (Debug Build) (Standalone)	org.dolphinemu.dolphinemu.debug/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+wii	Dolphin (Primehack) (Standalone)	org.dolphinemu.primehack/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+wii	Dolphin (Primehack - Shiiion) (Standalone)	org.shiiion.primehack/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+wii	DolphinCS (Standalone)	com.joeyos.dolphinemu/org.dolphinemu.dolphinemu.ui.main.MainActivity	%ACTION%=android.intent.action.MAIN %EXTRA_AutoStartFile%=%ROMSAF%
+wii	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=wii
+ports	Starboard (Standalone)	org.force9.starboard/.ui.game.GameActivity	%EXTRA_port_file%=%ROM%
+segacd	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=segacd
+dreamcast	Reicast (Standalone)	com.reicast.emulator/.MainActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+dreamcast	Hollycast (Standalone)	com.hollycast.emu/com.hollycast.emulator.MainActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%
+dreamcast	EmuCoreH (Standalone)	com.sbro.emucoreh/.MainActivity	%ACTION%=com.sbro.emucoreh.extra.GAME_PATH %DATA%=%ROMSAF%
+dreamcast	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=dreamcast
+gg	Com.androidemu.gg (Standalone)	com.androidemu.gg/.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+gg	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=gg
+genesis	Com.androidemu.gens (Standalone)	com.androidemu.gens/.EmulatorActivity	%ACTION%=android.intent.action.VIEW %DATA%=%ROM%
+genesis	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=genesis
+sms	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=sms
+saturn	YabaSanshiro Pro (Standalone)	org.uoyabause.android.pro/org.uoyabause.android.Yabause	%ACTION%=android.intent.action.VIEW %EXTRA_org.uoyabause.android.FileNameEx%=%ROM% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %ACTIVITY_NO_HISTORY%
+saturn	YabaSanshiro (Standalone)	org.uoyabause.android/org.uoyabause.android.Yabause	%ACTION%=android.intent.action.VIEW %EXTRA_org.uoyabause.android.FileNameEx%=%ROM% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %ACTIVITY_NO_HISTORY%
+psp	PPSSPP Legacy (Standalone)	org.ppsspp.ppsspplegacy/org.ppsspp.ppsspp.PpssppActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %ACTIVITY_NO_HISTORY%
+psp	EmuCoreA (Standalone)	com.sbro.emucorea/.MainActivity	%ACTION%=com.sbro.emucorea.extra.GAME_PATH %DATA%=%ROMSAF%
+psp	PPSSPP Duo (Standalone)	org.ppsspp.ppssppduo/org.ppsspp.ppsspp.PpssppActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %ACTIVITY_NO_HISTORY%
+psp	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=psp
+psvita	Vita3k (Standalone)	org.vita3k.emulator/org.vita3k.emulator.Emulator	%EXTRAARRAY_AppStartParameters%=-r,{tags.vita_game_id}
+psvita	Vita3k Zx (Standalone)	org.vita3k.emulator.ikhoeyZX/org.vita3k.emulator.Emulator	%EXTRAARRAY_AppStartParameters%=-r,{tags.vita_game_id}
+psvita	Vita3k+ (Standalone)	org.vita3kplus.emulator/org.vita3k.emulator.Emulator	%EXTRAARRAY_AppStartParameters%=-r,{tags.vita_game_id}
+psx	EmuCoreR (Standalone)	com.sbro.emucorer/.MainActivity	%ACTION%=com.sbro.emucorer.action.LAUNCH_GAME %DATA%=%ROMSAF%
+psx	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=psx
+ps2	Aethersx2 Turnip (Standalone)	xyz.aethersx2.custom/.EmulationActivity	%ACTION%=android.intent.action.MAIN %EXTRA_bootPath%=%ROMSAF% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP%
+ps2	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=ps2
+pce	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=pc_engine
+ws	Omnidroid (Standalone)	com.omnidroid/com.omnidroid.app.shared.game.ExternalGameLauncherActivity	%ACTION%=android.intent.action.VIEW %CATEGORY%=android.intent.category.DEFAULT %DATA%=%ROMSAF% %TYPE%=application/octet-stream %EXTRA_SYSTEM%=ws
