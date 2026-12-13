@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
 import com.eclipse.launcher.core.data.GameEntity
 import com.eclipse.launcher.core.design.ActionPill
@@ -98,6 +101,8 @@ fun SystemScreen(
     var introShowing by rememberSaveable { mutableStateOf(intro) }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(env == Environment.BRIGHT) }
+    /** Grid tile width: L3 and pinching change it. */
+    var tileDp by rememberSaveable { mutableStateOf(150) }
     var focusedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(Sort.AZ) }
     var menuFor by remember { mutableStateOf<GameEntity?>(null) }
@@ -122,10 +127,15 @@ fun SystemScreen(
             when (it) {
                 UiAction.PAGE_LEFT -> filter = Filter.entries[(filter.ordinal + Filter.entries.size - 1) % Filter.entries.size]
                 UiAction.PAGE_RIGHT -> filter = Filter.entries[(filter.ordinal + 1) % Filter.entries.size]
-                UiAction.SWAP_LAYOUT -> grid = !grid
+                // L3 changes rows: one row → grid → smaller grid → one row
+                UiAction.SWAP_LAYOUT -> when {
+                    !grid -> { grid = true; tileDp = 150 }
+                    tileDp > 115 -> tileDp = 110
+                    else -> { grid = false; tileDp = 150 }
+                }
                 UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
                 UiAction.OPTIONS -> if (menuFor == null) menuFor = current
-                UiAction.SEARCH -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
+                UiAction.FAVORITE -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
                 else -> {}
             }
         }
@@ -144,14 +154,25 @@ fun SystemScreen(
                 if (shown.isEmpty()) {
                     EmptyFilter(filter, Modifier.weight(1f))
                 } else if (grid) {
-                    GameGrid(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay, Modifier.weight(1f))
+                    GameGrid(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay,
+                        Modifier.weight(1f).pointerInput(Unit) {
+                            // Pinch to zoom the grid
+                            awaitEachGesture {
+                                var zoom = 1f
+                                do {
+                                    val ev = awaitPointerEvent()
+                                    if (ev.changes.size >= 2) zoom *= ev.calculateZoom()
+                                } while (ev.changes.any { it.pressed })
+                                if (zoom > 1.15f) tileDp = (tileDp + 40).coerceAtMost(230) else if (zoom < 0.87f) tileDp = (tileDp - 40).coerceAtLeast(100)
+                            }
+                        }, tileDp)
                 } else {
                     Info(focused!!, system, onPlay, onDetails, onFavorite, Modifier.weight(1f).padding(start = 40.dp, top = 34.dp, end = 40.dp))
                     CoverRow(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
-                    left = listOf("A" to "Play", "B" to "Back", "X" to "Options", "Y" to "Favorite"),
-                    right = listOf("L1 R1" to "Filter", "SELECT" to "Sort: ${sort.label}", "R3" to if (grid) "Row" else "Grid"),
+                    left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
+                    right = listOf("LB" to "Filter", "SELECT" to "Sort: ${sort.label}", "L3" to "Rows"),
                 )
             }
             menuFor?.let { g ->
@@ -235,13 +256,13 @@ private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Any, f
 }
 
 @Composable
-private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Any, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit, modifier: Modifier) {
+private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Any, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit, modifier: Modifier, tileDp: Int = 150) {
     val c = Eclipse.colors
     val first = remember(filter) { FocusRequester() }
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)
     LaunchedEffect(filter, games.isNotEmpty()) { runCatching { first.requestFocus() } }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), modifier.fillMaxWidth().keepFocus(),
+        GridCells.Adaptive(tileDp.dp), modifier.fillMaxWidth().keepFocus(),
         contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 20.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(start),

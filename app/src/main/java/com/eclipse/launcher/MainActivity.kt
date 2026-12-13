@@ -135,9 +135,6 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Gamepad buttons become the keys Compose understands; shortcut buttons become [UiAction]s. */
-    private var l3 = false
-    private var r3 = false
-    private var comboUsed = false
 
     override fun onDestroy() {
         getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(displayListener)
@@ -145,19 +142,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
-            val down = event.action == KeyEvent.ACTION_DOWN
-            if (event.repeatCount > 0) return true
-            if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) l3 = down else r3 = down
-            if (down && l3 && r3) {
-                comboUsed = true
-                app.dual.swap(this, display?.displayId ?: android.view.Display.DEFAULT_DISPLAY)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
-            } else if (!down) {
-                if (!comboUsed) actions.tryEmit(UiAction.SWAP_LAYOUT)
-                if (!l3 && !r3) comboUsed = false
-            }
-            return true
-        }
         val confirm = if (InputMap.swapConfirmBack) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         // Confirm button: a tap opens, holding it opens the options menu (like a long-press on the screen)
         if (event.keyCode == confirm) {
@@ -182,8 +166,13 @@ class MainActivity : ComponentActivity() {
         InputMap.translate(event.keyCode)?.let { mapped ->
             return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, mapped, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            InputMap.action(event.keyCode)?.let { actions.tryEmit(it); return true }
+        // Shortcut buttons: the focused item gets the first say (pin an app, reset art…); if it doesn't take the
+        // button, it becomes a screen-wide action (item menu, swap screens, tabs…).
+        val action = InputMap.action(event.keyCode)
+        if (action != null) {
+            if (super.dispatchKeyEvent(event)) return true
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) actions.tryEmit(action)
+            return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -252,6 +241,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
     val message by vm.message.collectAsState()
+    var statusOpen by remember { mutableStateOf(false) }
     // The second screen asks for things here; bring ECLIPSE forward (over a game, if one is running) and go there.
     val dual = (context.applicationContext as EclipseApp).dual
     LaunchedEffect(Unit) {
@@ -297,8 +287,13 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val here = nav.currentDestination?.route
             when (a) {
                 UiAction.MENU -> if (here != "settings") nav.navigate("settings")
-                // On a system page Y marks the focused game as a favourite instead
-                UiAction.SEARCH -> if (here != "search" && here != "system/{id}") nav.navigate("search")
+                UiAction.SEARCH -> if (here != "search") nav.navigate("search")
+                // X swaps the two screens on two-screen devices
+                UiAction.SWAP_SCREENS -> (context as? android.app.Activity)?.let { act ->
+                    dual.swap(act, dual.displayIdOf(act))?.let { vm.message.value = it }
+                }
+                // RB on Home: the status panel
+                UiAction.FAVORITE -> if (here == "home") statusOpen = !statusOpen
                 else -> {}
             }
         }
@@ -417,7 +412,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 second = dual.secondary()?.let(dual::describe),
                 hubShowing = dual.hubShowing.collectAsState().value,
                 onOpen = { dual.openHub(activity)?.let { vm.message.value = it } },
-                onSwap = { dual.swap(activity, activity.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY)?.let { vm.message.value = it } },
+                onSwap = { dual.swap(activity, dual.displayIdOf(activity))?.let { vm.message.value = it } },
             )
             s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi, displayUi = displayUi,
                 androidApps = picker.first, androidGames = picker.second, onAndroidGame = vm::setAndroidGame) }
@@ -437,4 +432,6 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             com.eclipse.launcher.feature.settings.SystemArtScreen(d?.systems ?: emptyList(), { cb -> pickers.image(cb) }, { nav.popBackStack() })
         }
     }
+    val dashForStatus by vm.dashboard.collectAsState()
+    com.eclipse.launcher.feature.home.StatusPanel(statusOpen, dashForStatus) { statusOpen = false }
 }

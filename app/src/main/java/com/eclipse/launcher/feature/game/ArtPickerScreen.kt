@@ -131,7 +131,7 @@ fun ArtPickerScreen(
             Text("Now:", style = MaterialTheme.typography.labelMedium, color = c.textDim)
             AsyncImage(File(current), null, contentScale = ContentScale.Fit, modifier = Modifier.padding(start = 8.dp).height(34.dp).width(80.dp))
         }
-        HintBar(left = listOf("A" to "Use this", "B" to "Back"), right = listOf("L1 R1" to "Cover · Background · Logo"))
+        HintBar(left = listOf("A" to "Use this", "B" to "Back"), right = listOf("LB" to "Cover · Background · Logo"))
     }
 }
 

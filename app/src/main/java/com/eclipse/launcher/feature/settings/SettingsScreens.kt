@@ -243,16 +243,18 @@ fun SettingsScreen(
                                 for ((k, v) in listOf(
                                     "D-pad / left stick" to "Move. Hold the stick and it speeds up",
                                     "Right stick" to "Scroll fast up and down",
-                                    "A" to "Open or play.  Hold A: options for what's selected",
+                                    "A" to "Open or play.  Hold A: the item menu",
                                     "B" to "Back",
-                                    "X" to "Options for what's selected (move, change art, hide…)",
-                                    "Y" to "Search on Home, favourite on a system page, pin in Apps",
-                                    "L1 / R1" to "Tabs and filters",
+                                    "Y" to "Item menu (options, change art, move, hide).  Pin or unpin apps",
+                                    "X" to "Swap screens (two-screen devices)",
+                                    "LB" to "Next tab or filter",
+                                    "RB" to "Favorite a game.  On Home: the status panel",
                                     "L2 / R2" to "Jump five places",
+                                    "L3" to "Change rows: one row, grid, smaller grid",
+                                    "R3" to "Search",
                                     "SELECT" to "Sort",
                                     "START" to "Settings",
-                                    "R3" to "Row or grid on a system page",
-                                    "L3 + R3" to "Swap screens (two-screen devices)",
+                                    "Touch" to "Tap to open, long-press for the item menu, pinch a grid to zoom",
                                 )) Row {
                                     Text(k, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.width(190.dp))
                                     Text(v, style = MaterialTheme.typography.bodyLarge, color = c.textDim)
@@ -261,7 +263,7 @@ fun SettingsScreen(
                         }
                     }
                     Section.DISPLAY -> {
-                        item { Toggle("Use the second screen", "On devices with two screens (like the AYN Thor), ECLIPSE puts your systems and dock on the second screen and Now Playing while you play. L3 + R3 swaps the screens.", settings.dualScreen) { v -> onChange { it.copy(dualScreen = v) } } }
+                        item { Toggle("Use the second screen", "On devices with two screens (like the AYN Thor), ECLIPSE puts your systems and dock on the second screen and Now Playing while you play. X swaps the screens.", settings.dualScreen) { v -> onChange { it.copy(dualScreen = v) } } }
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Eyebrow("Display check")

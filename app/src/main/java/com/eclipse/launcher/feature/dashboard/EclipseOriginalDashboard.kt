@@ -155,8 +155,8 @@ object EclipseOriginalDashboard : DashboardPreset {
                     } + DockItem("Settings", "⚙", actions::openSettings))
                 }
                 HintBar(
-                    left = if (tab == 0) listOf("A" to "Open", "X" to "Options", "Y" to "Search") else listOf("A" to "Open", "Y" to "Pin to dock"),
-                    right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
+                    left = if (tab == 0) listOf("A" to "Open", "Y" to "Options", "L3" to "Rows") else listOf("A" to "Open", "Y" to "Pin to dock"),
+                    right = listOf("LB" to "Tabs", "RB" to "Status", "START" to "Settings"),
                 )
             }
             run menu@{
@@ -196,7 +196,7 @@ private fun Dock(items: List<DockItem>) {
             for (d in items) {
                 Tile(d.onClick, Modifier.height(40.dp).onPreviewKeyEvent { e ->
                     val x = d.onX
-                    if (x != null && e.type == KeyEventType.KeyUp && (e.key == Key.ButtonX || e.key == Key.X)) { x(); true } else false
+                    if (x != null && (e.key == Key.ButtonY || e.key == Key.Y)) { if (e.type == KeyEventType.KeyUp) x(); true } else false
                 }, radius = 20.dp, gap = 2.dp, lift = 1.04f) { f ->
                     Row(Modifier.fillMaxHeight().background(if (d.active) c.accent.copy(alpha = 0.30f) else if (f) c.text.copy(alpha = 0.18f) else Color.Transparent)
                         .padding(horizontal = if (f) 12.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -412,7 +412,7 @@ private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: M
             Tile(
                 { actions.launchApp(a.packageName) },
                 Modifier.height(if (stream) 128.dp else 112.dp).let { if (i == 0) it.focusRequester(first) else it }.onPreviewKeyEvent { e ->
-                    if (e.type == KeyEventType.KeyUp && (e.key == Key.ButtonY || e.key == Key.Y)) { actions.toggleDockApp(a.packageName); true } else false
+                    if (e.key == Key.ButtonY || e.key == Key.Y) { if (e.type == KeyEventType.KeyUp) actions.toggleDockApp(a.packageName); true } else false
                 },
                 radius = 14.dp,
             ) {

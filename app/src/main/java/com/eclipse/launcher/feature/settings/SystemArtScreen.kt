@@ -137,7 +137,7 @@ fun SystemArtScreen(systems: List<SystemTile>, onPickImage: ((ByteArray) -> Unit
     }
 }
 
-/** X button (or the keyboard's X) on a focused item. */
+/** Y button (the item-menu button) on a focused item. */
 private fun Modifier.onX(action: () -> Unit) = this.onPreviewKeyEvent { e ->
-    if (e.type == KeyEventType.KeyUp && (e.key == Key.ButtonX || e.key == Key.X)) { action(); true } else false
+    if (e.key == Key.ButtonY || e.key == Key.Y) { if (e.type == KeyEventType.KeyUp) action(); true } else false
 }

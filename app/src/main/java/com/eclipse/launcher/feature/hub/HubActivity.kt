@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /**
  * ECLIPSE's second screen (the AYN Thor's bottom screen). Shows your systems and dock; tap or press A on one and it
- * opens on the main screen. While a game runs it switches to Now Playing. L3 + R3 swaps the two screens.
+ * opens on the main screen. While a game runs it switches to Now Playing. X swaps the two screens.
  * Not yet tested on a Thor.
  */
 class HubActivity : ComponentActivity() {
@@ -92,21 +92,17 @@ class HubActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private var l3 = false
-    private var r3 = false
 
     private fun swap() {
         // The main screen is on the display this hub isn't on.
-        val mainId = app.dual.otherDisplayId(display?.displayId ?: android.view.Display.DEFAULT_DISPLAY) ?: return
+        val mainId = app.dual.otherDisplayId(app.dual.displayIdOf(this)) ?: return
         app.dual.swap(this, mainId)?.let { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR -> {
-                val down = event.action == KeyEvent.ACTION_DOWN
-                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) l3 = down else r3 = down
-                if (down && l3 && r3 && event.repeatCount == 0) { l3 = false; r3 = false; swap() }
+            KeyEvent.KEYCODE_BUTTON_X -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) swap()
                 return true
             }
             KeyEvent.KEYCODE_BUTTON_A -> {
@@ -150,7 +146,7 @@ internal fun HubScreen(state: DashboardState?, playing: Pair<com.eclipse.launche
             item { DockButton("Search") { dual.events.tryEmit(DualScreen.Event.Route("search")) } }
             items(state?.settings?.dockApps.orEmpty().mapNotNull { allApps[it] }, key = { it.packageName }) { a -> DockButton(a.label) { onLaunchApp(a.packageName) } }
             item { DockButton("Settings") { dual.events.tryEmit(DualScreen.Event.Route("settings")) } }
-            item { DockButton("Swap screens  L3+R3", onSwap) }
+            item { DockButton("Swap screens  X", onSwap) }
         }
     }
 }

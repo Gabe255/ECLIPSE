@@ -59,7 +59,7 @@ class DualScreen(private val app: Context) {
 
     /** Opens the second screen on whichever display ECLIPSE's main screen isn't on. Returns a reason when it couldn't. */
     fun openHub(from: Activity): String? {
-        val target = otherDisplayId(from.display?.displayId ?: Display.DEFAULT_DISPLAY) ?: return "No second screen found."
+        val target = otherDisplayId(displayIdOf(from)) ?: return "No second screen found."
         return runCatching {
             val intent = Intent(from, com.eclipse.launcher.feature.hub.HubActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
@@ -85,6 +85,10 @@ class DualScreen(private val app: Context) {
             null
         }.getOrElse { "Android wouldn't move ECLIPSE to the other screen: ${it.message ?: it.javaClass.simpleName}" }
     }
+
+    /** The display an activity is on. Uses the call that works on every Android version ECLIPSE supports. */
+    @Suppress("DEPRECATION")
+    fun displayIdOf(a: Activity): Int = runCatching { a.windowManager.defaultDisplay.displayId }.getOrDefault(Display.DEFAULT_DISPLAY)
 
     /** One line per display, for the Display check page. */
     fun describe(d: Display): String {

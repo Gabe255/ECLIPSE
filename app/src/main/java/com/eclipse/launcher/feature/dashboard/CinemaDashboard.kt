@@ -139,7 +139,7 @@ object CinemaDashboard : DashboardPreset {
                         Card("All ${SystemCatalog.byId(game.systemId)?.short ?: ""} games", null, false, SystemCatalog.byId(game.systemId)?.tint) { actions.openSystem(game.systemId) }
                     }
                 }
-                HintBar(left = listOf("A" to "Open"), right = listOf("L1 R1" to "Games / Apps", "START" to "Settings"), modifier = Modifier.padding(top = 6.dp))
+                HintBar(left = listOf("A" to "Open"), right = listOf("LB" to "Games / Apps", "RB" to "Status", "START" to "Settings"), modifier = Modifier.padding(top = 6.dp))
             }
         }
     }

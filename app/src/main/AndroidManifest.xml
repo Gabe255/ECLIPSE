@@ -4,6 +4,8 @@
     <!-- No internet-heavy or sensitive permissions by default. INTERNET is only for optional artwork/metadata
          providers the user turns on; ROM folders are reached through the system folder picker (no storage permission). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to show Online/Offline in the status panel -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission"
         xmlns:tools="http://schemas.android.com/tools" />

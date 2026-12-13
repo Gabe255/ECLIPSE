@@ -110,7 +110,7 @@ object BlocksDashboard : DashboardPreset {
                     }
                     item { WidgetStrip(state, actions) }
                 }
-                HintBar(left = listOf("A" to "Open"), right = listOf("Y" to "Search", "START" to "Settings"))
+                HintBar(left = listOf("A" to "Open"), right = listOf("R3" to "Search", "RB" to "Status", "START" to "Settings"))
             }
         }
     }
