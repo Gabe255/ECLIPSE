@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +81,7 @@ object SimpleDashboard : DashboardPreset {
                 Text(focused?.label ?: if (state.hasSources) "No games yet" else "Add a game folder to start",
                     style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = teal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 62.dp, bottom = 8.dp))
-                LazyRow(contentPadding = PaddingValues(start = 70.dp, end = 52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(start = 70.dp, end = 52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
                         Tile({ item.open(actions) }, Modifier.size(196.dp).let { if (i == 0) it.focusRequester(first) else it }, radius = 0.dp, gap = 3.dp, lift = 1f,
                             onFocused = { focusedKey = item.key }, ring = teal, ringWidth = 4.dp) { ItemFace(item) }

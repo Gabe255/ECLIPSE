@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.system
 
+import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -219,6 +220,7 @@ private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Any, f
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
         state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)),
+        modifier = Modifier.keepFocus(),
     ) {
         itemsIndexed(games, key = { _, g -> g.uri }) { i, g ->
             val isFocused = g.uri == (focusedUri ?: games.first().uri)
@@ -239,7 +241,7 @@ private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Any, f
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)
     LaunchedEffect(filter, games.isNotEmpty()) { runCatching { first.requestFocus() } }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), modifier.fillMaxWidth(),
+        GridCells.Adaptive(150.dp), modifier.fillMaxWidth().keepFocus(),
         contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 20.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(start),

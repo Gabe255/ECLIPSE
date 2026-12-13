@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -101,6 +102,7 @@ object EclipseOriginalDashboard : DashboardPreset {
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var focusedSystem by rememberSaveable { mutableStateOf(state.systems.firstOrNull()?.system?.id) }
         val homeMenu = remember { HomeMenu() }
+        androidx.activity.compose.BackHandler(enabled = tab != 0) { tab = 0 }
         val ui = LocalUiActions.current
         LaunchedEffect(ui) {
             ui.collect {
@@ -181,7 +183,7 @@ private class DockItem(val label: String, val glyph: String, val onClick: () -> 
 private fun Dock(items: List<DockItem>) {
     val c = Eclipse.colors
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.clip(RoundedCornerShape(50)).background(c.space.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 3.dp),
+        Row(Modifier.keepFocus().clip(RoundedCornerShape(50)).background(c.space.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             for (d in items) {
                 Tile(d.onClick, Modifier.height(40.dp).onPreviewKeyEvent { e ->
@@ -347,7 +349,7 @@ private fun SystemsRow(systems: List<SystemTile>, focusedId: String?, onFocus: (
         state = list,
         contentPadding = PaddingValues(start = 34.dp, end = 40.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.onPreviewKeyEvent { e ->
+        modifier = Modifier.keepFocus().onPreviewKeyEvent { e ->
             if (moving == null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent moving != null && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp
             when (e.key) {
                 Key.DirectionLeft -> { shift(-1); true }
@@ -393,7 +395,7 @@ private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: M
     LaunchedEffect(stream) { runCatching { first.requestFocus() } }
     LazyVerticalGrid(
         GridCells.Adaptive(if (stream) 220.dp else 150.dp),
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().keepFocus(),
         contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = if (stream) 120.dp else 24.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

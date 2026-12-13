@@ -46,5 +46,7 @@ class Secrets(context: Context) {
         const val STEAMGRIDDB = "steamgriddb_key"
         const val SS_USER = "screenscraper_user"
         const val SS_PASS = "screenscraper_password"
+        const val SS_DEVID = "screenscraper_devid"
+        const val SS_DEVPASS = "screenscraper_devpassword"
     }
 }

@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,6 +43,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.sp
 import com.eclipse.launcher.core.design.Eclipse
 import com.eclipse.launcher.core.design.GameCover
@@ -70,9 +73,10 @@ object CinemaDashboard : DashboardPreset {
         var tab by rememberSaveable { mutableStateOf(0) }
         val ui = LocalUiActions.current
         LaunchedEffect(ui) { ui.collect { if (it == UiAction.PAGE_LEFT || it == UiAction.PAGE_RIGHT) tab = 1 - tab } }
-        val games = (state.recentlyPlayed + state.recentlyAdded + state.favorites).distinctBy { it.uri }.take(14)
+        // One row, grouped: the game you were playing, then one tile per system. A system's own games show
+        // in the card row below when it has focus, so games never pile up from every system into one strip.
         val items: List<HomeItem> = if (tab == 0)
-            games.map { HomeItem.Game(it) } + state.systems.map { HomeItem.System(it) } + shortcuts(actions, c).take(1)
+            listOfNotNull(state.continuePlaying?.let { HomeItem.Game(it) }) + state.systems.map { HomeItem.System(it) } + shortcuts(actions, c).take(1)
         else state.streamApps.map { a -> HomeItem.Shortcut("a:" + a.packageName, a.label, androidx.compose.material.icons.Icons.Rounded.PlayArrow, Color(0xFF3A3F55)) { actions.launchApp(a.packageName) } } +
             shortcuts(actions, c).drop(1)
         var focusedKey by rememberSaveable(tab) { mutableStateOf(items.firstOrNull()?.key) }
@@ -115,8 +119,17 @@ object CinemaDashboard : DashboardPreset {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                // Bottom cards for the focused game
-                if (game != null) {
+                // Bottom cards: actions for the focused game, or the focused system's games
+                val sys = (focused as? HomeItem.System)?.tile?.system
+                if (sys != null) {
+                    val list by remember(sys.id) { actions.gamesFor(sys.id) }.collectAsState(initial = emptyList())
+                    Text("${sys.name} games", style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(start = 86.dp, bottom = 8.dp))
+                    LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(start = 82.dp, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(list.take(12), key = { it.uri }) { g -> Card(g.title, g, false) { actions.openGame(g.uri) } }
+                        item(key = "all") { Card("All ${list.size} games", null, false, sys.tint) { actions.openSystem(sys.id) } }
+                    }
+                } else if (game != null) {
                     Text("For this game", style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.padding(start = 86.dp, bottom = 8.dp))
                     Row(Modifier.padding(start = 82.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -137,7 +150,7 @@ object CinemaDashboard : DashboardPreset {
         val start = items.indexOfFirst { it.key == focusedKey }.coerceAtLeast(0)
         LaunchedEffect(tab, items.isNotEmpty()) { runCatching { first.requestFocus() } }
         LazyRow(contentPadding = PaddingValues(start = 26.dp, end = 40.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.Top, state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0))) {
+            verticalAlignment = Alignment.Top, state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)), modifier = Modifier.keepFocus()) {
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
                 val isF = item.key == (focusedKey ?: items.first().key)
                 val s by animateDpAsState(if (isF) 86.dp else 54.dp, tween(Eclipse.motion.ms(150)), label = "s")

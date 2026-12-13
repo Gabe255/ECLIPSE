@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.entertainment
 
+import com.eclipse.launcher.core.design.keepFocus
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -139,7 +140,7 @@ fun EntertainmentScreen(media: List<MediaApp>, onOpen: (String) -> Unit, onBack:
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(groups, key = { _, g -> g.first.name }) { gi, (k, apps) ->
                         Text(if (kind == null) k.title else "${apps.size} apps", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.padding(start = 42.dp, bottom = 6.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(apps, key = { _, a -> a.app.packageName }) { i, a ->
                                 AppCard(a, { onOpen(a.app.packageName) }, { focused = a }, if (gi == 0 && i == 0) Modifier.focusRequester(first) else Modifier)
                             }

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
@@ -263,3 +264,10 @@ fun EclipseSky(modifier: Modifier = Modifier, tint: Color? = null) {
         drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to c.space))
     }
 }
+
+/**
+ * Remembers which item in a row or grid had focus, so moving away and back (up to the tabs, down to the dock)
+ * lands on the same item instead of whichever one happens to be closest.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.keepFocus(): Modifier = this.focusRestorer()

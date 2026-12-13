@@ -116,7 +116,7 @@ class CoverArt(
             folder = dataFolder()
             order = sources()
             sgdbKey = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)?.takeIf { "steamgriddb" in order }
-            ss = ScreenScraper(secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_USER), secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_PASS))
+            ss = screenScraper(secrets)
                 .takeIf { it.usable && "screenscraper" in order }
             val libretro = "libretro" in order
             val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000, info = ss != null).filter {
@@ -379,4 +379,9 @@ class CoverArt(
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
+}
+
+/** One ScreenScraper client from whatever logins are saved on this device. */
+fun screenScraper(secrets: com.eclipse.launcher.core.settings.Secrets) = com.eclipse.launcher.core.settings.Secrets.run {
+    ScreenScraper(secrets.get(SS_USER), secrets.get(SS_PASS), secrets.get(SS_DEVID), secrets.get(SS_DEVPASS))
 }

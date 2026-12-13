@@ -14,7 +14,13 @@ import java.util.Locale
  * It needs two logins: a developer login for the app, built in from a GitHub secret (never in the code),
  * and the user's own free account, typed in Settings and stored encrypted.
  */
-class ScreenScraper(private val user: String?, private val password: String?) {
+class ScreenScraper(
+    private val user: String?, private val password: String?,
+    devId: String? = null, devPassword: String? = null,
+) {
+    /** The app's developer login: the one built in from GitHub secrets, or else one typed into Settings. */
+    private val devId = BuildConfig.SS_DEVID.ifEmpty { devId.orEmpty() }
+    private val devPassword = if (BuildConfig.SS_DEVID.isNotEmpty()) BuildConfig.SS_DEVPASSWORD else devPassword.orEmpty()
 
     data class Result(
         val cover: String?, val hero: String?, val logo: String?,
@@ -36,16 +42,39 @@ class ScreenScraper(private val user: String?, private val password: String?) {
         private const val API = "https://api.screenscraper.fr/api2"
     }
 
-    val usable get() = devConfigured
+    val usable get() = devId.isNotEmpty() && devPassword.isNotEmpty()
+
+    private fun auth(): String {
+        val b = StringBuilder("devid=${enc(devId)}&devpassword=${enc(devPassword)}&softname=ECLIPSE&output=json")
+        if (!user.isNullOrBlank() && !password.isNullOrBlank()) b.append("&ssid=${enc(user)}&sspassword=${enc(password)}")
+        return b.toString()
+    }
+
+    /** Checks both logins against ScreenScraper and says plainly what happened. Never throws. */
+    fun check(): String {
+        if (!usable) return "Add a developer ID and password first."
+        return try {
+            val body = get("$API/ssuserInfos.php?${auth()}") ?: return "ScreenScraper didn't answer."
+            val u = JSONObject(body).optJSONObject("response")?.optJSONObject("ssuser")
+            when {
+                u == null -> "Developer login works."
+                user.isNullOrBlank() -> "Developer login works. Sign in with your own account for more lookups a day."
+                else -> "Connected as ${u.optString("id", user)}. Lookups today: ${u.optString("requeststoday", "0")} of ${u.optString("maxrequestsperday", "?")}."
+            }
+        } catch (e: org.json.JSONException) {
+            "ScreenScraper said the login is wrong. Check the user name and password."
+        } catch (e: Exception) {
+            e.message ?: "Couldn't reach ScreenScraper."
+        }
+    }
 
     /** Looks a game up by file name and size, then by title. Null when ScreenScraper doesn't know it. */
     fun lookup(g: GameEntity): Result? {
         val sys = systems[g.systemId] ?: return null
-        val params = StringBuilder("devid=${enc(BuildConfig.SS_DEVID)}&devpassword=${enc(BuildConfig.SS_DEVPASSWORD)}&softname=ECLIPSE&output=json&systemeid=$sys")
-        if (!user.isNullOrBlank() && !password.isNullOrBlank()) params.append("&ssid=${enc(user)}&sspassword=${enc(password)}")
+        val params = auth() + "&systemeid=$sys"
         val byFile = "$params&romtype=rom&romnom=${enc(g.fileName)}" + (if (g.sizeBytes > 0) "&romtaille=${g.sizeBytes}" else "")
         val body = get("$API/jeuInfos.php?$byFile") ?: get("$API/jeuInfos.php?$params&romtype=rom&romnom=${enc(g.title)}") ?: return null
-        val jeu = JSONObject(body).optJSONObject("response")?.optJSONObject("jeu") ?: return null
+        val jeu = runCatching { JSONObject(body) }.getOrNull()?.optJSONObject("response")?.optJSONObject("jeu") ?: return null
         return parse(jeu, g.region)
     }
 
@@ -103,7 +132,7 @@ class ScreenScraper(private val user: String?, private val password: String?) {
                 200 -> c.inputStream.use { it.readBytes() }
                 404 -> null
                 401 -> error("ScreenScraper is closed to apps right now. Try again later.")
-                403 -> error("ScreenScraper refused this build's developer login.")
+                403 -> error("ScreenScraper refused the login. Check the developer ID, user name and passwords.")
                 423 -> error("ScreenScraper's servers are down. Try again later.")
                 426 -> error("ScreenScraper blocked this app version.")
                 429, 430, 431 -> error("ScreenScraper's limit for today is used up. Try again tomorrow.")

@@ -344,6 +344,10 @@ class ArtDataUi(
     val screenScraperReady: Boolean = false,
     val screenScraperUser: String? = null,
     val onScreenScraperLogin: (String?, String?) -> Unit = { _, _ -> },
+    val screenScraperBuiltIn: Boolean = false,
+    val screenScraperStatus: String? = null,
+    val onScreenScraperDev: (String?, String?) -> Unit = { _, _ -> },
+    val onScreenScraperTest: () -> Unit = {},
 )
 
 private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit = {}) {
@@ -391,32 +395,50 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtData
     item { EclipseButton("Run first-time setup again", a.onRunSetup) }
 }
 
-/** ScreenScraper account. The password is stored encrypted and never shown again. */
+/**
+ * ScreenScraper logins. It needs a developer login for the app (built in, or typed here once) and, optionally,
+ * the user's own free account for more lookups a day. Passwords are stored encrypted and never shown again.
+ */
 @Composable
 private fun ScreenScraperLogin(a: ArtDataUi) {
     val c = Eclipse.colors
+    var devId by remember { mutableStateOf("") }
+    var devPass by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     Column(Modifier.padding(start = 18.dp, top = 14.dp)) {
         Eyebrow("ScreenScraper · descriptions and info")
         Text(
             when {
-                !a.screenScraperReady -> "This build doesn't have ScreenScraper's app login yet, so ScreenScraper is skipped. The other sources still work."
-                a.screenScraperUser != null -> "Signed in as ${a.screenScraperUser}. Your password is stored encrypted on this device."
-                else -> "Works without an account but slowly and with low daily limits. Make a free account at screenscraper.fr and sign in here for faster, more lookups."
+                !a.screenScraperReady -> "ScreenScraper needs a developer login before it answers any app. Ask for one on the screenscraper.fr forum (it's free), then enter it below. Until then ScreenScraper is skipped and the other sources still work."
+                a.screenScraperUser != null -> "Signed in as ${a.screenScraperUser}. Passwords are stored encrypted on this device."
+                else -> "Ready. Sign in with your own free screenscraper.fr account for faster lookups and higher daily limits."
             }, style = MaterialTheme.typography.bodyLarge, color = c.textDim,
         )
+        if (!a.screenScraperBuiltIn) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(devId, { devId = it.trim() }, singleLine = true, modifier = Modifier.width(200.dp),
+                    placeholder = { Text("Developer ID") })
+                androidx.compose.material3.OutlinedTextField(devPass, { devPass = it }, singleLine = true, modifier = Modifier.width(200.dp),
+                    placeholder = { Text("Developer password") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                EclipseButton(if (a.screenScraperReady) "Replace" else "Save", { if (devId.isNotBlank() && devPass.isNotBlank()) { a.onScreenScraperDev(devId, devPass); devId = ""; devPass = "" } }, primary = devId.isNotBlank() && devPass.isNotBlank())
+                if (a.screenScraperReady) EclipseButton("Remove", { a.onScreenScraperDev(null, null) })
+            }
+        }
         if (a.screenScraperReady) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(user, { user = it.trim() }, singleLine = true, modifier = Modifier.width(200.dp),
-                    placeholder = { Text("User name") })
+                    placeholder = { Text("Your user name") })
                 androidx.compose.material3.OutlinedTextField(pass, { pass = it }, singleLine = true, modifier = Modifier.width(200.dp),
-                    placeholder = { Text("Password") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    placeholder = { Text("Your password") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 EclipseButton("Sign in", { if (user.isNotBlank() && pass.isNotBlank()) { a.onScreenScraperLogin(user, pass); user = ""; pass = "" } }, primary = user.isNotBlank() && pass.isNotBlank())
                 if (a.screenScraperUser != null) EclipseButton("Sign out", { a.onScreenScraperLogin(null, null) })
+                EclipseButton("Test", a.onScreenScraperTest)
             }
         }
+        a.screenScraperStatus?.let { Spacer(Modifier.height(6.dp)); Text(it, style = MaterialTheme.typography.bodyLarge, color = c.text) }
     }
 }
 

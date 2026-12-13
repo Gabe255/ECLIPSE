@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -92,7 +93,7 @@ object BlocksDashboard : DashboardPreset {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 96.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Section("Jump back in")
-                        LazyRow(contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             itemsIndexed(jump, key = { _, g -> "j" + g.uri }) { i, g ->
                                 GameSquare(g, 136.dp, { actions.launchGame(g.uri) }, { bg = g }, if (i == 0) Modifier.focusRequester(first) else Modifier)
                             }
@@ -101,7 +102,7 @@ object BlocksDashboard : DashboardPreset {
                     }
                     item {
                         val blocks = shortcuts(actions, com.eclipse.launcher.core.design.Eclipse.colors)
-                        LazyRow(contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(blocks.take(2), key = { it.key }) { b -> Block(b.label, b.icon, b.color, 112.dp) { b.run() } }
                             items(state.recentlyAdded.filter { it.heroPath != null || it.coverPath != null }.take(3), key = { "w" + it.uri }) { g ->
                                 WideBlock("New: ${g.title}", g) { actions.launchGame(g.uri) }
@@ -126,7 +127,7 @@ object BlocksDashboard : DashboardPreset {
     @Composable
     private fun GameRow(title: String, games: List<GameEntity>, actions: DashboardActions, onFocus: (GameEntity) -> Unit) {
         Section(title)
-        LazyRow(contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyRow(Modifier.keepFocus(), contentPadding = PaddingValues(horizontal = 46.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             items(games, key = { title + it.uri }) { g -> GameSquare(g, 136.dp, { actions.launchGame(g.uri) }, { onFocus(g) }) }
         }
     }

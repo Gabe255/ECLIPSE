@@ -102,10 +102,26 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     val hasSteamGridKey = MutableStateFlow(app.secrets.has(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB))
     /** The saved ScreenScraper user name (the password is never read back to the screen). */
     val screenScraperUser = MutableStateFlow(app.secrets.get(com.eclipse.launcher.core.settings.Secrets.SS_USER))
+    /** True when ScreenScraper has a developer login, built in or typed in. */
+    val screenScraperReady = MutableStateFlow(com.eclipse.launcher.core.art.screenScraper(app.secrets).usable)
+    val screenScraperStatus = MutableStateFlow<String?>(null)
+    fun setScreenScraperDev(id: String?, password: String?) {
+        app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_DEVID, id?.takeIf { it.isNotBlank() })
+        app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_DEVPASS, password?.takeIf { it.isNotBlank() && !id.isNullOrBlank() })
+        screenScraperReady.value = com.eclipse.launcher.core.art.screenScraper(app.secrets).usable
+        testScreenScraper()
+    }
+    fun testScreenScraper() {
+        screenScraperStatus.value = "Checking…"
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            screenScraperStatus.value = com.eclipse.launcher.core.art.screenScraper(app.secrets).check()
+        }
+    }
     fun setScreenScraperLogin(user: String?, password: String?) {
         app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_USER, user?.takeIf { it.isNotBlank() })
         app.secrets.put(com.eclipse.launcher.core.settings.Secrets.SS_PASS, password?.takeIf { it.isNotBlank() && !user.isNullOrBlank() })
         screenScraperUser.value = user?.takeIf { it.isNotBlank() }
+        if (screenScraperReady.value) testScreenScraper()
         if (!user.isNullOrBlank()) viewModelScope.launch { app.art.retryAll() }
     }
     fun setSteamGridKey(key: String?) {

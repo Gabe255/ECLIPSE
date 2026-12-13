@@ -221,6 +221,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
         override fun openSystemArt() = nav.navigate("systemart")
+        override fun gamesFor(systemId: String) = (context.applicationContext as EclipseApp).db.games().forSystem(systemId)
         override fun scrapeSystem(id: String) { vm.scrapeSystem(id) }
         override fun hideSystem(id: String) { vm.updateSettings { st -> st.copy(hiddenSystems = st.hiddenSystems + id) } }
         override fun toggleDockApp(packageName: String) {
@@ -246,7 +247,15 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     // First run: setup instead of Home. People who already added folders before setup existed aren't sent there.
     val needsSetup = remember { vm.settings.value?.setupDone == false && vm.dashboard.value?.hasSources != true }
     val home = if (needsSetup) "setup" else "home"
-    NavHost(nav, startDestination = if (boot) "boot" else home) {
+    // Smooth screen changes: the new screen fades in and settles from slightly larger; going back reverses it.
+    val reduced = vm.settings.value?.reducedMotion == true
+    val ms = if (reduced) 0 else 220
+    NavHost(nav, startDestination = if (boot) "boot" else home,
+        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 1.03f) },
+        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms / 2)) },
+        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 0.97f) },
+        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms / 2)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(ms / 2), targetScale = 1.03f) },
+    ) {
         composable("boot") {
             var done by remember { mutableStateOf(false) }
             BootScreen { if (!done) { done = true; nav.navigate(home) { popUpTo("boot") { inclusive = true } } } }
@@ -334,7 +343,11 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onGetArt = vm::fetchArt, onSteamGridKey = vm::setSteamGridKey, onChooseDataFolder = pickers.dataFolder,
                 onClearDataFolder = vm::clearDataFolder, onBackupToFolder = vm::backupToDataFolder, onBackupToFile = pickers.backup,
                 onRestore = pickers.restore, onUnhide = { vm.setHidden(it, false) }, onRunSetup = { nav.navigate("setup") },
-                screenScraperReady = com.eclipse.launcher.core.art.ScreenScraper.devConfigured,
+                screenScraperReady = vm.screenScraperReady.collectAsState().value,
+                screenScraperBuiltIn = com.eclipse.launcher.core.art.ScreenScraper.devConfigured,
+                screenScraperStatus = vm.screenScraperStatus.collectAsState().value,
+                onScreenScraperDev = vm::setScreenScraperDev,
+                onScreenScraperTest = vm::testScreenScraper,
                 screenScraperUser = vm.screenScraperUser.collectAsState().value,
                 onScreenScraperLogin = vm::setScreenScraperLogin,
             )
