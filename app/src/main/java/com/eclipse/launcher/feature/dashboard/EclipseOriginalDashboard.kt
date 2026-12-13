@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.eclipse.launcher.core.apps.AppEntry
@@ -124,22 +125,26 @@ object EclipseOriginalDashboard : DashboardPreset {
                 when (tab) {
                     0 -> HomeTab(state.copy(featured = featured), actions, focusedSystem, { focusedSystem = it }, Modifier.weight(1f), focusedTile)
                     1 -> AppsTab(
-                        state.streamApps, actions, Modifier.weight(1f), stream = true,
+                        state.streamApps, actions, Modifier.weight(1f), stream = true, pinned = state.settings.dockApps,
                         empty = "No streaming apps found. Install one and it shows up here:\n" +
                             StreamCatalog.known.joinToString("  ·  ") { it.label },
                     )
-                    else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.")
+                    else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.", pinned = state.settings.dockApps)
                 }
-                Dock(listOf(
-                    DockItem("Search", "⌕", actions::openSearch),
-                    DockItem("Games", "◆", { tab = 0 }, tab == 0),
-                    DockItem("Watch", "▶", actions::openEntertainment),
-                    DockItem("Stream", "⇆", { tab = 1 }, tab == 1),
-                    DockItem("Apps", "▦", { tab = 2 }, tab == 2),
-                    DockItem("Settings", "⚙", actions::openSettings),
-                ))
+                if (state.settings.showDock) {
+                    val allApps = (state.apps + state.streamApps).associateBy { it.packageName }
+                    Dock(listOf(
+                        DockItem("Search", "⌕", actions::openSearch),
+                        DockItem("Games", "◆", { tab = 0 }, tab == 0),
+                        DockItem("Watch", "▶", actions::openEntertainment),
+                        DockItem("Stream", "⇆", { tab = 1 }, tab == 1),
+                        DockItem("Apps", "▦", { tab = 2 }, tab == 2),
+                    ) + state.settings.dockApps.mapNotNull { pkg ->
+                        allApps[pkg]?.let { a -> DockItem(a.label, "", { actions.launchApp(pkg) }, pkg = pkg, onX = { actions.toggleDockApp(pkg) }) }
+                    } + DockItem("Settings", "⚙", actions::openSettings))
+                }
                 HintBar(
-                    left = if (tab == 0) listOf("A" to "Open", "X" to "Move system", "Y" to "Search") else listOf("A" to "Open"),
+                    left = if (tab == 0) listOf("A" to "Open", "X" to "Move system", "Y" to "Search") else listOf("A" to "Open", "Y" to "Pin to dock"),
                     right = listOf("L1 R1" to "Tabs", "START" to "Settings"),
                 )
             }
@@ -147,21 +152,28 @@ object EclipseOriginalDashboard : DashboardPreset {
     }
 }
 
-private class DockItem(val label: String, val glyph: String, val onClick: () -> Unit, val active: Boolean = false)
+private class DockItem(val label: String, val glyph: String, val onClick: () -> Unit, val active: Boolean = false, val pkg: String? = null, val onX: (() -> Unit)? = null)
 
-/** A small row of round shortcuts along the bottom, like a console's dock. The focused one shows its name. */
+/**
+ * A slim row of round shortcuts and pinned apps along the bottom. It stays low and see-through so it doesn't
+ * cover the art; the focused button shows its name. X on a pinned app unpins it.
+ */
 @Composable
 private fun Dock(items: List<DockItem>) {
     val c = Eclipse.colors
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surface.copy(alpha = 0.72f)).padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(50)).background(c.space.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             for (d in items) {
-                Tile(d.onClick, Modifier.height(48.dp), radius = 22.dp, gap = 2.dp, lift = 1.04f) { f ->
-                    Row(Modifier.fillMaxHeight().background(if (d.active) c.accent.copy(alpha = 0.28f) else if (f) c.text.copy(alpha = 0.16f) else Color.Transparent)
-                        .padding(horizontal = if (f) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.glyph, style = MaterialTheme.typography.titleMedium, color = if (f || d.active) c.text else c.textDim)
-                        if (f) Text("  " + d.label, style = MaterialTheme.typography.labelLarge, color = c.text)
+                Tile(d.onClick, Modifier.height(40.dp).onPreviewKeyEvent { e ->
+                    val x = d.onX
+                    if (x != null && e.type == KeyEventType.KeyUp && (e.key == Key.ButtonX || e.key == Key.X)) { x(); true } else false
+                }, radius = 20.dp, gap = 2.dp, lift = 1.04f) { f ->
+                    Row(Modifier.fillMaxHeight().background(if (d.active) c.accent.copy(alpha = 0.30f) else if (f) c.text.copy(alpha = 0.18f) else Color.Transparent)
+                        .padding(horizontal = if (f) 12.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (d.pkg != null) AppIcon(d.pkg, Modifier.size(24.dp))
+                        else Text(d.glyph, style = MaterialTheme.typography.titleMedium, color = if (f || d.active) c.text else c.textDim)
+                        if (f) Text("  " + d.label + if (d.onX != null) "  ·  X unpin" else "", style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1)
                     }
                 }
             }
@@ -205,7 +217,7 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
     val motion = Eclipse.motion
     AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
         Row(verticalAlignment = Alignment.Bottom) {
-        if (g?.coverPath != null) {
+        if (g?.coverPath != null && tile?.art == null) {
             GameCover(g, SystemCatalog.byId(g.systemId), Modifier.padding(end = 20.dp).size(width = 104.dp, height = 136.dp).clip(RoundedCornerShape(10.dp)))
         }
         Column(Modifier.widthIn(max = 620.dp)) {
@@ -234,6 +246,8 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
                 state.scanning -> { eyebrow = "YOUR LIBRARY"; title = "Finding your games"; meta = "This only takes a moment." }
                 else -> { eyebrow = "YOUR LIBRARY"; title = "$total games ready"; meta = "Pick a system below to start playing." }
             }
+            // System art already shows the system's name and look: leave the picture clear
+            if (tile?.art != null) return@Column
             Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = c.textDim)
             Spacer(Modifier.height(6.dp))
             GameTitle(g, title, MaterialTheme.typography.displayLarge, c.text, maxLines = 1, logoHeight = 84.dp)
@@ -346,7 +360,7 @@ private fun SystemFace(t: SystemTile) {
 }
 
 @Composable
-private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: Modifier, stream: Boolean, empty: String) {
+private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: Modifier, stream: Boolean, empty: String, pinned: List<String> = emptyList()) {
     val c = Eclipse.colors
     if (apps.isEmpty()) {
         Box(modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.CenterStart) {
@@ -366,13 +380,15 @@ private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: M
         itemsIndexed(apps, key = { _, a -> a.packageName }) { i, a ->
             Tile(
                 { actions.launchApp(a.packageName) },
-                Modifier.height(if (stream) 128.dp else 112.dp).let { if (i == 0) it.focusRequester(first) else it },
+                Modifier.height(if (stream) 128.dp else 112.dp).let { if (i == 0) it.focusRequester(first) else it }.onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyUp && (e.key == Key.ButtonY || e.key == Key.Y)) { actions.toggleDockApp(a.packageName); true } else false
+                },
                 radius = 14.dp,
             ) {
                 Column(Modifier.fillMaxSize().background(c.surface.copy(alpha = 0.92f)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     AppIcon(a.packageName, Modifier.size(if (stream) 40.dp else 36.dp))
                     Column {
-                        Text(a.label, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text((if (a.packageName in pinned) "• " else "") + a.label, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         a.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }

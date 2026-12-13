@@ -27,6 +27,11 @@ data class EclipseSettings(
     val artSourcesOff: Set<String> = emptySet(),
     /** Apps the user put in or took out of the Android system (ports, games that don't mark themselves). */
     val androidAdded: Set<String> = emptySet(),
+    /** Apps pinned to Home's dock, in order. */
+    val dockApps: List<String> = emptyList(),
+    val showDock: Boolean = true,
+    /** Play the startup animation every time ECLIPSE is opened, not only when it starts fresh. */
+    val bootEvery: Boolean = false,
     val androidRemoved: Set<String> = emptySet(),
     val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
@@ -69,6 +74,9 @@ class SettingsStore(private val context: Context) {
         private val SOURCES = stringPreferencesKey("art_sources")
         private val SOURCES_OFF = stringPreferencesKey("art_sources_off")
         private val APP_ADD = stringPreferencesKey("android_added")
+        private val DOCK_APPS = stringPreferencesKey("dock_apps")
+        private val SHOW_DOCK = booleanPreferencesKey("show_dock")
+        private val BOOT_EVERY = booleanPreferencesKey("boot_every")
         private val APP_DEL = stringPreferencesKey("android_removed")
     }
 
@@ -86,6 +94,9 @@ class SettingsStore(private val context: Context) {
         artSources = p[SOURCES]?.split(',')?.filter { it in ART_SOURCES }?.let { it + ART_SOURCES.filter { s -> s !in it } } ?: ART_SOURCES,
         artSourcesOff = p[SOURCES_OFF]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+        dockApps = p[DOCK_APPS]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
+        showDock = p[SHOW_DOCK] ?: true,
+        bootEvery = p[BOOT_EVERY] ?: false,
         androidRemoved = p[APP_DEL]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
@@ -119,6 +130,9 @@ class SettingsStore(private val context: Context) {
             p[SOURCES] = next.artSources.joinToString(",")
             p[SOURCES_OFF] = next.artSourcesOff.joinToString(",")
             p[APP_ADD] = next.androidAdded.joinToString(",")
+            p[DOCK_APPS] = next.dockApps.joinToString(",")
+            p[SHOW_DOCK] = next.showDock
+            p[BOOT_EVERY] = next.bootEvery
             p[APP_DEL] = next.androidRemoved.joinToString(",")
             p[SCHEMA] = VERSION
         }
@@ -129,8 +143,8 @@ class SettingsStore(private val context: Context) {
 
     /** Puts a backup's settings back. Unknown keys are ignored, so a backup from a newer ECLIPSE can't break this one. */
     suspend fun restore(values: Map<String, Any?>) {
-        val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT).associateBy { it.name }
-        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY).associateBy { it.name }
+        val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, BOOT_EVERY).associateBy { it.name }
         context.store.edit { p ->
             for ((k, v) in values) {
                 known[k]?.let { key -> (v as? String)?.let { p[key] = it } }

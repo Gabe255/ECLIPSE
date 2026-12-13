@@ -99,7 +99,9 @@ fun SettingsScreen(
                     Section.APPEARANCE -> {
                         item { Choice("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
                         item { Toggle("Reduce motion", "Turns off zooms, fades and slides.", settings.reducedMotion) { v -> onChange { it.copy(reducedMotion = v) } } }
-                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts fresh.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
+                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
+                        item { Toggle("Startup animation every time", "Also play it each time you come back to ECLIPSE from your other apps (not after a game).", settings.bootEvery) { v -> onChange { it.copy(bootEvery = v) } } }
+                        item { Toggle("Dock", "The row of shortcuts and pinned apps at the bottom of Home. Pin apps from the Apps tab with Y.", settings.showDock) { v -> onChange { it.copy(showDock = v) } } }
                         item { Toggle("System intros", "A short intro in each system's colours when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
                         item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
                         item { EclipseButton("Open Theme Studio", onThemeStudio, primary = true) }

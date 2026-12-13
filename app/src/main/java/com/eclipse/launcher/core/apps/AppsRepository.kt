@@ -148,6 +148,6 @@ class AppsRepository(private val context: Context) {
 
     fun launch(packageName: String): Boolean {
         val intent = pm.getLaunchIntentForPackage(packageName) ?: return false
-        return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+        return runCatching { run { com.eclipse.launcher.core.launch.OutsideLaunch.pending = true }; context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
     }
 }

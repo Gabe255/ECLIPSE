@@ -107,8 +107,15 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         val lower = f.name.lowercase()
         if (ext in TRACKS && (lower.contains("(track") || siblings.any { s -> SHEETS.any { s.endsWith(".$it") } })) return null
         if (ext in DISCS && lower.contains("(disc") && siblings.any { it.endsWith(".m3u") }) return null
+        // The same game kept in two formats (game.iso and game.rvz): count it once, in the better format
+        val base = lower.substringBeforeLast('.')
+        val better = PREFERRED.indexOf(ext).let { mine -> if (mine < 0) emptyList() else PREFERRED.take(mine) }
+        if (better.any { "$base.$it" in siblings && SystemCatalog.accepts(system, it) }) return null
         // Extracted Xbox 360 games: name the game after its folder, not "default"
-        val shownName = if (lower == "default.xex") (f.parents.lastOrNull() ?: f.name) else f.name
+        // Wii/GameCube files named by game code (RSBE01.wbfs inside "Super Smash Bros. Brawl [RSBE01]"): use the folder's name
+        val shownName = if (lower == "default.xex") (f.parents.lastOrNull() ?: f.name)
+            else if (system.id in setOf("wii", "gc") && GAME_ID.matches(base) && base.any { it.isDigit() } && f.parents.size > 1) (f.parents.last() + "." + ext)
+            else f.name
         return entity(f.uri, system, shownName, f.name, f.size, folder, now, old)
     }
 
@@ -156,6 +163,8 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
             "ps3" -> if (inside.any { it == "ps3_game" || it == "param.sfo" || it == "usrdir" }) context else null
             "wiiu" -> if ("code" in inside && "content" in inside) context else null
             "xbox360" -> null // extracted 360 games are found through their default.xex file
+            // Extracted Wii/GameCube discs (sys + files folders) are one game, not thousands of files
+            "wii", "gc" -> if ("sys" in inside && "files" in inside) context else null
             else -> null
         }
     }
@@ -197,8 +206,11 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         const val MAX_DEPTH = 7
         val TRACKS = setOf("bin", "img", "raw", "ecm")
         val SHEETS = setOf("cue", "gdi", "ccd", "toc", "m3u", "mds")
+        /** Formats to keep when the same game is there twice, best first. */
+        val PREFERRED = listOf("rvz", "wbfs", "chd", "iso", "gcz", "wia", "ciso", "cso", "pbp", "nsz", "nsp", "xcz", "xci")
+        val GAME_ID = Regex("[a-z0-9]{6}")
         val DISCS = setOf("cue", "chd", "iso", "ccd", "gdi", "cdi", "pbp", "cso")
-        val FOLDER_GAME_SYSTEMS = setOf("ps3", "wiiu", "xbox360")
+        val FOLDER_GAME_SYSTEMS = setOf("ps3", "wiiu", "xbox360", "wii", "gc")
         fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
         val SKIP = SystemCatalog.skipFolders.mapTo(HashSet()) { norm(it) }
     }

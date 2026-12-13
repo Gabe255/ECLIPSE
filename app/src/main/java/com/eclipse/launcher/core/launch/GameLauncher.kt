@@ -92,7 +92,7 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
             return LaunchResult.Failed("${emulator.name} needs a normal file path, and this game's folder isn't on internal storage or an SD card. Try another emulator or move the folder.")
         }
         return try {
-            context.startActivity(intent)
+            run { com.eclipse.launcher.core.launch.OutsideLaunch.pending = true }; context.startActivity(intent)
             LaunchResult.Started(emulator.name)
         } catch (e: SecurityException) {
             LaunchResult.Failed("${emulator.name} refused the launch. Open it once by itself, give it storage access, then try again.")
@@ -154,7 +154,7 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
 
     /** Opens an emulator app by itself (used when a game needs setting up inside the emulator first). */
     fun openApp(pkg: String): Boolean = context.packageManager.getLaunchIntentForPackage(pkg)?.let {
-        runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+        runCatching { run { com.eclipse.launcher.core.launch.OutsideLaunch.pending = true }; context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
     } ?: false
 
     companion object {

@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         // The startup animation only plays when ECLIPSE starts fresh, never when Android recreates the screen.
         val freshStart = savedInstanceState == null
         setContent {
+            val replay = bootAgain
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent   // first frame while settings load: window background shows
             sounds.enabled = s.uiSounds
@@ -81,9 +82,27 @@ class MainActivity : ComponentActivity() {
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
+                    if (replay) com.eclipse.launcher.feature.boot.BootScreen { bootAgain = false }
                 }
             }
         }
+    }
+
+    /** True while the startup animation replays over Home after coming back to ECLIPSE. */
+    private var bootAgain by androidx.compose.runtime.mutableStateOf(false)
+    private var wasStopped = false
+
+    override fun onStop() {
+        super.onStop()
+        wasStopped = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val s = vm.settings.value
+        if (wasStopped && !com.eclipse.launcher.core.launch.OutsideLaunch.pending && s != null && s.bootAnimation && s.bootEvery && !s.reducedMotion) bootAgain = true
+        com.eclipse.launcher.core.launch.OutsideLaunch.pending = false
+        wasStopped = false
     }
 
     override fun onResume() {
@@ -136,6 +155,9 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun addGameFolder() = onPickFolder()
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
+        override fun toggleDockApp(packageName: String) {
+            vm.updateSettings { st -> st.copy(dockApps = if (packageName in st.dockApps) st.dockApps - packageName else (st.dockApps + packageName).takeLast(8)) }
+        }
         override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
         override fun openLibrary() = nav.navigate("library/GAMES")
         override fun openStream() = nav.navigate("library/STREAM")

@@ -39,6 +39,8 @@ interface DashboardActions {
     fun addGameFolder()
     fun openSearch()
     fun launchApp(packageName: String)
+    /** Pins an app to Home's dock, or unpins it. */
+    fun toggleDockApp(packageName: String) {}
     fun openLibrary() {}
     fun openStream() {}
     fun openEntertainment() {}
