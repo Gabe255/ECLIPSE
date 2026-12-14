@@ -107,10 +107,10 @@ enum class ConsoleSkin {
     XMB,
     /** 3DS: both screens stacked, icon row and the Open bar. */
     THREE_DS,
-    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER;
+    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU;
 
     /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
-    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER)
+    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU)
 
     /** Has a bottom half (lower screen or game details) that goes on the second screen when there is one. */
     val split get() = fullScreen
@@ -121,16 +121,18 @@ enum class ConsoleSkin {
             "ps2" -> PS2_BROWSER
             "ps4" -> PS4_HOME
             "remote" -> PS5_HOME
-            "psx", "psvita" -> WAVE
+            "psx" -> PS1_CARD
+            "psvita" -> VITA_BUBBLES
             "wii" -> WII_MENU
-            "wiiu" -> CHANNELS
+            "wiiu" -> WIIU_MENU
             "switch" -> SWITCH_HOME
             "3ds" -> THREE_DS
-            "nds" -> TWO_SCREEN
+            "nds" -> DSI_MENU
             "xbox360" -> X360_DASH
             "xbox" -> TILES
             "gc" -> GC_MENU
-            "dreamcast", "saturn", "segacd" -> CAROUSEL
+            "dreamcast" -> DC_MENU
+            "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
             "nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
             else -> null
@@ -178,6 +180,11 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.X360_DASH -> Xbox360Page(p)
         ConsoleSkin.GC_MENU -> GameCubePage(p)
         ConsoleSkin.PS2_BROWSER -> Ps2Page(p)
+        ConsoleSkin.PS1_CARD -> Ps1Page(p)
+        ConsoleSkin.VITA_BUBBLES -> VitaPage(p)
+        ConsoleSkin.WIIU_MENU -> WiiUPage(p)
+        ConsoleSkin.DSI_MENU -> DsPage(p)
+        ConsoleSkin.DC_MENU -> DreamcastPage(p)
     }
 }
 
