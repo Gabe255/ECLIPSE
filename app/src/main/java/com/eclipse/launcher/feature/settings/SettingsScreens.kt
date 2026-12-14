@@ -132,6 +132,12 @@ fun SettingsScreen(
                     Section.LAYOUT -> {
                         item { Header("Home") }
                         item { Choice("Home style", com.eclipse.launcher.feature.dashboard.Dashboards.all.map { it.id to it.name }, settings.dashboard) { d -> onChange { it.copy(dashboard = d) } } }
+                        item { Pills("Rows", (1..5).map { it to it.toString() }, settings.homeRows) { n -> onChange { it.copy(homeRows = n) } } }
+                        item { Pills("One-row style", listOf("standard" to "Standard", "carousel" to "Carousel", "coverflow" to "Cover Flow", "docket" to "Docket"), settings.oneRowStyle) { v -> onChange { it.copy(oneRowStyle = v) } } }
+                        item { Pills("Tile shape", listOf("square" to "Square", "wide" to "Wide", "tall" to "Tall"), settings.tileShape) { v -> onChange { it.copy(tileShape = v) } } }
+                        item { Toggle("Names on tiles", "Show each system's name on its tile.", settings.tileNames) { v -> onChange { it.copy(tileNames = v) } } }
+                        item { Toggle("Glass panels", "See-through panels for the clock, status and dock, so your wallpaper shows through.", settings.glass) { v -> onChange { it.copy(glass = v) } } }
+                        item { Toggle("Moving wallpaper", "A slow drift on the wallpaper behind Home.", settings.wallMotion) { v -> onChange { it.copy(wallMotion = v) } } }
                         item { Toggle("Dock", "The row of shortcuts and pinned apps at the bottom of Home. Pin apps from the Apps tab with Y.", settings.showDock) { v -> onChange { it.copy(showDock = v) } } }
                         item { Header("Widgets · press down from your systems on Home to reach them") }
                         for ((id, label) in com.eclipse.launcher.core.settings.WIDGETS) {

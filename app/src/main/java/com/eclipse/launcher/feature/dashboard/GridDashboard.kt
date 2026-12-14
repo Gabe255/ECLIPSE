@@ -1,5 +1,9 @@
 package com.eclipse.launcher.feature.dashboard
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,25 +79,39 @@ object GridDashboard : DashboardPreset {
     @Composable
     override fun Render(state: DashboardState, actions: DashboardActions) {
         val c = Eclipse.colors
-        var rows by rememberSaveable { mutableStateOf(2) }
+        val st = state.settings
+        val rows = st.homeRows.coerceIn(1, 5)
         var focusedIndex by rememberSaveable { mutableStateOf(0) }
         val ui = LocalUiActions.current
-        LaunchedEffect(ui) { ui.collect { if (it == UiAction.SWAP_LAYOUT) rows = when (rows) { 2 -> 3; 3 -> 1; else -> 2 } } }
-        val focusedTile = state.systems.getOrNull(focusedIndex)
-
-        Box(Modifier.fillMaxSize().background(c.space)) {
-            // Wallpaper: the selected system's art, dimmed, cross-fading as you move
-            AnimatedContent(focusedTile?.system?.id, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "wall") { id ->
-                val t = state.systems.firstOrNull { it.system.id == id }
-                Box(Modifier.fillMaxSize()) {
-                    if (t != null) SystemArtImage(t, Modifier.fillMaxSize().graphicsLayer { alpha = if (rows == 1) 0.75f else 0.28f }, showName = false)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        if (rows == 1) listOf(Color.Transparent, c.space.copy(alpha = 0.55f), c.space.copy(alpha = 0.96f))
-                        else listOf(c.space.copy(alpha = 0.55f), c.space.copy(alpha = 0.9f)))))
+        LaunchedEffect(ui) {
+            ui.collect {
+                when (it) {
+                    UiAction.SWAP_LAYOUT -> actions.updateSettings { s -> s.copy(homeRows = if (s.homeRows >= 5) 1 else s.homeRows + 1) }
+                    UiAction.MENU -> actions.openStartMenu()
+                    else -> {}
                 }
             }
+        }
+        val focusedTile = state.systems.getOrNull(focusedIndex.coerceAtMost((state.systems.size - 1).coerceAtLeast(0)))
+        val glass = LocalGlass.current
+
+        Box(Modifier.fillMaxSize().background(c.space)) {
+            // Wallpaper: the user's own (Theme Studio) or the selected system's art, dimmed, cross-fading as you move
+            val drift = if (st.wallMotion && !Eclipse.motion.reduced) {
+                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "drift")
+                t.animateFloat(1f, 1.06f, androidx.compose.animation.core.infiniteRepeatable(tween(18000), androidx.compose.animation.core.RepeatMode.Reverse), label = "z").value
+            } else 1f
+            Box(Modifier.fillMaxSize().graphicsLayer { scaleX = drift; scaleY = drift }) {
+                val own = st.wallpaper != "art" && WallpaperLayer(st.wallpaper)
+                if (!own) AnimatedContent(focusedTile?.system?.id, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "wall") { id ->
+                    val t = state.systems.firstOrNull { it.system.id == id }
+                    if (t != null) SystemArtImage(t, Modifier.fillMaxSize().graphicsLayer { alpha = if (rows == 1) 0.75f else 0.28f }, showName = false)
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                if (rows == 1) listOf(Color.Transparent, c.space.copy(alpha = 0.55f), c.space.copy(alpha = 0.96f))
+                else listOf(c.space.copy(alpha = 0.45f), c.space.copy(alpha = 0.88f)))))
             Column(Modifier.fillMaxSize()) {
-                // Floating status pills (time left, battery and network right)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Pill { Clock() }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
@@ -104,41 +122,137 @@ object GridDashboard : DashboardPreset {
                         Text(if (state.hasSources) "No games found yet." else "Add the folder where your games live.", style = MaterialTheme.typography.headlineMedium, color = c.text)
                         if (!state.hasSources) com.eclipse.launcher.core.design.ActionPill("Add game folder", actions::addGameFolder, Modifier.padding(top = 14.dp), button = "A", primary = true)
                     }
+                } else if (rows == 1) {
+                    OneRow(state, actions, st.oneRowStyle, focusedIndex, { focusedIndex = it }, Modifier.weight(1f))
                 } else {
-                    // One-row mode keeps a big banner of the selected system above the icons (Cocoon's split hero)
-                    if (rows == 1 && focusedTile != null) {
-                        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp), verticalArrangement = Arrangement.Bottom) {
-                            Text(focusedTile.system.name, style = MaterialTheme.typography.displaySmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${focusedTile.system.maker}  ·  ${focusedTile.gameCount} games", style = MaterialTheme.typography.titleMedium, color = c.textDim)
-                        }
-                    } else {
-                        // Selected system's name, 3DS-style, above the grid
-                        Text(focusedTile?.let { "${it.system.name}  ·  ${it.gameCount} games" } ?: "", style = MaterialTheme.typography.titleLarge, color = c.text,
-                            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
-                    }
-                    BoxWithConstraints(Modifier.then(if (rows == 1) Modifier.height(170.dp) else Modifier.weight(1f)).fillMaxWidth()) {
-                        val gap = 18.dp
-                        val cell = ((maxHeight - gap * (rows + 1)) / rows).coerceAtMost(220.dp)
+                    Text(focusedTile?.let { "${it.system.name}  ·  ${it.gameCount} games" } ?: "", style = MaterialTheme.typography.titleLarge, color = c.text,
+                        textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val gap = if (rows >= 4) 12.dp else 18.dp
+                        val cellH = ((maxHeight - gap * (rows + 1)) / rows).coerceAtMost(230.dp)
+                        val cellW = when (st.tileShape) { "wide" -> cellH * 1.6f; "tall" -> cellH * 0.72f; else -> cellH }
                         val first = remember { FocusRequester() }
-                        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                        LaunchedEffect(rows) { runCatching { first.requestFocus() } }
                         LazyHorizontalGrid(
                             GridCells.Fixed(rows), Modifier.fillMaxSize().keepFocus(),
                             contentPadding = PaddingValues(horizontal = 40.dp, vertical = gap),
                             horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
                         ) {
                             itemsIndexed(state.systems, key = { _, t -> t.system.id }) { i, t ->
-                                Icon(t, cell, if (i == focusedIndex.coerceAtMost(state.systems.lastIndex)) first else null,
+                                Icon(t, cellW, cellH, st.tileNames, st.tileShape == "wide", if (i == focusedIndex.coerceAtMost(state.systems.lastIndex)) first else null,
                                     onFocus = { focusedIndex = i }, onClick = { actions.openSystem(t.system.id) })
                             }
                         }
                     }
                 }
                 AutoDock(state, actions)
-                // Prompt bar
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for ((k, v) in listOf("A" to "Open", "L3" to "Rows", "R3" to "Search", "START" to "Settings", "▼" to "Dock")) {
+                    for ((k, v) in listOf("A" to "Open", "L3" to "Rows ($rows)", "R3" to "Search", "START" to "Menu", "▼" to "Dock")) {
                         com.eclipse.launcher.core.design.HintChip(k, v)
                     }
+                }
+            }
+        }
+    }
+}
+
+/** See-through panels (Cocoon's Glass surface). Provided from the user's setting. */
+val LocalGlass = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/**
+ * One row of systems in the chosen style:
+ * standard (big banner above a row), carousel (selected tile grows in the centre), cover flow (tiles turn
+ * in 3D around the selected one), docket (PSP-style: a row of systems, the selected one's games listed below with info).
+ */
+@Composable
+private fun OneRow(state: DashboardState, actions: DashboardActions, style: String, focused: Int, onFocused: (Int) -> Unit, modifier: Modifier) {
+    val c = Eclipse.colors
+    val tile = state.systems.getOrNull(focused.coerceAtMost(state.systems.lastIndex))
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(focused)
+    val first = remember { FocusRequester() }
+    LaunchedEffect(style) { runCatching { first.requestFocus() } }
+    LaunchedEffect(focused, style) { if (style == "carousel" || style == "coverflow") list.animateScrollToItem(focused.coerceAtLeast(0)) }
+    Column(modifier.fillMaxWidth()) {
+        if (style == "docket") {
+            Docket(state, actions, focused, onFocused, first, list)
+            return@Column
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp), verticalArrangement = Arrangement.Bottom) {
+            if (tile != null) {
+                Text(tile.system.name, style = MaterialTheme.typography.displaySmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${tile.system.maker}  ·  ${tile.system.year}  ·  ${tile.gameCount} games", style = MaterialTheme.typography.titleMedium, color = c.textDim)
+            }
+        }
+        BoxWithConstraints(Modifier.height(190.dp).fillMaxWidth()) {
+            val side = (maxWidth - 150.dp) / 2
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize().keepFocus(), state = list,
+                contentPadding = PaddingValues(horizontal = if (style == "standard") 40.dp else side.coerceAtLeast(0.dp)),
+                horizontalArrangement = Arrangement.spacedBy(if (style == "coverflow") (-24).dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                itemsIndexed(state.systems, key = { _, t -> t.system.id }) { i, t ->
+                    val d = (i - focused).toFloat()
+                    val mod = when (style) {
+                        "carousel" -> Modifier.graphicsLayer { val k = if (i == focused) 1f else 0.78f; scaleX = k; scaleY = k; alpha = if (i == focused) 1f else 0.7f }
+                        "coverflow" -> Modifier.zIndex(-kotlin.math.abs(d)).graphicsLayer {
+                            rotationY = (-d * 38f).coerceIn(-55f, 55f); cameraDistance = 12f * density
+                            val k = if (i == focused) 1f else 0.86f; scaleX = k; scaleY = k
+                        }
+                        else -> Modifier
+                    }
+                    Box(mod) {
+                        Icon(t, 150.dp, 150.dp, false, false, if (i == focused.coerceAtMost(state.systems.lastIndex)) first else null,
+                            onFocus = { onFocused(i) }, onClick = { actions.openSystem(t.system.id) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** PSP-style Docket: systems along the top, the selected system's games in a list, and the focused game's info beside it. */
+@Composable
+private fun Docket(state: DashboardState, actions: DashboardActions, focused: Int, onFocused: (Int) -> Unit, first: FocusRequester,
+                   list: androidx.compose.foundation.lazy.LazyListState) {
+    val c = Eclipse.colors
+    val tile = state.systems.getOrNull(focused.coerceAtMost(state.systems.lastIndex)) ?: return
+    val games by remember(tile.system.id) { actions.gamesFor(tile.system.id) }.collectAsState(initial = emptyList())
+    var game by remember(tile.system.id) { mutableStateOf<com.eclipse.launcher.core.data.GameEntity?>(null) }
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().height(118.dp).keepFocus(), state = list, contentPadding = PaddingValues(horizontal = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(state.systems, key = { _, t -> t.system.id }) { i, t ->
+                Icon(t, 96.dp, 96.dp, false, false, if (i == focused.coerceAtMost(state.systems.lastIndex)) first else null,
+                    onFocus = { onFocused(i) }, onClick = { actions.openSystem(t.system.id) })
+            }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp, vertical = 8.dp)) {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(0.45f).fillMaxSize().keepFocus(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                item { Text(tile.system.name.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.accent, modifier = Modifier.padding(bottom = 6.dp)) }
+                if (games.isEmpty()) item { Text("No games yet.", color = c.textDim) }
+                items(games.size) { i ->
+                    val g = games[i]
+                    val src = remember { MutableInteractionSource() }
+                    val f by src.collectIsFocusedAsState()
+                    LaunchedEffect(f) { if (f) game = g }
+                    Text(g.title, style = MaterialTheme.typography.titleMedium, color = if (f) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) c.accent.copy(alpha = 0.25f) else Color.Transparent)
+                            .clickable(src, null) { actions.launchGame(g.uri) }.focusable(interactionSource = src).padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.width(24.dp))
+            Column(Modifier.weight(0.55f).fillMaxSize()) {
+                val g = game ?: games.firstOrNull()
+                if (g != null) {
+                    Row {
+                        com.eclipse.launcher.core.design.GameCover(g, tile.system, Modifier.size(width = 120.dp, height = 160.dp).clip(RoundedCornerShape(10.dp)))
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(g.title, style = MaterialTheme.typography.headlineSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            listOfNotNull(g.releaseYear?.toString(), g.genre).joinToString("  ·  ").ifEmpty { null }?.let { Text(it, color = c.textDim) }
+                            com.eclipse.launcher.core.design.playTimeText(g.playSeconds)?.let { Text("Played $it", color = c.textDim) }
+                        }
+                    }
+                    g.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.text.copy(alpha = 0.8f), maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp)) }
+                    Text("A  Play    Y  Options", style = MaterialTheme.typography.labelLarge, color = c.textFaint, modifier = Modifier.padding(top = 10.dp))
                 }
             }
         }
@@ -148,7 +262,9 @@ object GridDashboard : DashboardPreset {
 @Composable
 private fun Pill(content: @Composable () -> Unit) {
     val c = Eclipse.colors
-    Box(Modifier.clip(RoundedCornerShape(50)).background(c.space.copy(alpha = 0.55f)).border(1.dp, c.text.copy(alpha = 0.12f), RoundedCornerShape(50))
+    val glass = LocalGlass.current
+    Box(Modifier.clip(RoundedCornerShape(50)).background(if (glass) Color.White.copy(alpha = 0.10f) else c.space.copy(alpha = 0.75f))
+        .border(1.dp, Color.White.copy(alpha = if (glass) 0.22f else 0.12f), RoundedCornerShape(50))
         .padding(horizontal = 12.dp, vertical = 4.dp)) { content() }
 }
 
@@ -160,13 +276,14 @@ private fun Clock() {
 }
 
 @Composable
-private fun Icon(t: SystemTile, size: androidx.compose.ui.unit.Dp, requester: FocusRequester?, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun Icon(t: SystemTile, w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp, names: Boolean, wide: Boolean, requester: FocusRequester?, onFocus: () -> Unit, onClick: () -> Unit) {
+    val size = if (w < h) w else h
     val c = Eclipse.colors
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (focused) 1.08f else 1f, spring(0.7f, 1100f), label = "ic")
     val shape = RoundedCornerShape(size * 0.16f)
-    Box(Modifier.size(size)
+    Box(Modifier.size(width = w, height = h)
         .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
         .onFocusChanged { if (it.isFocused) onFocus() }
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -175,7 +292,11 @@ private fun Icon(t: SystemTile, size: androidx.compose.ui.unit.Dp, requester: Fo
         .border(if (focused) 3.dp else 1.dp, if (focused) c.accent else c.text.copy(alpha = 0.10f), shape)
         .clickable(src, null, onClick = onClick)
         .focusable(interactionSource = src)) {
-        SystemArtImage(t, Modifier.fillMaxSize(), showName = false)
+        if (wide && t.art == null && com.eclipse.launcher.core.design.BundledSystemArt.has(t.system.id))
+            coil.compose.AsyncImage(com.eclipse.launcher.core.design.BundledSystemArt.uri(t.system.id, wide = true), t.system.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else SystemArtImage(t, Modifier.fillMaxSize(), showName = false)
+        if (names) Text(t.system.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))).padding(8.dp))
     }
 }
 
@@ -199,7 +320,7 @@ private fun AutoDock(state: DashboardState, actions: DashboardActions) {
     )
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         Row(Modifier.height(h).onFocusChanged { open = it.hasFocus }.clip(RoundedCornerShape(50))
-            .background(c.space.copy(alpha = 0.6f)).border(1.dp, c.text.copy(alpha = 0.12f), RoundedCornerShape(50))
+            .background(if (LocalGlass.current) Color.White.copy(alpha = 0.10f) else c.space.copy(alpha = 0.7f)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
             .clickable(remember { MutableInteractionSource() }, null) { open = !open }
             .padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             items.forEach { (label, glyph, onClick) ->

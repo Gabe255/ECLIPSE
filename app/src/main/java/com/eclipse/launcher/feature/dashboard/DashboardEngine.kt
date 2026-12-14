@@ -58,6 +58,10 @@ interface DashboardActions {
     fun toggleFavorite(uri: String, favorite: Boolean) {}
     /** Saves a new order for the systems shown on Home (ids in display order). */
     fun reorderSystems(ids: List<String>) {}
+    /** Changes a setting from Home (rows, layout). Saved like any other setting. */
+    fun updateSettings(change: (com.eclipse.launcher.core.settings.EclipseSettings) -> com.eclipse.launcher.core.settings.EclipseSettings) {}
+    /** Start menu (Cocoon-style): search, add games, presets, settings. */
+    fun openStartMenu() {}
 }
 
 /**

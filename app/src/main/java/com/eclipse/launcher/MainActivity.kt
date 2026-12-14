@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
                 val crowned by app.achievements.crowned.collectAsState()
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds,
-                    com.eclipse.launcher.core.design.LocalCrowned provides crowned) {
+                    com.eclipse.launcher.core.design.LocalCrowned provides crowned,
+                    com.eclipse.launcher.feature.dashboard.LocalGlass provides s.glass) {
                     EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
@@ -384,6 +385,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             vm.updateSettings { st -> st.copy(dockApps = if (packageName in st.dockApps) st.dockApps - packageName else (st.dockApps + packageName).takeLast(8)) }
         }
         override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
+        override fun updateSettings(change: (com.eclipse.launcher.core.settings.EclipseSettings) -> com.eclipse.launcher.core.settings.EclipseSettings) { vm.updateSettings(change) }
         override fun openLibrary() = nav.navigate("library/GAMES")
         override fun openStream() = nav.navigate("library/STREAM")
         override fun openEntertainment() = nav.navigate("entertainment")

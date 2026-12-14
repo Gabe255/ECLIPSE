@@ -30,6 +30,23 @@ data class EclipseSettings(
     /** Apps pinned to Home's dock, in order. */
     val dockApps: List<String> = emptyList(),
     val showDock: Boolean = true,
+    /** Home grid rows, 1 to 5 (L3 cycles). 1 = one-row layout in [oneRowStyle]. */
+    val homeRows: Int = 2,
+    /** One-row layout: standard, carousel, coverflow or docket. */
+    val oneRowStyle: String = "standard",
+    /** Home tile shape: square, wide or tall. */
+    val tileShape: String = "square",
+    val tileNames: Boolean = false,
+    /** Frosted, see-through panels over the wallpaper. */
+    val glass: Boolean = true,
+    /** Slow drift on art wallpapers. */
+    val wallMotion: Boolean = true,
+    /** UI sound pack (soft, click, chime, retro) and volume 0–100, plus which actions make a sound. */
+    val soundPack: String = "soft",
+    val soundVolume: Int = 70,
+    val soundOff: Set<String> = emptySet(),
+    /** Saved Home setups, JSON (see Presets). */
+    val presets: String = "",
     /** Use a second screen (AYN Thor) when Android reports one. */
     val dualScreen: Boolean = true,
     /** Home widgets in order (ids from [WIDGETS]); empty hides the widget row. */
@@ -105,6 +122,16 @@ class SettingsStore(private val context: Context) {
         private val GUIDE = booleanPreferencesKey("guide")
         private val CONSOLE_PAGES = booleanPreferencesKey("console_pages")
         private val APP_DEL = stringPreferencesKey("android_removed")
+        private val ROWS = androidx.datastore.preferences.core.intPreferencesKey("home_rows")
+        private val ONE_ROW = stringPreferencesKey("one_row_style")
+        private val TILE_SHAPE = stringPreferencesKey("tile_shape")
+        private val TILE_NAMES = booleanPreferencesKey("tile_names")
+        private val GLASS = booleanPreferencesKey("glass")
+        private val WALL_MOTION = booleanPreferencesKey("wall_motion")
+        private val SOUND_PACK = stringPreferencesKey("sound_pack")
+        private val SOUND_VOL = androidx.datastore.preferences.core.intPreferencesKey("sound_volume")
+        private val SOUND_OFF = stringPreferencesKey("sound_off")
+        private val PRESETS = stringPreferencesKey("presets")
     }
 
     private fun read(p: Preferences) = EclipseSettings(
@@ -123,6 +150,16 @@ class SettingsStore(private val context: Context) {
         androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dockApps = p[DOCK_APPS]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         showDock = p[SHOW_DOCK] ?: true,
+        homeRows = (p[ROWS] ?: 2).coerceIn(1, 5),
+        oneRowStyle = p[ONE_ROW] ?: "standard",
+        tileShape = p[TILE_SHAPE] ?: "square",
+        tileNames = p[TILE_NAMES] ?: false,
+        glass = p[GLASS] ?: true,
+        wallMotion = p[WALL_MOTION] ?: true,
+        soundPack = p[SOUND_PACK] ?: "soft",
+        soundVolume = p[SOUND_VOL] ?: 70,
+        soundOff = p[SOUND_OFF]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+        presets = p[PRESETS] ?: "",
         dualScreen = p[DUAL] ?: true,
         widgets = p[WIDGETS_KEY]?.split(',')?.filter { it in WIDGETS } ?: listOf("recent"),
         bootEvery = p[BOOT_EVERY] ?: false,
@@ -168,6 +205,16 @@ class SettingsStore(private val context: Context) {
             p[APP_ADD] = next.androidAdded.joinToString(",")
             p[DOCK_APPS] = next.dockApps.joinToString(",")
             p[SHOW_DOCK] = next.showDock
+            p[ROWS] = next.homeRows.coerceIn(1, 5)
+            p[ONE_ROW] = next.oneRowStyle
+            p[TILE_SHAPE] = next.tileShape
+            p[TILE_NAMES] = next.tileNames
+            p[GLASS] = next.glass
+            p[WALL_MOTION] = next.wallMotion
+            p[SOUND_PACK] = next.soundPack
+            p[SOUND_VOL] = next.soundVolume.coerceIn(0, 100)
+            p[SOUND_OFF] = next.soundOff.joinToString(",")
+            p[PRESETS] = next.presets
             p[DUAL] = next.dualScreen
             p[WIDGETS_KEY] = next.widgets.joinToString(",")
             p[BOOT_EVERY] = next.bootEvery
@@ -188,12 +235,14 @@ class SettingsStore(private val context: Context) {
 
     /** Puts a backup's settings back. Unknown keys are ignored, so a backup from a newer ECLIPSE can't break this one. */
     suspend fun restore(values: Map<String, Any?>) {
-        val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS).associateBy { it.name }
-        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE, GUIDE, CONSOLE_PAGES).associateBy { it.name }
+        val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS, ONE_ROW, TILE_SHAPE, SOUND_PACK, SOUND_OFF, PRESETS, WIDGETS_KEY, WALL).associateBy { it.name }
+        val ints = listOf(ROWS, SOUND_VOL).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE, GUIDE, CONSOLE_PAGES, TILE_NAMES, GLASS, WALL_MOTION).associateBy { it.name }
         context.store.edit { p ->
             for ((k, v) in values) {
                 known[k]?.let { key -> (v as? String)?.let { p[key] = it } }
                 bools[k]?.let { key -> (v as? Boolean)?.let { p[key] = it } }
+                ints[k]?.let { key -> (v as? Number)?.let { p[key] = it.toInt() } }
             }
         }
     }
