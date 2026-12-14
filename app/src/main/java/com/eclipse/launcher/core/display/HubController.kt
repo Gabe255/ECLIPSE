@@ -48,6 +48,9 @@ class HubController {
     @Volatile var onSwap: () -> Unit = {}
     var confirmIsB = false
 
+    /** Interface sound for a move ("move"), opening something ("select") or going back ("back"). */
+    @Volatile var onSound: (String) -> Unit = {}
+
     fun refreshFocus() {
         val s = state.value
         focus.value = when {
@@ -58,6 +61,9 @@ class HubController {
     }
 
     private fun set(change: (State) -> State) { state.update(change); refreshFocus() }
+
+    /** A selection change from the controller: plays the move tick only when something actually moved. */
+    private fun step(change: (State) -> State) { val before = state.value; set(change); if (state.value != before) onSound("move") }
 
     fun selectSystem(i: Int) = set { it.copy(zone = Zone.GRID, systemIndex = i) }
     fun selectGame(i: Int) = set { it.copy(zone = Zone.GRID, gameIndex = i) }
@@ -91,25 +97,25 @@ class HubController {
     private fun move(dx: Int, dy: Int) {
         val s = state.value
         if (s.zone == Zone.DOCK) {
-            if (dy < 0) { set { it.copy(zone = Zone.GRID) }; return }
-            if (dx != 0) set { it.copy(dockIndex = (it.dockIndex + dx).coerceIn(0, (dock.size - 1).coerceAtLeast(0))) }
+            if (dy < 0) { step { it.copy(zone = Zone.GRID) }; return }
+            if (dx != 0) step { it.copy(dockIndex = (it.dockIndex + dx).coerceIn(0, (dock.size - 1).coerceAtLeast(0))) }
             return
         }
         val inGames = s.systemId != null
         val count = if (inGames) games.size else systems.size
         val cols = if (inGames) gameColumns else systemColumns
         val i = if (inGames) s.gameIndex else s.systemIndex
-        if (count == 0) { if (dy > 0 && dock.isNotEmpty()) set { it.copy(zone = Zone.DOCK) }; return }
+        if (count == 0) { if (dy > 0 && dock.isNotEmpty()) step { it.copy(zone = Zone.DOCK) }; return }
         var n = i + dx + dy * cols
         if (dx != 0 && (n < 0 || n >= count)) n = i
         if (dy > 0 && n >= count) {
             // Off the bottom row: into the dock (or the last item if it's on a shorter last row)
             val lastRowStart = (count - 1) / cols * cols
-            if (i >= lastRowStart) { if (dock.isNotEmpty()) set { it.copy(zone = Zone.DOCK) }; return }
+            if (i >= lastRowStart) { if (dock.isNotEmpty()) step { it.copy(zone = Zone.DOCK) }; return }
             n = count - 1
         }
         if (n < 0) return
-        set { if (inGames) it.copy(gameIndex = n) else it.copy(systemIndex = n) }
+        step { if (inGames) it.copy(gameIndex = n) else it.copy(systemIndex = n) }
     }
 
     /** Handles a controller button. Returns true when it was used (or is the release of one that was). */
@@ -122,8 +128,8 @@ class HubController {
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) move(1, 0)
             KeyEvent.KEYCODE_DPAD_UP -> if (down) move(0, -1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) move(0, 1)
-            confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (down && e.repeatCount == 0) activate()
-            backKey, KeyEvent.KEYCODE_BACK -> if (down && e.repeatCount == 0) return back()
+            confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (down && e.repeatCount == 0) { onSound("select"); activate() }
+            backKey, KeyEvent.KEYCODE_BACK -> if (down && e.repeatCount == 0) return back().also { if (it) onSound("back") }
             KeyEvent.KEYCODE_BUTTON_Y -> if (down && e.repeatCount == 0) (focus.value as? Focus.Game)?.let { onDetails(it.game) }
             KeyEvent.KEYCODE_BUTTON_X -> if (down && e.repeatCount == 0) onSwap()
             else -> return false

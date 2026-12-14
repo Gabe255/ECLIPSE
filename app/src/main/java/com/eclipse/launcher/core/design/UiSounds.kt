@@ -9,13 +9,14 @@ import com.eclipse.launcher.R
 /**
  * Interface sounds: a soft tick when focus moves, a rising tone to open, a falling tone to go back. The sounds are
  * ECLIPSE's own (generated tones, no third-party audio). Off when Settings → Appearance → Sound effects is off.
+ * They play at the media volume (like a game), not the system-sounds volume, which handhelds often keep muted.
  */
 class UiSounds(context: Context) {
     enum class Kind { MOVE, SELECT, BACK }
 
     @Volatile var enabled = true
     private val pool = SoundPool.Builder().setMaxStreams(3)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         .build()
     private val ids = mapOf(
         Kind.MOVE to pool.load(context, R.raw.ui_move, 1),

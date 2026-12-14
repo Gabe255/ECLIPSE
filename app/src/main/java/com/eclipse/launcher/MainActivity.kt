@@ -62,6 +62,27 @@ class MainActivity : ComponentActivity() {
         if (uri != null && cb != null) runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let(cb)
     }
 
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+
+    /** Android's own "make this the home app" question, the first time ECLIPSE runs (and from Settings → Display). */
+    fun requestHomeRole(force: Boolean = false) {
+        if (android.os.Build.VERSION.SDK_INT < 29) {
+            runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }; return
+        }
+        val rm = getSystemService(android.app.role.RoleManager::class.java) ?: return
+        if (!rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) return
+        if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) { if (force) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }; return }
+        runCatching { homeRole.launch(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) }
+            .onFailure { runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) } }
+    }
+
+    private fun askToBeHome() {
+        val s = vm.settings.value ?: return
+        if (s.askedHome) return
+        vm.updateSettings { it.copy(askedHome = true) }
+        requestHomeRole()
+    }
+
     private val vm: AppViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -74,7 +95,9 @@ class MainActivity : ComponentActivity() {
         getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(displayListener, handler)
         lifecycleScope.launch {
             // Settings load after the first frame: open the second screen as soon as they're in.
-            vm.settings.first { it != null }; openSecondScreen()
+            vm.settings.first { it != null }
+            if (!moveToBigScreen()) openSecondScreen()
+            askToBeHome()
         }
         enableEdgeToEdge()
         // The startup animation only plays when ECLIPSE starts fresh, never when Android recreates the screen.
@@ -121,6 +144,20 @@ class MainActivity : ComponentActivity() {
         override fun onDisplayChanged(id: Int) {}
     }
 
+    /**
+     * Two screens: the main screen belongs on the big display. If Android opened ECLIPSE on the small one (it was
+     * started from that screen, or Android made it that screen's home), move it once, unless the user swapped on purpose.
+     */
+    private fun moveToBigScreen(): Boolean {
+        val s = vm.settings.value ?: return false
+        val dual = app.dual
+        if (!s.dualScreen || dual.autoMoved || dual.preferredMain != null || dual.secondary() == null) return false
+        val big = dual.largestDisplayId() ?: return false
+        if (big == dual.displayIdOf(this)) return false
+        dual.autoMoved = true
+        return dual.moveMain(this, big) == null
+    }
+
     /** Opens the bottom-screen hub when there is a second screen and the user hasn't turned it off. */
     private fun openSecondScreen() {
         val s = vm.settings.value ?: return
@@ -129,6 +166,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (moveToBigScreen()) return
         openSecondScreen()
         vm.endSession()    // count play time for the game ECLIPSE just opened, if any
         vm.refreshApps()   // apps may have been installed or removed while ECLIPSE was in the background
@@ -230,8 +268,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
-private fun dec(s: String) = URLDecoder.decode(s, "UTF-8")
+// Game addresses go into screen routes as URL-safe Base64 (letters, digits, - and _ only). Plain URL-encoding broke
+// because Navigation decodes route arguments itself, so content:// addresses with %3A/%2F got decoded twice and the
+// artwork picker couldn't find the game.
+private fun enc(s: String) = android.util.Base64.encodeToString(s.toByteArray(), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+private fun dec(s: String) = runCatching { String(android.util.Base64.decode(s, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)) }.getOrDefault(s)
 
 /** System file pickers, owned by the activity. */
 class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val backup: () -> Unit, val restore: () -> Unit, val image: ((ByteArray) -> Unit) -> Unit = {})
@@ -252,11 +293,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     LaunchedEffect(Unit) {
         dual.events.collect { e ->
             if (e is com.eclipse.launcher.core.display.DualScreen.Event.Launch) { vm.launchUri(e.uri); return@collect }
+            if (e is com.eclipse.launcher.core.display.DualScreen.Event.AddFolder) { onPickFolder(); return@collect }
             (context as? android.app.Activity)?.let { a ->
                 runCatching { a.startActivity(android.content.Intent(a, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
             }
             when (e) {
-                is com.eclipse.launcher.core.display.DualScreen.Event.Launch -> {}
+                is com.eclipse.launcher.core.display.DualScreen.Event.Launch, com.eclipse.launcher.core.display.DualScreen.Event.AddFolder -> {}
                 com.eclipse.launcher.core.display.DualScreen.Event.Home -> nav.navigate("home") { popUpTo("home") { inclusive = true } }
                 is com.eclipse.launcher.core.display.DualScreen.Event.OpenSystem -> nav.navigate("system/${e.id}")
                 is com.eclipse.launcher.core.display.DualScreen.Event.OpenGame -> nav.navigate("game/${enc(e.uri)}")
@@ -279,6 +321,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun openSettings() = nav.navigate("settings")
         override fun openThemeStudio() = nav.navigate("themes")
         override fun addGameFolder() = onPickFolder()
+        override fun openPinApps() = nav.navigate("pinapps")
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
         override fun openSystemArt() = nav.navigate("systemart")
@@ -342,7 +385,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             // Two screens: the top shows what's selected on the bottom screen, Cocoon-style. One screen: the home style.
             if (twoScreens) {
                 val focus by dual.hub.focus.collectAsState()
-                com.eclipse.launcher.feature.hub.DualShowcase(focus)
+                com.eclipse.launcher.feature.hub.DualShowcase(focus) { dual.hub.activate() }
             } else state?.let { Dashboards.byId(it.settings.dashboard).Render(it, dash) }
         }
         composable("system/{id}") { entry ->
@@ -363,6 +406,11 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val key by vm.hasSteamGridKey.collectAsState()
             val g = game ?: return@composable
             com.eclipse.launcher.feature.game.ArtPickerScreen(g, vm.artService, key, pickers.image) { nav.popBackStack() }
+        }
+        composable("pinapps") {
+            val d by vm.dashboard.collectAsState()
+            val all = (d?.apps.orEmpty() + d?.streamApps.orEmpty() + d?.media.orEmpty().map { it.app }).distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+            com.eclipse.launcher.feature.home.PinAppsScreen(all, d?.settings?.dockApps.orEmpty(), { dash.toggleDockApp(it) }) { nav.popBackStack() }
         }
         composable("entertainment") {
             val d by vm.dashboard.collectAsState()
@@ -430,6 +478,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 hubShowing = dual.hubShowing.collectAsState().value,
                 onOpen = { dual.openHub(activity)?.let { vm.message.value = it } },
                 onSwap = { dual.swap(activity, dual.displayIdOf(activity))?.let { vm.message.value = it } },
+                onMakeHome = { (activity as? MainActivity)?.requestHomeRole(force = true) },
             )
             s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi, displayUi = displayUi,
                 androidApps = picker.first, androidGames = picker.second, onAndroidGame = vm::setAndroidGame) }

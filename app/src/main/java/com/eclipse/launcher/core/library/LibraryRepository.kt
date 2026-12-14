@@ -165,6 +165,8 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
             "xbox360" -> null // extracted 360 games are found through their default.xex file
             // Extracted Wii/GameCube discs (sys + files folders) are one game, not thousands of files
             "wii", "gc" -> if ("sys" in inside && "files" in inside) context else null
+            // Unpacked Vita games (a PCSE00000-style folder with eboot.bin and sce_sys) are one game each
+            "psvita" -> if ("eboot.bin" in inside || "sce_sys" in inside) context else null
             else -> null
         }
     }
@@ -210,7 +212,7 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         val PREFERRED = listOf("rvz", "wbfs", "chd", "iso", "gcz", "wia", "ciso", "cso", "pbp", "nsz", "nsp", "xcz", "xci")
         val GAME_ID = Regex("[a-z0-9]{6}")
         val DISCS = setOf("cue", "chd", "iso", "ccd", "gdi", "cdi", "pbp", "cso")
-        val FOLDER_GAME_SYSTEMS = setOf("ps3", "wiiu", "xbox360", "wii", "gc")
+        val FOLDER_GAME_SYSTEMS = setOf("ps3", "wiiu", "xbox360", "wii", "gc", "psvita")
         fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
         val SKIP = SystemCatalog.skipFolders.mapTo(HashSet()) { norm(it) }
     }

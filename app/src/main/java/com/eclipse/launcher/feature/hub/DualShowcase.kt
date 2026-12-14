@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,13 +57,15 @@ import java.io.File
  * selected on the bottom screen, full-bleed, with a slow drift so it feels alive.
  */
 @Composable
-fun DualShowcase(focus: Focus?) {
+fun DualShowcase(focus: Focus?, onTap: () -> Unit = {}) {
     val c = Eclipse.colors
     val drift = rememberInfiniteTransition(label = "drift")
     val zoom by drift.animateFloat(1f, 1.06f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "z")
     val inMs = Eclipse.motion.ms(420); val outMs = Eclipse.motion.ms(300); val infoIn = Eclipse.motion.ms(300); val infoOut = Eclipse.motion.ms(150)
     val key = when (focus) { is Focus.Game -> "g" + focus.game.uri; is Focus.System -> "s" + focus.tile.system.id + focus.tile.artVersion; is Focus.Dock -> "d"; null -> "" }
-    Box(Modifier.fillMaxSize().background(Color(0xFF05050A))) {
+    // Tapping the top screen does what A does on the bottom screen (open the system, play the game)
+    Box(Modifier.fillMaxSize().background(Color(0xFF05050A))
+        .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onTap)) {
         AnimatedContent(key, transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) }, label = "show") { _ ->
             Box(Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }) {
                 when (focus) {

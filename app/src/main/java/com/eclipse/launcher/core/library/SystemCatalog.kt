@@ -42,7 +42,7 @@ object SystemCatalog {
         sys("ps2", "PlayStation 2", "PS2", "Sony", 2000, 0xFF4F6BD9, "iso,chd,cso,ciso,gz,bin,img,mdf,nrg,isz,m3u", "ps2,playstation2"),
         sys("ps3", "PlayStation 3", "PS3", "Sony", 2006, 0xFF3D4E8C, "iso", "ps3,playstation3"),
         sys("psp", "PlayStation Portable", "PSP", "Sony", 2004, 0xFF6D7A99, "iso,cso,pbp,chd", "psp"),
-        sys("psvita", "PlayStation Vita", "VITA", "Sony", 2011, 0xFF4A90C2, "vpk", "psvita,vita"),
+        sys("psvita", "PlayStation Vita", "VITA", "Sony", 2011, 0xFF4A90C2, "vpk,mai,psvimg,zip", "psvita,vita,psv,vita3k,playstationvita,sonyvita"),
         sys("xbox", "Xbox", "XBOX", "Microsoft", 2001, 0xFF5E9E4A, "iso,xiso", "xbox"),
         sys("xbox360", "Xbox 360", "X360", "Microsoft", 2005, 0xFF7AB648, "iso,xex,zar", "xbox360,x360"),
         sys("genesis", "Genesis / Mega Drive", "MD", "Sega", 1988, 0xFF4C5FD5, "md,gen,smd,bin,zip,7z", "genesis,megadrive,md"),

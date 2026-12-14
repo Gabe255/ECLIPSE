@@ -44,8 +44,10 @@ data class EclipseSettings(
     val swapAB: Boolean = false,
     /** Look for art on its own after every scan. Off: games have no art until you scrape or pick it. */
     val autoScrape: Boolean = false,
+    /** ECLIPSE has asked once to be the device's home app (so it doesn't nag). */
+    val askedHome: Boolean = false,
     val androidRemoved: Set<String> = emptySet(),
-    val systemIntros: Boolean = true,
+    val systemIntros: Boolean = false,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
     val uiSounds: Boolean = true,
@@ -72,7 +74,7 @@ class SettingsStore(private val context: Context) {
         private val REDUCED = booleanPreferencesKey("reduced_motion")
         private val BOOT = booleanPreferencesKey("boot_animation")
         private val SOUNDS = booleanPreferencesKey("ui_sounds")
-        private val INTROS = booleanPreferencesKey("system_intros")
+        private val INTROS = booleanPreferencesKey("system_intros_v2")
         private val EMUS = stringPreferencesKey("emulator_choice")
         private val DASH = stringPreferencesKey("dashboard")
         private val ORDER = stringPreferencesKey("system_order")
@@ -95,6 +97,7 @@ class SettingsStore(private val context: Context) {
         private val INTRO_SOUNDS = booleanPreferencesKey("intro_sounds")
         private val SWAP_AB = booleanPreferencesKey("swap_ab")
         private val AUTO_SCRAPE = booleanPreferencesKey("auto_scrape")
+        private val ASKED_HOME = booleanPreferencesKey("asked_home")
         private val APP_DEL = stringPreferencesKey("android_removed")
     }
 
@@ -103,7 +106,7 @@ class SettingsStore(private val context: Context) {
         accent = p[ACCENT]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.NEBULA,
         reducedMotion = p[REDUCED] ?: false,
         bootAnimation = if ((p[SCHEMA] ?: VERSION) < 2) true else p[BOOT] ?: true,
-        systemIntros = p[INTROS] ?: true,
+        systemIntros = p[INTROS] ?: false,
         emulatorChoice = p[EMUS]?.split('\n')?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
         uiSounds = p[SOUNDS] ?: true,
         dataFolder = p[DATA]?.takeIf { it.isNotBlank() },
@@ -121,6 +124,7 @@ class SettingsStore(private val context: Context) {
         introSounds = p[INTRO_SOUNDS] ?: false,
         swapAB = p[SWAP_AB] ?: false,
         autoScrape = p[AUTO_SCRAPE] ?: false,
+        askedHome = p[ASKED_HOME] ?: false,
         androidRemoved = p[APP_DEL]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
@@ -163,6 +167,7 @@ class SettingsStore(private val context: Context) {
             p[INTRO_SOUNDS] = next.introSounds
             p[SWAP_AB] = next.swapAB
             p[AUTO_SCRAPE] = next.autoScrape
+            p[ASKED_HOME] = next.askedHome
             p[APP_DEL] = next.androidRemoved.joinToString(",")
             p[SCHEMA] = VERSION
         }

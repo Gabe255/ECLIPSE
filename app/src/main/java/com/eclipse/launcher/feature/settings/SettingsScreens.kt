@@ -63,6 +63,7 @@ data class DisplayUi(
     val hubShowing: Boolean = false,
     val onOpen: () -> Unit = {},
     val onSwap: () -> Unit = {},
+    val onMakeHome: () -> Unit = {},
 )
 
 /** One line of the Emulators page: a system you have games for, and the emulators installed for it. */
@@ -263,6 +264,13 @@ fun SettingsScreen(
                         }
                     }
                     Section.DISPLAY -> {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Eyebrow("Home app")
+                                Text("Make ECLIPSE what the Home button opens. Android asks you to confirm; you can switch back any time in Android's settings.", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
+                                EclipseButton("Make ECLIPSE the home app", displayUi.onMakeHome, primary = true)
+                            }
+                        }
                         item { Toggle("Use the second screen", "On devices with two screens (like the AYN Thor), ECLIPSE puts your systems and dock on the second screen and Now Playing while you play. X swaps the screens.", settings.dualScreen) { v -> onChange { it.copy(dualScreen = v) } } }
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

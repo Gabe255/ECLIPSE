@@ -1,5 +1,7 @@
 package com.eclipse.launcher.feature.hub
 
+import com.eclipse.launcher.core.design.UiSounds
+
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -40,7 +42,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.List
-import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -104,6 +107,8 @@ class HubActivity : ComponentActivity() {
         })[AppViewModel::class.java]
     }
 
+    private val sounds by lazy { UiSounds(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.dual.hubShowing.value = true
@@ -111,10 +116,12 @@ class HubActivity : ComponentActivity() {
         hub.onLaunch = { g -> app.dual.events.tryEmit(DualScreen.Event.Launch(g.uri)) }
         hub.onDetails = { g -> app.dual.events.tryEmit(DualScreen.Event.OpenGame(g.uri)) }
         hub.onSwap = ::swap
+        hub.onSound = { k -> sounds.play(when (k) { "select" -> UiSounds.Kind.SELECT; "back" -> UiSounds.Kind.BACK; else -> UiSounds.Kind.MOVE }) }
         setContent {
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent
             hub.confirmIsB = s.swapAB
+            sounds.enabled = s.uiSounds
             val state by vm.dashboard.collectAsState()
             val playing by app.dual.nowPlaying.collectAsState()
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
@@ -179,14 +186,14 @@ internal fun HubScreen(
     LaunchedEffect(systems) { hub.systems = systems; hub.refreshFocus() }
     LaunchedEffect(games) { hub.games = games; hub.refreshFocus() }
 
-    // Dock: Home, Search, your pinned apps, Settings, Swap
-    val allApps = state?.let { (it.apps + it.streamApps).associateBy { a -> a.packageName } } ?: emptyMap()
+    // Dock: your apps first (Cocoon-style), a + to pin more, then adding games and the places ECLIPSE has
+    val allApps = state?.let { (it.apps + it.streamApps + it.media.map { m -> m.app }).associateBy { a -> a.packageName } } ?: emptyMap()
     val pinned = state?.settings?.dockApps.orEmpty().mapNotNull { allApps[it] }
-    val dock: List<DockEntry> = listOf(
-        DockEntry("Home", Icons.Rounded.Home) { hub.back(); hub.back(); dual.events.tryEmit(DualScreen.Event.Home) },
+    val dock: List<DockEntry> = pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
+        DockEntry("Pin app", Icons.Rounded.Add) { dual.events.tryEmit(DualScreen.Event.Route("pinapps")) },
+        DockEntry("Add games", Icons.Rounded.AddCircle) { dual.events.tryEmit(DualScreen.Event.AddFolder) },
         DockEntry("Search", Icons.Rounded.Search) { dual.events.tryEmit(DualScreen.Event.Route("search")) },
         DockEntry("Watch", Icons.Rounded.PlayArrow) { dual.events.tryEmit(DualScreen.Event.Route("entertainment")) },
-    ) + pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
         DockEntry("Apps", Icons.Rounded.List) { dual.events.tryEmit(DualScreen.Event.Route("library/APPS")) },
         DockEntry("Settings", Icons.Rounded.Settings) { dual.events.tryEmit(DualScreen.Event.Route("settings")) },
         DockEntry("Swap", Icons.Rounded.Refresh, onClick = onSwap),

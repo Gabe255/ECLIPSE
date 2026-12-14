@@ -29,6 +29,8 @@ class DualScreen(private val app: Context) {
         data object Home : Event
         data class Route(val route: String) : Event
         data class Launch(val uri: String) : Event
+        /** Pick a games folder (adds its systems). */
+        data object AddFolder : Event
     }
 
     /** Things the second screen asks the main screen to do. */
@@ -67,9 +69,13 @@ class DualScreen(private val app: Context) {
     /** Opens the second screen on whichever display ECLIPSE's main screen isn't on. Returns a reason when it couldn't. */
     fun openHub(from: Activity): String? {
         val target = otherDisplayId(displayIdOf(from)) ?: return "No second screen found."
+        // Only one bottom screen: ignore repeat calls while one is already open or still opening
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (hubShowing.value || now - openingAt < 4000) return null
+        openingAt = now
         return runCatching {
             val intent = Intent(from, com.eclipse.launcher.feature.hub.HubActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             from.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle())
             null
         }.getOrElse { "Android wouldn't open ECLIPSE on the second screen: ${it.message ?: it.javaClass.simpleName}" }
@@ -84,6 +90,25 @@ class DualScreen(private val app: Context) {
      */
     fun swap(from: Activity, mainId: Int): String? {
         val target = otherDisplayId(mainId) ?: return "No second screen found."
+        preferredMain = target
+        return moveMain(from, target)
+    }
+
+    @Volatile private var openingAt = 0L
+
+    /** The display the user put ECLIPSE's main screen on with Swap; null until they swap. */
+    @Volatile var preferredMain: Int? = null
+
+    /** Set once ECLIPSE has moved itself to the big screen, so it never bounces back and forth. */
+    @Volatile var autoMoved = false
+
+    /** The biggest switched-on display: where the main screen belongs unless the user swapped. */
+    fun largestDisplayId(): Int? = dm.displays.filter { it.state != Display.STATE_OFF }
+        .maxByOrNull { d -> android.util.DisplayMetrics().also { @Suppress("DEPRECATION") d.getRealMetrics(it) }.let { it.widthPixels.toLong() * it.heightPixels } }
+        ?.displayId
+
+    /** Reopens ECLIPSE's main screen on [target] and closes the second screen, which then reopens on the other display. */
+    fun moveMain(from: Activity, target: Int): String? {
         closeHub.tryEmit(Unit)
         return runCatching {
             val intent = Intent(from, com.eclipse.launcher.MainActivity::class.java)

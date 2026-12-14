@@ -143,16 +143,20 @@ object EclipseOriginalDashboard : DashboardPreset {
                     else -> AppsTab(state.apps, actions, Modifier.weight(1f), stream = false, empty = "No other apps found.", pinned = state.settings.dockApps)
                 }
                 if (state.settings.showDock) {
-                    val allApps = (state.apps + state.streamApps).associateBy { it.packageName }
-                    Dock(listOf(
-                        DockItem("Search", "⌕", actions::openSearch),
+                    val allApps = (state.apps + state.streamApps + state.media.map { it.app }).associateBy { it.packageName }
+                    // Your apps first, then + to pin more; the places in ECLIPSE come after
+                    Dock(state.settings.dockApps.mapNotNull { pkg ->
+                        allApps[pkg]?.let { a -> DockItem(a.label, "", { actions.launchApp(pkg) }, pkg = pkg, onX = { actions.toggleDockApp(pkg) }) }
+                    } + listOf(
+                        DockItem("Pin app", "+", actions::openPinApps),
+                        DockItem("Add games", "⊕", actions::addGameFolder),
                         DockItem("Games", "◆", { tab = 0 }, tab == 0),
+                        DockItem("Search", "⌕", actions::openSearch),
                         DockItem("Watch", "▶", actions::openEntertainment),
                         DockItem("Stream", "⇆", { tab = 1 }, tab == 1),
                         DockItem("Apps", "▦", { tab = 2 }, tab == 2),
-                    ) + state.settings.dockApps.mapNotNull { pkg ->
-                        allApps[pkg]?.let { a -> DockItem(a.label, "", { actions.launchApp(pkg) }, pkg = pkg, onX = { actions.toggleDockApp(pkg) }) }
-                    } + DockItem("Settings", "⚙", actions::openSettings))
+                        DockItem("Settings", "⚙", actions::openSettings),
+                    ))
                 }
                 HintBar(
                     left = if (tab == 0) listOf("A" to "Open", "Y" to "Options", "L3" to "Rows") else listOf("A" to "Open", "Y" to "Pin to dock"),

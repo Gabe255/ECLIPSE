@@ -43,6 +43,8 @@ interface DashboardActions {
     fun launchApp(packageName: String)
     /** Pins an app to Home's dock, or unpins it. */
     fun toggleDockApp(packageName: String) {}
+    /** Opens the screen for picking which apps sit in the dock. */
+    fun openPinApps() {}
     fun openSystemArt() {}
     /** One system's games, A–Z, for layouts that preview a system's library. */
     fun gamesFor(systemId: String): kotlinx.coroutines.flow.Flow<List<GameEntity>> = kotlinx.coroutines.flow.emptyFlow()

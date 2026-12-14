@@ -42,6 +42,7 @@
         <activity
             android:name=".feature.hub.HubActivity"
             android:exported="false"
+            android:launchMode="singleTask"
             android:taskAffinity="com.eclipse.launcher.hub"
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
