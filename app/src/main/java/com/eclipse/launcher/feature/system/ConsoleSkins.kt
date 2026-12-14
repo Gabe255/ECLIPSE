@@ -180,7 +180,7 @@ private fun Clock(color: Color, size: Float = 18f, weight: FontWeight = FontWeig
 }
 
 @Composable
-private fun RoundButton(label: String, bg: Color, fg: Color, size: Dp = 54.dp, onClick: () -> Unit) {
+private fun RoundButton(label: String, bg: Color, fg: Color, size: Dp = 54.dp, glyph: String = label.take(1), onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) 1.12f else 1f, spring(0.6f, 500f), label = "rb")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -188,7 +188,7 @@ private fun RoundButton(label: String, bg: Color, fg: Color, size: Dp = 54.dp, o
             .border(if (f) 3.dp else 0.dp, if (f) Color(0xFF00C3E3) else Color.Transparent, CircleShape)
             .onFocusChanged { f = it.isFocused }.clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
             contentAlignment = Alignment.Center) {
-            Text(label.take(1), color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(glyph, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Text(label, color = fg.copy(alpha = if (f) 1f else 0.6f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
@@ -287,14 +287,14 @@ private fun ChannelsPage(p: SkinProps) {
         // Bottom bar: a curved white panel with the clock in the middle and round buttons at the sides
         Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0xFFE9EDF0), Color(0xFFCCD2D8))))) {
             Row(Modifier.fillMaxSize().padding(horizontal = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton("Back", Color.White, Color(0xFF8A9199), onClick = p.onBack)
+                RoundButton("Back", Color.White, Color(0xFF8A9199), glyph = "‹", onClick = p.onBack)
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Clock(Color(0xFF8A9199), 34f, FontWeight.Light)
                     Text(p.focused?.title ?: p.system.name, color = Color(0xFF8A9199), fontSize = 13.sp, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
-                RoundButton(p.filterLabels[(p.filter + 1) % p.filterLabels.size], Color.White, Color(0xFF8A9199)) { p.onFilter((p.filter + 1) % p.filterLabels.size) }
+                RoundButton(p.filterLabels[(p.filter + 1) % p.filterLabels.size], Color.White, Color(0xFF8A9199), glyph = "★") { p.onFilter((p.filter + 1) % p.filterLabels.size) }
             }
         }
     }
@@ -332,9 +332,10 @@ private fun HomeRowPage(p: SkinProps) {
         }
         Spacer(Modifier.weight(0.5f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
-            p.filterLabels.forEachIndexed { i, l -> RoundButton(l, if (i == p.filter) cyan else Color(0xFF474747), Color.White) { p.onFilter(i) } }
-            RoundButton("Sort: ${p.sortLabel}", Color(0xFF474747), Color.White, onClick = p.onSort)
-            RoundButton("Home", Color(0xFF474747), Color.White, onClick = p.onBack)
+            val glyphs = listOf("▦", "★", "◷")
+            p.filterLabels.forEachIndexed { i, l -> RoundButton(l, if (i == p.filter) cyan else Color(0xFF474747), Color.White, glyph = glyphs.getOrElse(i) { "•" }) { p.onFilter(i) } }
+            RoundButton("Sort: ${p.sortLabel}", Color(0xFF474747), Color.White, glyph = "⇅", onClick = p.onSort)
+            RoundButton("Home", Color(0xFF474747), Color.White, glyph = "⌂", onClick = p.onBack)
         }
         Spacer(Modifier.weight(0.4f))
         Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 30.dp).background(Color.White.copy(alpha = 0.25f)))
