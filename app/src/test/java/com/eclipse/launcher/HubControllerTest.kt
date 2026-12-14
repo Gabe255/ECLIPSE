@@ -31,7 +31,7 @@ class HubControllerTest {
         key(h, KeyEvent.KEYCODE_DPAD_DOWN); assertEquals(5, h.state.value.systemIndex)
         key(h, KeyEvent.KEYCODE_DPAD_DOWN); assertEquals(HubController.Zone.DOCK, h.state.value.zone)
         key(h, KeyEvent.KEYCODE_DPAD_UP); assertEquals(HubController.Zone.GRID, h.state.value.zone)
-        key(h, KeyEvent.KEYCODE_DPAD_LEFT); key(h, KeyEvent.KEYCODE_DPAD_LEFT); assertEquals(4, h.state.value.systemIndex)
+        key(h, KeyEvent.KEYCODE_DPAD_LEFT); key(h, KeyEvent.KEYCODE_DPAD_LEFT); assertEquals(3, h.state.value.systemIndex)
     }
 
     @Test fun shorterLastRowLandsOnTheLastItem() {
