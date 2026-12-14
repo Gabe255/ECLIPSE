@@ -192,8 +192,9 @@ class RetroAchievements(private val context: Context, private val secrets: Secre
             "nes" to 7, "snes" to 3, "n64" to 2, "gc" to 16, "gb" to 4, "gbc" to 6, "gba" to 5, "nds" to 18,
             "psx" to 12, "ps2" to 21, "psp" to 41, "genesis" to 1, "sms" to 11, "gg" to 15, "segacd" to 9, "32x" to 10,
             "saturn" to 39, "dreamcast" to 40, "arcade" to 27, "pce" to 8, "atari2600" to 25, "lynx" to 13, "ngp" to 14, "ws" to 53,
+            "virtualboy" to 28, "pokemini" to 24, "atari7800" to 51, "jaguar" to 17, "colecovision" to 44, "intellivision" to 45, "vectrex" to 46, "sg1000" to 33,
         )
-        private val CART = setOf("nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws")
+        private val CART = setOf("nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws", "virtualboy", "pokemini", "atari7800", "jaguar", "colecovision", "intellivision", "vectrex", "sg1000")
 
         fun norm(t: String): String {
             var s = t.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]"), " ")

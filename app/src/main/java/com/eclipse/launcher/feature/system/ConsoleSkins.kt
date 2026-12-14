@@ -134,8 +134,10 @@ enum class ConsoleSkin {
             "dreamcast" -> DC_MENU
             "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
-            "nes", "snes", "n64", "genesis", "sms", "gg", "32x", "gb", "gbc", "gba" -> CLASSIC_MINI
-            "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
+            "nes", "snes", "n64", "genesis", "sms", "gg", "32x", "gb", "gbc", "gba", "virtualboy", "pokemini", "gameandwatch", "sg1000",
+            "atari2600", "atari5200", "atari7800", "jaguar", "colecovision", "intellivision", "vectrex", "neogeo", "neogeocd", "3do",
+            "amiga", "c64", "atarist", "msx", "zxspectrum", "scummvm" -> CLASSIC_MINI
+            "pce", "lynx", "ngp", "ws" -> SHELF
             "steam" -> STEAM_OS
             "windows" -> WINDOWS_DESK
             else -> null

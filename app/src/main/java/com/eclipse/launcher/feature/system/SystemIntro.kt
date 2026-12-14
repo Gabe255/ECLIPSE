@@ -342,8 +342,8 @@ enum class IntroStyle(val ms: Int, val textAt: Float, val sheen: Boolean = false
             "nds", "3ds" -> SPLIT
             "n64" -> QUAD
             "gb", "gbc" -> SCROLL
-            "gba", "gg", "lynx", "ngp", "ws" -> BAND
-            "genesis", "segacd", "32x", "saturn", "sms" -> METAL
+            "gba", "gg", "lynx", "ngp", "ws", "pokemini", "gameandwatch" -> BAND
+            "genesis", "segacd", "32x", "saturn", "sms", "sg1000", "neogeo", "neogeocd" -> METAL
             "dreamcast" -> SPIRAL
             "xbox", "xbox360" -> ORB
             else -> LINE

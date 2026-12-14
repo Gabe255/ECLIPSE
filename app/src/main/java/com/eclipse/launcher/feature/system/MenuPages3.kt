@@ -50,6 +50,8 @@ internal enum class MiniStyle(val bg: List<Color>, val fg: Color, val dim: Color
     SNES(listOf(Color(0xFFF2F2F4), Color(0xFFD5D6DC)), Color(0xFF2C2C3A), Color(0xFF6E6E80), Color(0xFF5B4BA0), Color.White, Color(0xFF5B4BA0)),
     GENESIS(listOf(Color(0xFF0B0B10), Color(0xFF000000)), Color.White, Color(0xFF9FA3B5), Color(0xFF1F5FD6), Color.White, Color(0xFF1F5FD6)),
     N64(listOf(Color(0xFF3B3E47), Color(0xFF1C1D22)), Color.White, Color(0xFFBFC2CC), Color(0xFF2E9E4C), Color.White, Color(0xFFF2C230)),
+    VBOY(listOf(Color(0xFF1A0000), Color(0xFF000000)), Color(0xFFFF2A2A), Color(0xFFB01818), Color(0xFFFF2A2A), Color.Black, Color(0xFFFF2A2A)),
+    RETRO(listOf(Color(0xFF4A3424), Color(0xFF22170F)), Color(0xFFF3E6D0), Color(0xFFC9B79A), Color(0xFFE07B39), Color.White, Color(0xFFE0B341)),
     HANDHELD(listOf(Color(0xFF3A2F78), Color(0xFF1B1640)), Color.White, Color(0xFFC3BEEA), Color(0xFF8B7BF0), Color.White, Color(0xFFB5ABFF));
 
     companion object {
@@ -58,6 +60,9 @@ internal enum class MiniStyle(val bg: List<Color>, val fg: Color, val dim: Color
             "snes" -> SNES
             "genesis", "sms", "gg", "32x", "segacd", "saturn" -> GENESIS
             "n64" -> N64
+            "virtualboy" -> VBOY
+            "atari2600", "atari5200", "atari7800", "jaguar", "colecovision", "intellivision", "vectrex", "amiga", "c64", "atarist", "msx", "zxspectrum", "scummvm" -> RETRO
+            "neogeo", "neogeocd", "3do" -> GENESIS
             else -> HANDHELD
         }
     }

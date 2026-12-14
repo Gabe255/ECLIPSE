@@ -38,6 +38,9 @@ class ScreenScraper(
             "xbox" to 32, "xbox360" to 33,
             "genesis" to 1, "sms" to 2, "gg" to 21, "segacd" to 20, "32x" to 19, "saturn" to 22, "dreamcast" to 23,
             "arcade" to 75, "pce" to 31, "atari2600" to 26, "lynx" to 28, "ngp" to 82, "ws" to 45, "dos" to 135,
+            "amiga" to 64, "c64" to 66, "3do" to 29, "virtualboy" to 11, "pokemini" to 211, "gameandwatch" to 52, "neogeo" to 142, "neogeocd" to 70,
+            "sg1000" to 109, "atari5200" to 40, "atari7800" to 41, "jaguar" to 27, "atarist" to 42, "colecovision" to 48, "intellivision" to 115,
+            "vectrex" to 102, "msx" to 113, "zxspectrum" to 76, "scummvm" to 123,
         )
         private const val API = "https://api.screenscraper.fr/api2"
     }

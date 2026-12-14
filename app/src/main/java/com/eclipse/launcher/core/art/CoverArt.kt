@@ -67,6 +67,11 @@ class CoverArt(
             "segacd" to "Sega_-_Mega-CD_-_Sega_CD", "32x" to "Sega_-_32X", "saturn" to "Sega_-_Saturn", "dreamcast" to "Sega_-_Dreamcast",
             "arcade" to "FBNeo_-_Arcade_Games", "pce" to "NEC_-_PC_Engine_-_TurboGrafx_16", "atari2600" to "Atari_-_2600",
             "lynx" to "Atari_-_Lynx", "ngp" to "SNK_-_Neo_Geo_Pocket_Color", "ws" to "Bandai_-_WonderSwan_Color", "dos" to "DOS",
+            "amiga" to "Commodore_-_Amiga", "c64" to "Commodore_-_64", "3do" to "The_3DO_Company_-_3DO", "virtualboy" to "Nintendo_-_Virtual_Boy",
+            "pokemini" to "Nintendo_-_Pokemon_Mini", "gameandwatch" to "Handheld_Electronic_Game", "neogeo" to "SNK_-_Neo_Geo", "neogeocd" to "SNK_-_Neo_Geo_CD",
+            "sg1000" to "Sega_-_SG-1000", "atari5200" to "Atari_-_5200", "atari7800" to "Atari_-_7800", "jaguar" to "Atari_-_Jaguar", "atarist" to "Atari_-_ST",
+            "colecovision" to "Coleco_-_ColecoVision", "intellivision" to "Mattel_-_Intellivision", "vectrex" to "GCE_-_Vectrex", "msx" to "Microsoft_-_MSX",
+            "zxspectrum" to "Sinclair_-_ZX_Spectrum", "scummvm" to "ScummVM",
         )
 
         /** libretro's file-name rule: these characters become underscores. */
