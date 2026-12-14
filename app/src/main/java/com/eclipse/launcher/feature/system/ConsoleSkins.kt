@@ -100,14 +100,26 @@ enum class ConsoleSkin {
     /** Cartridge consoles and handhelds: boxes standing on shelves. */
     SHELF,
     /** Arcade: a cabinet with a glowing marquee, a CRT screen and a neon game list. */
-    CABINET;
+    CABINET,
+    /** Wii: Konsoru-style channel menu with the hand pointer. */
+    WII_MENU,
+    /** PSP / PS3: the XrossMediaBar. */
+    XMB,
+    /** 3DS: both screens stacked, icon row and the Open bar. */
+    THREE_DS;
+
+    /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
+    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS)
 
     companion object {
         fun forSystem(id: String): ConsoleSkin? = when (id) {
-            "psx", "ps2", "ps3", "psp", "psvita", "ps4" -> WAVE
-            "wii", "wiiu" -> CHANNELS
+            "psp", "ps3" -> XMB
+            "psx", "ps2", "psvita", "ps4" -> WAVE
+            "wii" -> WII_MENU
+            "wiiu" -> CHANNELS
             "switch" -> HOME_ROW
-            "nds", "3ds" -> TWO_SCREEN
+            "3ds" -> THREE_DS
+            "nds" -> TWO_SCREEN
             "xbox", "xbox360" -> TILES
             "gc", "dreamcast", "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
@@ -148,6 +160,9 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.CAROUSEL -> CarouselPage(p)
         ConsoleSkin.SHELF -> ShelfPage(p)
         ConsoleSkin.CABINET -> CabinetPage(p)
+        ConsoleSkin.WII_MENU -> WiiMenuPage(p)
+        ConsoleSkin.XMB -> XmbPage(p)
+        ConsoleSkin.THREE_DS -> ThreeDsPage(p)
     }
 }
 
@@ -262,7 +277,7 @@ private fun WavePage(p: SkinProps) {
     }
 }
 
-private fun playLine(g: GameEntity): String = when {
+internal fun playLine(g: GameEntity): String = when {
     g.playSeconds >= 3600 -> "Played %dh %02dm".format(g.playSeconds / 3600, g.playSeconds / 60 % 60)
     g.playSeconds >= 60 -> "Played ${g.playSeconds / 60} min"
     g.lastPlayedAt != null -> "Played"

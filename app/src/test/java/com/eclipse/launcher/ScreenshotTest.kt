@@ -93,6 +93,7 @@ class ScreenshotTest {
         shot("console_$id") { SystemScreen(SystemCatalog.byId(id)!!, names.map { game(it, id) }, {}, {}, { _, _ -> }, {}) }
     }
     @Test fun console_ps2() = console("ps2")
+    @Test fun console_psp() = console("psp")
     @Test fun console_wii() = console("wii")
     @Test fun console_switch() = console("switch")
     @Test fun console_3ds() = console("3ds")
@@ -101,7 +102,7 @@ class ScreenshotTest {
     @Test fun console_snes() = console("snes")
     @Test fun pods() {
         val games = listOf("Spyro the Dragon", "Tekken 3", "Fox Trails").mapIndexed { i, n -> game(n, "psx", 5).copy(playSeconds = 3600L * (3 - i) + 600, launchCount = 4 - i, lastPlayedAt = 1_700_000_000_000L + i) }
-        shot("pods_log") { com.eclipse.launcher.feature.pods.PodsScreen(games, {}, {}) }
+        shot("pods_log") { com.eclipse.launcher.feature.pods.PodsScreen(games, {}, {}, {}) }
     }
     @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
     @Test fun settingsLight() { shot("settings_light", ThemeMode.LIGHT) { com.eclipse.launcher.feature.settings.SettingsScreen(EclipseSettings(themeMode = ThemeMode.LIGHT), emptyList(), com.eclipse.launcher.core.library.ScanState.Idle, {}, {}, {}, {}, {}, {}) } }

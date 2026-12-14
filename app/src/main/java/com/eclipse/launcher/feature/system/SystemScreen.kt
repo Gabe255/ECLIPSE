@@ -156,8 +156,8 @@ fun SystemScreen(
                     Box(Modifier.weight(1f).fillMaxWidth()) { ConsolePage(skin, SkinProps(shown, system, focusedUri ?: focused?.uri, { focusedUri = it.uri }, onPlay,
                         Filter.entries.map { it.label }, filter.ordinal, { filter = Filter.entries[it] }, onBack,
                         { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null)) }
-                    // Button prompts on a dark strip, so they read on every console's colours
-                    CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
+                    // Button prompts on a dark strip, so they read on every console's colours (menus copied to a T have none, like the real thing)
+                    if (!skin.fullScreen) CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
                         HintBar(
                             left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
                             right = listOf("LB" to "Filter", "SELECT" to "Sort", "L2 R2" to "Console"),
