@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +56,18 @@ import com.eclipse.launcher.core.library.SystemCatalog
 import com.eclipse.launcher.core.settings.EclipseSettings
 import com.eclipse.launcher.feature.dashboard.Dashboards
 
-private enum class Section(val label: String) { APPEARANCE("Appearance"), HOME("Home & systems"), LIBRARY("Library"), ART("Art & data"), EMULATORS("Emulators"), CONTROLS("Controls"), DISPLAY("Display"), ABOUT("About") }
+/** Settings categories, grouped the way Cocoon groups them. */
+private enum class Section(val label: String, val glyph: String, val blurb: String) {
+    LOOK("Look & feel", "◐", "Light or dark, sounds, guide, Theme Studio"),
+    LAYOUT("Grid & layout", "▦", "Home style, dock, widgets, systems on Home"),
+    LIBRARY("Library & data", "▤", "Game folders, Android games, art, backups"),
+    INTEGRATIONS("Integrations", "⇄", "RetroAchievements, ScreenScraper, SteamGridDB"),
+    EMULATORS("Emulators", "▶", "Which emulator each system uses"),
+    CONTROLS("Controls", "✚", "Buttons, A/B swap"),
+    SCREENS("Screens", "▭", "Second screen, home app, display check"),
+    SYSTEM("System & advanced", "⚙", "Startup, fast boot, motion"),
+    ABOUT("About ECLIPSE", "ⓘ", "Version and privacy"),
+}
 
 /** What the Display page shows: every display Android reports, and the second-screen actions. */
 data class DisplayUi(
@@ -90,60 +102,58 @@ fun SettingsScreen(
     onAndroidGame: (String, Boolean) -> Unit = { _, _ -> },
     displayUi: DisplayUi = DisplayUi(),
 ) {
-    var section by remember { mutableStateOf(Section.APPEARANCE) }
+    var sectionName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val section = sectionName?.let { Section.valueOf(it) }
+    androidx.activity.compose.BackHandler { if (section != null) sectionName = null else onBack() }
     val c = Eclipse.colors
     CosmicBackground {
-        Row(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 28.dp)) {
-            Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("SETTINGS", style = MaterialTheme.typography.headlineMedium, color = c.text)
-                Spacer(Modifier.height(10.dp))
-                for (s in Section.entries) {
-                    SettingRow(s.label, null, onClick = { section = s }, selected = s == section, onFocus = { section = s }, compact = true)
-                }
+        if (section == null) {
+            SettingsHome(onPick = { sectionName = it.name }, onBack = onBack)
+            return@CosmicBackground
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Settings", style = MaterialTheme.typography.titleMedium, color = c.textDim)
+                Text("  ▸  ", style = MaterialTheme.typography.titleMedium, color = c.textFaint)
+                Text(section.label, style = MaterialTheme.typography.headlineSmall, color = c.text)
                 Spacer(Modifier.weight(1f))
-                EclipseButton("Back", onBack)
+                Text("B  Categories", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
             }
-            Spacer(Modifier.width(20.dp))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(c.stroke))
-            Spacer(Modifier.width(20.dp))
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                item { Text(section.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 8.dp, top = 4.dp)) }
+            Spacer(Modifier.height(10.dp))
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                 when (section) {
-                    Section.APPEARANCE -> {
-                        item { Choice("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
-                        item { Toggle("Reduce motion", "Turns off zooms, fades and slides.", settings.reducedMotion) { v -> onChange { it.copy(reducedMotion = v) } } }
-                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
-                        item { Toggle("Startup animation every time", "Also play it each time you come back to ECLIPSE from your other apps (not after a game).", settings.bootEvery) { v -> onChange { it.copy(bootEvery = v) } } }
+                    Section.LOOK -> {
+                        item { Pills("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
+                        item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
+                        item { Toggle("Guide", "A little helper that shows what the buttons do on each screen.", settings.guide) { v -> onChange { it.copy(guide = v) } } }
+                        item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
+                        item { SettingRow("Theme Studio", "Accent colour, wallpaper, home style, system art", onClick = onThemeStudio) { Text("›", style = MaterialTheme.typography.titleLarge, color = c.textDim) } }
+                    }
+                    Section.LAYOUT -> {
+                        item { Header("Home") }
+                        item { Choice("Home style", com.eclipse.launcher.feature.dashboard.Dashboards.all.map { it.id to it.name }, settings.dashboard) { d -> onChange { it.copy(dashboard = d) } } }
                         item { Toggle("Dock", "The row of shortcuts and pinned apps at the bottom of Home. Pin apps from the Apps tab with Y.", settings.showDock) { v -> onChange { it.copy(showDock = v) } } }
-                        item { Eyebrow("Widgets · press down from your systems on Home to reach them") }
+                        item { Header("Widgets · press down from your systems on Home to reach them") }
                         for ((id, label) in com.eclipse.launcher.core.settings.WIDGETS) {
                             val on = id in settings.widgets
                             val pos = settings.widgets.indexOf(id)
                             item {
-                                Toggle(if (on) "${pos + 1}.  $label" else label, when (id) {
+                                SettingRow(if (on) "${pos + 1}.  $label" else label, when (id) {
                                     "recent" -> "The last games you played, one press to jump back in."
                                     "favorites" -> "Games you starred."
                                     "stats" -> "Games, systems, total play time and your most played game."
                                     else -> "The time and today's date."
-                                }, on) { v -> onChange { st -> st.copy(widgets = if (v) st.widgets + id else st.widgets - id) } }
-                            }
-                            if (on && pos > 0) item {
-                                EclipseButton("Move $label up", { onChange { st ->
-                                    val l = st.widgets.toMutableList(); val k = l.indexOf(id)
-                                    if (k > 0) { l.removeAt(k); l.add(k - 1, id) }
-                                    st.copy(widgets = l)
-                                } })
+                                } + if (on) "  ·  ◀ ▶ move" else "", onClick = { onChange { st -> st.copy(widgets = if (on) st.widgets - id else st.widgets + id) } },
+                                    onLeft = if (on) ({ onChange { st -> st.copy(widgets = moveUp(st.widgets, id)) } }) else null,
+                                    onRight = if (on) ({ onChange { st -> st.copy(widgets = moveUp(st.widgets.reversed(), id).reversed()) } }) else null) {
+                                    Text(if (on) "On" else "Off", style = MaterialTheme.typography.titleSmall, color = if (on) c.accent else c.textFaint)
+                                }
                             }
                         }
-                        item { Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Header("System pages") }
                         item { Toggle("Console-style system pages", "Each system's page looks like that console's own menu: a wave menu for PlayStation, channels for Wii, a home row for Switch, two screens for DS and 3DS, shelves for cartridge systems.", settings.consolePages) { v -> onChange { it.copy(consolePages = v) } } }
-                        item { Toggle("Guide", "A little helper that shows what the buttons do on each screen.", settings.guide) { v -> onChange { it.copy(guide = v) } } }
-                        item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
-                        item { Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } } }
-                        item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
-                        item { EclipseButton("Open Theme Studio", onThemeStudio, primary = true) }
-                    }
-                    Section.HOME -> {
+                        item { Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Header("Systems on Home") }
                         item { Toggle("Show systems with no games", "Off: Home only shows systems ECLIPSE found games for.", settings.showEmptySystems) { v -> onChange { it.copy(showEmptySystems = v) } } }
                         item { Text("A: show or hide  ·  ◀ ▶: move earlier or later. On Home you can also press X on a system to pick it up and move it.", style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 6.dp)) }
                         item {
@@ -195,8 +205,8 @@ fun SettingsScreen(
                                 Text(if (on) "Game" else "Not a game", style = MaterialTheme.typography.titleSmall, color = if (on) c.accent else c.textFaint)
                             }
                         }
-                    }
-                    Section.ART -> if (artData != null) {
+                        if (artData != null) {
+                            item { Header("Art and data") }
                         item { Text("Sources, in order", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.padding(start = 18.dp)) }
                         item { Text("Each source only fills what the ones above it missed. A: turn on or off  ·  ◀ ▶: move up or down.", style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(start = 18.dp, bottom = 4.dp)) }
                         items(settings.artSources, key = { "src-$it" }) { id ->
@@ -222,8 +232,16 @@ fun SettingsScreen(
                                     color = when { off -> c.textFaint; !ready -> c.warning; else -> c.accent })
                             }
                         }
-                        item { ScreenScraperLogin(artData) }
                         artSection(artData, settings, onChange)
+                        }
+                    }
+                    Section.INTEGRATIONS -> {
+                        if (artData != null) {
+                            item { IntegrationStatus(artData) }
+                            item { RetroAchievementsLogin() }
+                            item { ScreenScraperLogin(artData) }
+                            item { SteamGridKey(artData.hasSteamGridKey, artData.onSteamGridKey) }
+                        }
                     }
                     Section.EMULATORS -> {
                         item { Text("ECLIPSE finds the emulators you have installed. Pick which one each system uses; a game can still override it in its details.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
@@ -267,7 +285,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    Section.DISPLAY -> {
+                    Section.SCREENS -> {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Eyebrow("Home app")
@@ -300,13 +318,92 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    Section.SYSTEM -> {
+                        item { Toggle("Startup animation", "Play the ECLIPSE boot sequence when the app starts.", settings.bootAnimation) { v -> onChange { it.copy(bootAnimation = v) } } }
+                        item { Toggle("Startup animation every time", "Also play it each time you come back to ECLIPSE from your other apps (not after a game).", settings.bootEvery) { v -> onChange { it.copy(bootEvery = v) } } }
+                        item { Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } } }
+                        item { Toggle("Reduce motion", "Turns off zooms, fades and slides.", settings.reducedMotion) { v -> onChange { it.copy(reducedMotion = v) } } }
+                    }
                     Section.ABOUT -> {
                         item { Eyebrow("ECLIPSE"); Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, color = c.text) }
                         item { Text("Your library and settings stay on this device. ECLIPSE has no analytics or tracking. ECLIPSE does not include games, BIOS files or emulators.", style = MaterialTheme.typography.bodyLarge, color = c.textDim) }
                     }
+                    null -> {}
+
                 }
             }
         }
+    }
+}
+
+/** The first Settings page: every category as a large card, like Cocoon on a small screen. */
+@Composable
+private fun SettingsHome(onPick: (Section) -> Unit, onBack: () -> Unit) {
+    val c = Eclipse.colors
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, color = c.text)
+            Spacer(Modifier.weight(1f))
+            Text("A  Open    B  Back", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
+        }
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(220.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.weight(1f)) {
+            items(Section.entries.size) { i ->
+                val sec = Section.entries[i]
+                com.eclipse.launcher.core.design.FocusCard(onClick = { onPick(sec) }, focusScale = 1.04f,
+                    modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).fillMaxWidth().height(120.dp)) { f ->
+                    Column(Modifier.fillMaxSize().padding(16.dp)) {
+                        Text(sec.glyph, style = MaterialTheme.typography.headlineMedium, color = if (f) c.accent else c.textDim)
+                        Spacer(Modifier.weight(1f))
+                        Text(sec.label, style = MaterialTheme.typography.titleMedium, color = c.text)
+                        Text(sec.blurb, style = MaterialTheme.typography.bodySmall, color = c.textDim, maxLines = 2)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A small section heading inside a category. */
+@Composable
+private fun Header(text: String) = Eyebrow(text, Modifier.padding(start = 18.dp, top = 18.dp, bottom = 6.dp))
+
+/** Short choices as pills (all options visible). ◀ ▶ or A changes it, like Cocoon's pill selectors. */
+@Composable
+private fun <T> Pills(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    val c = Eclipse.colors
+    val idx = options.indexOfFirst { it.first == selected }
+    fun step(d: Int) { if (options.isNotEmpty()) onPick(options[if (idx < 0) 0 else (idx + d + options.size) % options.size].first) }
+    SettingRow(title, null, onClick = { step(1) }, onLeft = { step(-1) }, onRight = { step(1) }) {
+        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surfaceHigh).padding(3.dp)) {
+            options.forEachIndexed { i, (_, label) ->
+                Text(label, style = MaterialTheme.typography.titleSmall, color = if (i == idx) c.onAccent else c.textDim,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (i == idx) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                        .padding(horizontal = 14.dp, vertical = 5.dp))
+            }
+        }
+    }
+}
+
+/** One line per online service: whether its login works, like Cocoon's Integrations page. */
+@Composable
+private fun IntegrationStatus(a: ArtDataUi) {
+    val c = Eclipse.colors
+    val ra = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.eclipse.launcher.EclipseApp).achievements
+    Column(Modifier.padding(start = 18.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((name, ok, note) in listOf(
+            Triple("RetroAchievements", ra.signedIn, if (ra.signedIn) "Signed in as ${ra.user}" else "Not signed in"),
+            Triple("ScreenScraper", a.screenScraperReady, when { !a.screenScraperReady -> "Needs a developer login"; a.screenScraperUser != null -> "Signed in as ${a.screenScraperUser}"; else -> "Ready, no account" }),
+            Triple("SteamGridDB", a.hasSteamGridKey, if (a.hasSteamGridKey) "Key saved" else "No key"),
+        )) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(if (ok) androidx.compose.ui.graphics.Color(0xFF4ADE80) else c.textFaint))
+            Text(name, style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.padding(start = 10.dp).width(170.dp))
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = c.textDim)
+        }
+        Text("Everything here is optional and free. Logins are stored encrypted on this device.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
     }
 }
 
@@ -431,8 +528,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtData
         EclipseButton("Scrape all games", a.onGetArt, primary = true)
     }
     item { Toggle("Find art automatically", "Look for art on its own after every scan. Off: new games have no art until you scrape or pick it.", settings.autoScrape) { v -> onChange { it.copy(autoScrape = v) } } }
-    item { RetroAchievementsLogin() }
-    item { SteamGridKey(a.hasSteamGridKey, a.onSteamGridKey) }
     item {
         Eyebrow("Data folder")
         Text(a.dataFolderLabel?.let { "Using: $it" } ?: "Not set. Choose a folder (for example ECLIPSE on your SD card) and ECLIPSE also saves art and backups there, so they survive reinstalling the app.",
