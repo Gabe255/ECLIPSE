@@ -139,3 +139,25 @@ fun HintChip(button: String, label: String, modifier: Modifier = Modifier) {
         Text("  $label", style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = c.textDim)
     }
 }
+
+
+/**
+ * How lists scroll when focus moves: the selected item glides (a soft spring) and stays inside the middle
+ * band of the row instead of hugging the edge, the way console menus move.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Suppress("DEPRECATION")
+val GlideIntoView = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val lead = containerSize * 0.18f
+        val trail = containerSize * 0.82f
+        if (size > trail - lead) return offset - lead
+        return when {
+            offset < lead -> offset - lead
+            offset + size > trail -> offset + size - trail
+            else -> 0f
+        }
+    }
+}

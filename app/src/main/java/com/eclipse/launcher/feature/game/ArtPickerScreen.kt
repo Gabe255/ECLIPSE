@@ -1,5 +1,8 @@
 package com.eclipse.launcher.feature.game
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,27 +114,28 @@ fun ArtPickerScreen(
         }
         val list = choices.orEmpty()
         val ratio = when (kind) { CoverArt.Kind.COVER -> 0.7f; CoverArt.Kind.HERO -> 1.9f; CoverArt.Kind.LOGO -> 2.4f }
-        LazyVerticalGrid(
-            GridCells.Adaptive(if (kind == CoverArt.Kind.COVER) 130.dp else 240.dp), Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 34.dp, end = 34.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            itemsIndexed(list, key = { _, ch -> ch.full }) { _, ch ->
-                Tile({ busy = true; scope.launch { done(art.apply(game, kind, ch)) } }, Modifier.aspectRatio(ratio), radius = 10.dp) {
-                    Box(Modifier.fillMaxSize().background(if (kind == CoverArt.Kind.LOGO) Color(0xFF2A2D3A) else c.surface)) {
-                        AsyncImage(ch.thumb, null, contentScale = if (kind == CoverArt.Kind.LOGO) ContentScale.Fit else ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().padding(if (kind == CoverArt.Kind.LOGO) 10.dp else 0.dp))
-                        Text(ch.source, style = MaterialTheme.typography.labelSmall, color = Color.White,
-                            modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp))
+        var preview by remember(tab) { mutableStateOf<String?>(null) }
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            LazyVerticalGrid(
+                GridCells.Adaptive(if (kind == CoverArt.Kind.COVER) 110.dp else 200.dp), Modifier.weight(0.55f).fillMaxHeight(),
+                contentPadding = PaddingValues(start = 34.dp, end = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(list, key = { _, ch -> ch.full }) { _, ch ->
+                    Tile({ busy = true; scope.launch { done(art.apply(game, kind, ch)) } },
+                        Modifier.aspectRatio(ratio).onFocusChanged { if (it.isFocused) preview = ch.thumb }, radius = 10.dp) {
+                        Box(Modifier.fillMaxSize().background(if (kind == CoverArt.Kind.LOGO) Color(0xFF2A2D3A) else c.surface)) {
+                            AsyncImage(ch.thumb, null, contentScale = if (kind == CoverArt.Kind.LOGO) ContentScale.Fit else ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().padding(if (kind == CoverArt.Kind.LOGO) 10.dp else 0.dp))
+                            Text(ch.source, style = MaterialTheme.typography.labelSmall, color = Color.White,
+                                modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
                     }
                 }
             }
+            Preview(game, kind, preview, Modifier.weight(0.45f).fillMaxHeight().padding(end = 34.dp, bottom = 12.dp))
         }
-        if (current != null) Row(Modifier.padding(start = 40.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Now:", style = MaterialTheme.typography.labelMedium, color = c.textDim)
-            AsyncImage(File(current), null, contentScale = ContentScale.Fit, modifier = Modifier.padding(start = 8.dp).height(34.dp).width(80.dp))
-        }
-        HintBar(left = listOf("A" to "Use this", "B" to "Back"), right = listOf("LB" to "Cover · Background · Logo"))
+        HintBar(left = listOf("A" to "Use this", "B" to "Back", "↕↔" to "Preview"), right = listOf("LB" to "Cover · Background · Logo"))
     }
 }
 
@@ -141,5 +145,44 @@ private fun SmallAction(label: String, modifier: Modifier = Modifier, onClick: (
     Tile(onClick, modifier.padding(end = 8.dp).height(40.dp), radius = 12.dp, gap = 2.dp, lift = 1f) { f ->
         Text(label, style = MaterialTheme.typography.labelLarge, color = c.text,
             modifier = Modifier.background(if (f) c.accentSoft else c.surfaceHigh).padding(horizontal = 14.dp, vertical = 10.dp))
+    }
+}
+
+
+/**
+ * How the game will look with the picture you're on, before you use it: the background with the logo on top
+ * (like Home and the game page), and the cover as a library tile. Pictures not being changed stay as they are now.
+ */
+@Composable
+private fun Preview(game: GameEntity, kind: CoverArt.Kind, candidate: String?, modifier: Modifier) {
+    val c = Eclipse.colors
+    fun pick(k: CoverArt.Kind, now: String?): Any? = if (kind == k && candidate != null) candidate else now?.let { File(it) }
+    val hero = pick(CoverArt.Kind.HERO, game.heroPath)
+    val cover = pick(CoverArt.Kind.COVER, game.coverPath)
+    val logo = pick(CoverArt.Kind.LOGO, game.logoPath)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(if (candidate == null) "PREVIEW · move over a picture" else "PREVIEW", style = MaterialTheme.typography.labelMedium, color = c.textDim)
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(c.surface)) {
+            androidx.compose.animation.Crossfade(hero ?: cover, animationSpec = androidx.compose.animation.core.tween(180), label = "pv") { m ->
+                if (m != null) AsyncImage(m, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))
+            Box(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                if (logo != null) AsyncImage(logo, game.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart, modifier = Modifier.height(56.dp).width(200.dp))
+                else Text(game.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2)
+            }
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(96.dp).aspectRatio(0.7f).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(c.surfaceHigh)) {
+                androidx.compose.animation.Crossfade(cover, animationSpec = androidx.compose.animation.core.tween(180), label = "pc") { m ->
+                    if (m != null) AsyncImage(m, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Text(game.title, style = MaterialTheme.typography.labelLarge, color = c.textDim, modifier = Modifier.padding(8.dp))
+                }
+            }
+            Column {
+                Text("Library tile", style = MaterialTheme.typography.labelLarge, color = c.text)
+                Text("Background and logo show on Home, the game page and the top screen.", style = MaterialTheme.typography.bodySmall, color = c.textDim)
+            }
+        }
     }
 }

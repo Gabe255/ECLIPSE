@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.eclipse.launcher
 
 import android.os.Bundle
@@ -130,7 +132,8 @@ class MainActivity : ComponentActivity() {
                 val crowned by app.achievements.crowned.collectAsState()
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds,
                     com.eclipse.launcher.core.design.LocalCrowned provides crowned,
-                    com.eclipse.launcher.feature.dashboard.LocalGlass provides s.glass) {
+                    com.eclipse.launcher.feature.dashboard.LocalGlass provides s.glass,
+                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.eclipse.launcher.core.design.GlideIntoView) {
                     EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },

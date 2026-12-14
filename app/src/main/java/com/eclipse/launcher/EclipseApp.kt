@@ -8,7 +8,16 @@ import com.eclipse.launcher.core.library.LibraryRepository
 import com.eclipse.launcher.core.settings.SettingsStore
 
 /** Shared services. Every dashboard preset and screen uses these same instances. */
-class EclipseApp : Application() {
+class EclipseApp : Application(), coil.ImageLoaderFactory {
+    /** Images fade in instead of popping, are cached on disk, and use a lighter pixel format on covers to save memory. */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .crossfade(160)
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.22).build() }
+        .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("images")).maxSizeBytes(256L * 1024 * 1024).build() }
+        .allowRgb565(true)
+        .respectCacheHeaders(false)
+        .build()
+
     val db by lazy { EclipseDatabase.build(this) }
     val settings by lazy { SettingsStore(this) }
     val library by lazy { LibraryRepository(this, db) }
