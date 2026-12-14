@@ -73,9 +73,9 @@ fun SystemArtScreen(systems: List<SystemTile>, onPickImage: ((ByteArray) -> Unit
                     Column(Modifier.weight(1f)) {
                         Eyebrow("Theme Studio")
                         Text("SYSTEM ART", style = MaterialTheme.typography.displayMedium, color = c.text)
-                        Text(installed?.let { "Using: $it" } ?: "No pack yet. Systems show their games' art.", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
+                        Text(installed?.let { "Using: $it" } ?: "Using ECLIPSE's own art. Packs below are optional.", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
                     }
-                    if (installed != null) EclipseButton("Remove pack", { art.clearAll(); status = "Pack removed." })
+                    if (installed != null) EclipseButton("Use ECLIPSE art", { art.clearAll(); status = "Back to ECLIPSE's own art." })
                     Spacer(Modifier.size(10.dp))
                     EclipseButton("Done", onBack, primary = true)
                 }

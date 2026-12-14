@@ -150,7 +150,11 @@ fun SystemArtImage(tile: SystemTile, modifier: Modifier = Modifier, showName: Bo
 /** Full-screen background for a focused system: its own art if set, else its game art. */
 @Composable
 fun SystemBackdrop(tile: SystemTile?, modifier: Modifier = Modifier): Boolean {
-    val own = tile?.art ?: return false
+    if (tile == null) return false
+    val own = tile.art ?: if (com.eclipse.launcher.core.design.BundledSystemArt.has(tile.system.id)) {
+        AsyncImage(com.eclipse.launcher.core.design.BundledSystemArt.uri(tile.system.id, wide = true), null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxSize())
+        return true
+    } else return false
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val inMs = Eclipse.motion.ms(350); val outMs = Eclipse.motion.ms(250)
     AnimatedContent(own to tile.artVersion, transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) }, label = "sysbd", modifier = modifier) { (path, v) ->

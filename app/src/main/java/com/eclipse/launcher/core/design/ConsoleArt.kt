@@ -37,6 +37,21 @@ import com.eclipse.launcher.core.library.GameSystem
  */
 @Composable
 fun ConsoleCard(system: GameSystem, modifier: Modifier = Modifier, games: Int? = null, nameSize: TextUnit = 17.sp, showName: Boolean = true) {
+    // ECLIPSE's own system art (assets/sysart, drawn by tools/sysart.js): square for tiles, wide for banners
+    if (BundledSystemArt.has(system.id)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+            val wide = maxHeight.value > 0f && maxWidth / maxHeight > 1.35f
+            coil.compose.AsyncImage(BundledSystemArt.uri(system.id, wide), system.name,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (showName) Column(Modifier.fillMaxWidth().align(Alignment.BottomStart)
+                .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f))).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(system.name, style = CardTitle.copy(fontSize = nameSize, lineHeight = nameSize * 1.05f), color = Color.White, maxLines = 2)
+                if (games != null) Text("$games ${if (games == 1) "game" else "games"}", style = TextStyle(fontSize = (nameSize.value * 0.6f).sp),
+                    color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+            }
+        }
+        return
+    }
     val tint = system.tint
     val top = lerp(tint, Color.White, 0.35f)
     val bottom = lerp(tint, Color.Black, 0.25f)
@@ -306,4 +321,13 @@ enum class ConsoleShape {
             else -> WIDE_HANDHELD
         }
     }
+}
+
+
+/** The system art that ships inside ECLIPSE (original drawings, no logos). */
+object BundledSystemArt {
+    private val ids = setOf("nes","snes","n64","gc","wii","wiiu","gb","gbc","gba","nds","3ds","switch","psx","ps2","ps3","ps4","ps5","psp","psvita",
+        "xbox","xbox360","genesis","sms","gg","segacd","32x","saturn","dreamcast","arcade","pce","atari2600","lynx","ngp","ws","ports","dos","android")
+    fun has(id: String) = id in ids
+    fun uri(id: String, wide: Boolean) = "file:///android_asset/sysart/$id${if (wide) "_wide" else ""}.webp"
 }
