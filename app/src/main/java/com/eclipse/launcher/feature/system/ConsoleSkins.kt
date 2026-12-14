@@ -98,7 +98,9 @@ enum class ConsoleSkin {
     /** GameCube, Dreamcast, Saturn, Sega CD: a disc carousel with the selected game large in the middle. */
     CAROUSEL,
     /** Cartridge consoles and handhelds: boxes standing on shelves. */
-    SHELF;
+    SHELF,
+    /** Arcade: a cabinet with a glowing marquee, a CRT screen and a neon game list. */
+    CABINET;
 
     companion object {
         fun forSystem(id: String): ConsoleSkin? = when (id) {
@@ -108,6 +110,7 @@ enum class ConsoleSkin {
             "nds", "3ds" -> TWO_SCREEN
             "xbox", "xbox360" -> TILES
             "gc", "dreamcast", "saturn", "segacd" -> CAROUSEL
+            "arcade" -> CABINET
             "nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
             else -> null
         }
@@ -144,6 +147,7 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.TILES -> TilesPage(p)
         ConsoleSkin.CAROUSEL -> CarouselPage(p)
         ConsoleSkin.SHELF -> ShelfPage(p)
+        ConsoleSkin.CABINET -> CabinetPage(p)
     }
 }
 
@@ -168,7 +172,11 @@ private fun GrabFocus(p: SkinProps, first: FocusRequester) {
 @Composable
 private fun Art(g: GameEntity, system: GameSystem, modifier: Modifier, wide: Boolean = false, titleSize: Float = 13f) {
     val path = if (wide) g.heroPath ?: g.coverPath else g.coverPath
-    if (path != null) AsyncImage(File(path), g.title, contentScale = ContentScale.Crop, modifier = modifier)
+    if (path != null) Box(modifier) {
+        AsyncImage(File(path), g.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (g.uri in com.eclipse.launcher.core.design.LocalCrowned.current) Text("♛", color = Color(0xFFFFD24A), fontSize = (titleSize + 3).sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(horizontal = 5.dp))
+    }
     else GameCover(g, system, modifier, titleSize = titleSize.sp)
 }
 
@@ -504,3 +512,56 @@ private fun ShelfPage(p: SkinProps) {
     }
 }
 
+
+
+// ---------- CABINET (Arcade) ----------
+
+@Composable
+private fun CabinetPage(p: SkinProps) {
+    val first = remember { FocusRequester() }
+    val list = rememberLazyListState(p.startIndex)
+    GrabFocus(p, first)
+    val g = p.focused
+    val t = rememberInfiniteTransition(label = "neon")
+    val glow by t.animateFloat(0.75f, 1f, infiniteRepeatable(tween(1400), androidx.compose.animation.core.RepeatMode.Reverse), label = "g")
+    val neon = Color(0xFFFF3EA5); val cyan = Color(0xFF35E6FF)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B0716), Color(0xFF140A26), Color(0xFF07040D))))) {
+        // Marquee
+        Box(Modifier.fillMaxWidth().height(70.dp).background(Brush.horizontalGradient(listOf(Color(0xFF1C0F33), Color(0xFF2A1248), Color(0xFF1C0F33)))),
+            contentAlignment = Alignment.Center) {
+            Text((g?.title ?: p.system.name).uppercase(), color = neon.copy(alpha = glow), fontSize = 28.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 40.dp).shadow(0.dp))
+            Row(Modifier.align(Alignment.CenterEnd).padding(end = 24.dp)) { Clock(cyan, 16f) }
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(cyan, neon, cyan))))
+        Row(Modifier.weight(1f).fillMaxWidth().padding(28.dp)) {
+            // Neon list
+            LazyColumn(state = list, modifier = Modifier.weight(0.42f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                itemsIndexed(p.games, key = { _, x -> x.uri }) { i, x ->
+                    var f by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (f) neon.copy(alpha = 0.18f) else Color.Transparent)
+                        .item(p, i, first) { f = it }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (f) "▶ " else "   ", color = cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(x.title.uppercase(), color = if (f) Color.White else cyan.copy(alpha = 0.55f), fontSize = if (f) 17.sp else 15.sp,
+                            fontWeight = if (f) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            Spacer(Modifier.width(26.dp))
+            // CRT screen with scanlines
+            Column(Modifier.weight(0.58f).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(26.dp)).background(Color.Black)
+                    .border(6.dp, Color(0xFF241638), RoundedCornerShape(26.dp))) {
+                    if (g != null) Art(g, p.system, Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(18.dp)), wide = true, titleSize = 20f)
+                    Canvas(Modifier.fillMaxSize()) {
+                        var y = 0f
+                        while (y < size.height) { drawRect(Color.Black.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, 1.5f)); y += 4f }
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), radius = 900f)))
+                }
+                Text(if (g != null) "PRESS  A  TO  PLAY" + (if (g.playSeconds > 0) "    ·    ${playLine(g).uppercase()}" else "") else "INSERT COIN",
+                    color = Color(0xFFFFD24A).copy(alpha = glow), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
+    }
+}
