@@ -38,8 +38,8 @@ import com.eclipse.launcher.core.library.GameSystem
 @Composable
 fun ConsoleCard(system: GameSystem, modifier: Modifier = Modifier, games: Int? = null, nameSize: TextUnit = 17.sp, showName: Boolean = true) {
     val tint = system.tint
-    val top = lerp(tint, Color.White, 0.12f)
-    val bottom = lerp(tint, Color.Black, 0.55f)
+    val top = lerp(tint, Color.White, 0.35f)
+    val bottom = lerp(tint, Color.Black, 0.25f)
     Box(modifier.background(Brush.linearGradient(listOf(top, tint, bottom), start = Offset.Zero, end = Offset(600f, 900f)))) {
         // soft light from the top-left and a dark floor, so the outline reads on every colour
         Canvas(Modifier.fillMaxSize()) {
@@ -52,7 +52,9 @@ fun ConsoleCard(system: GameSystem, modifier: Modifier = Modifier, games: Int? =
             val side = minOf(size.width, size.height * 1.25f)
             val box = Size(side, side * 0.8f)
             val o = Offset((size.width - box.width) / 2, (size.height - box.height) / 2)
-            ConsoleShape.of(system.id).draw(this, o, box, lerp(tint, Color.White, 0.85f))
+            // soft shadow under the hardware, then the hardware itself
+            drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent)), Offset(o.x + box.width * 0.1f, o.y + box.height * 0.82f), Size(box.width * 0.8f, box.height * 0.22f))
+            ConsoleShape.of(system.id).draw(this, o, box, lerp(Color.White, tint, 0.08f))
         }
         if (showName) Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(system.maker.uppercase(), style = TextStyle(fontSize = (nameSize.value * 0.55f).sp, letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold),
@@ -72,20 +74,22 @@ enum class ConsoleShape {
     fun draw(d: DrawScope, o: Offset, box: Size, ink: Color) = with(d) {
         val W = box.width; val H = box.height
         val sw = W * 0.018f
-        val line = Stroke(width = sw, cap = StrokeCap.Round)
-        val fill = ink.copy(alpha = 0.10f)
+        val line = Stroke(width = sw * 0.7f, cap = StrokeCap.Round)
+        // Solid, toy-like hardware (iiSU-style icons) instead of thin outlines: a light body, dark glass, dark buttons
+        val fill = ink
+        val edge = Color.Black.copy(alpha = 0.22f)
+        val dark = Color(0xFF15171D)
         fun p(x: Float, y: Float) = Offset(o.x + x * W, o.y + y * H)
         fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, filled: Boolean = true, a: Float = 1f) {
             if (filled) drawRoundRect(fill, p(x, y), Size(w * W, h * H), CornerRadius(r * W))
-            drawRoundRect(ink.copy(alpha = a), p(x, y), Size(w * W, h * H), CornerRadius(r * W), style = line)
+            drawRoundRect(edge.copy(alpha = edge.alpha * a), p(x, y), Size(w * W, h * H), CornerRadius(r * W), style = line)
         }
         fun screen(x: Float, y: Float, w: Float, h: Float, r: Float = 0.012f) {
-            drawRoundRect(ink.copy(alpha = 0.22f), p(x, y), Size(w * W, h * H), CornerRadius(r * W))
-            drawRoundRect(ink, p(x, y), Size(w * W, h * H), CornerRadius(r * W), style = line)
-            drawLine(ink.copy(alpha = 0.35f), p(x + w * 0.12f, y + h * 0.75f), p(x + w * 0.45f, y + h * 0.2f), sw * 0.8f, StrokeCap.Round)
+            drawRoundRect(dark, p(x, y), Size(w * W, h * H), CornerRadius(r * W))
+            drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), p(x, y), p(x + w * 0.6f, y + h)), p(x, y), Size(w * W, h * H), CornerRadius(r * W))
         }
         fun circle(x: Float, y: Float, r: Float, filled: Boolean = false) {
-            if (filled) drawCircle(ink.copy(alpha = 0.9f), r * W, p(x, y)) else drawCircle(ink, r * W, p(x, y), style = line)
+            if (filled) drawCircle(dark.copy(alpha = 0.85f), r * W, p(x, y)) else drawCircle(edge, r * W, p(x, y), style = line)
         }
         fun dpad(x: Float, y: Float, s: Float) {
             val a = s * W; val b = a / 3f; val c = p(x, y)
@@ -94,13 +98,13 @@ enum class ConsoleShape {
                 lineTo(c.x + a / 2, c.y + b / 2); lineTo(c.x + b / 2, c.y + b / 2); lineTo(c.x + b / 2, c.y + a / 2); lineTo(c.x - b / 2, c.y + a / 2)
                 lineTo(c.x - b / 2, c.y + b / 2); lineTo(c.x - a / 2, c.y + b / 2); lineTo(c.x - a / 2, c.y - b / 2); lineTo(c.x - b / 2, c.y - b / 2); close()
             }
-            drawPath(path, ink.copy(alpha = 0.25f)); drawPath(path, ink, style = Stroke(sw * 0.8f))
+            drawPath(path, dark.copy(alpha = 0.85f))
         }
         fun faceButtons(x: Float, y: Float, s: Float, four: Boolean = true) {
             if (four) { circle(x, y - s, s * 0.45f, true); circle(x, y + s, s * 0.45f, true); circle(x - s, y, s * 0.45f, true); circle(x + s, y, s * 0.45f, true) }
             else { circle(x - s * 0.6f, y + s * 0.35f, s * 0.55f, true); circle(x + s * 0.6f, y - s * 0.35f, s * 0.55f, true) }
         }
-        fun ln(x1: Float, y1: Float, x2: Float, y2: Float, a: Float = 1f) = drawLine(ink.copy(alpha = a), p(x1, y1), p(x2, y2), sw, StrokeCap.Round)
+        fun ln(x1: Float, y1: Float, x2: Float, y2: Float, a: Float = 1f) = drawLine(edge.copy(alpha = 0.35f * a), p(x1, y1), p(x2, y2), sw, StrokeCap.Round)
 
         when (this@ConsoleShape) {
             TALL_HANDHELD -> {
@@ -142,11 +146,11 @@ enum class ConsoleShape {
             }
             CUBE -> {
                 val top = Path().apply { moveTo(p(0.5f, 0.12f).x, p(0.5f, 0.12f).y); lineTo(p(0.8f, 0.27f).x, p(0.8f, 0.27f).y); lineTo(p(0.5f, 0.42f).x, p(0.5f, 0.42f).y); lineTo(p(0.2f, 0.27f).x, p(0.2f, 0.27f).y); close() }
-                drawPath(top, ink.copy(alpha = 0.22f)); drawPath(top, ink, style = line)
+                drawPath(top, lerp(ink, Color.White, 0.5f)); drawPath(top, edge, style = line)
                 val left = Path().apply { moveTo(p(0.2f, 0.27f).x, p(0.2f, 0.27f).y); lineTo(p(0.5f, 0.42f).x, p(0.5f, 0.42f).y); lineTo(p(0.5f, 0.88f).x, p(0.5f, 0.88f).y); lineTo(p(0.2f, 0.73f).x, p(0.2f, 0.73f).y); close() }
                 val right = Path().apply { moveTo(p(0.8f, 0.27f).x, p(0.8f, 0.27f).y); lineTo(p(0.5f, 0.42f).x, p(0.5f, 0.42f).y); lineTo(p(0.5f, 0.88f).x, p(0.5f, 0.88f).y); lineTo(p(0.8f, 0.73f).x, p(0.8f, 0.73f).y); close() }
-                drawPath(left, fill); drawPath(right, ink.copy(alpha = 0.05f)); drawPath(left, ink, style = line); drawPath(right, ink, style = line)
-                drawOval(ink, p(0.38f, 0.21f), Size(0.24f * W, 0.12f * H), style = line)
+                drawPath(left, fill); drawPath(right, lerp(ink, Color.Black, 0.2f)); drawPath(left, edge, style = line); drawPath(right, edge, style = line)
+                drawOval(edge, p(0.38f, 0.21f), Size(0.24f * W, 0.12f * H), style = line)
                 ln(0.27f, 0.62f, 0.27f, 0.68f); ln(0.33f, 0.65f, 0.33f, 0.71f)
             }
             SLAB -> {
@@ -177,7 +181,7 @@ enum class ConsoleShape {
                     lineTo(p(0.32f, 0.44f).x, p(0.32f, 0.44f).y); cubicTo(p(0.36f, 0.28f).x, p(0.36f, 0.28f).y, p(0.64f, 0.28f).x, p(0.64f, 0.28f).y, p(0.68f, 0.44f).x, p(0.68f, 0.44f).y)
                     lineTo(p(0.88f, 0.46f).x, p(0.88f, 0.46f).y); lineTo(p(0.92f, 0.74f).x, p(0.92f, 0.74f).y); close()
                 }
-                drawPath(body, fill); drawPath(body, ink, style = line)
+                drawPath(body, fill); drawPath(body, edge, style = line)
                 rr(0.4f, 0.33f, 0.2f, 0.06f, 0.01f)
                 for (i in 0..3) circle(0.26f + i * 0.16f, 0.66f, 0.02f)
             }
@@ -209,20 +213,20 @@ enum class ConsoleShape {
                     cubicTo(p(0.2f, 0.26f).x, p(0.2f, 0.26f).y, p(0.8f, 0.26f).x, p(0.8f, 0.26f).y, p(0.92f, 0.5f).x, p(0.92f, 0.5f).y)
                     lineTo(p(0.92f, 0.72f).x, p(0.92f, 0.72f).y); close()
                 }
-                drawPath(body, fill); drawPath(body, ink, style = line)
+                drawPath(body, fill); drawPath(body, edge, style = line)
                 ln(0.2f, 0.58f, 0.62f, 0.58f, 0.7f); circle(0.8f, 0.62f, 0.014f, true)
             }
             SLANT -> {
                 fun slab(y: Float, h: Float) {
                     val s = Path().apply { moveTo(p(0.12f, y + h).x, p(0.12f, y + h).y); lineTo(p(0.18f, y).x, p(0.18f, y).y); lineTo(p(0.9f, y).x, p(0.9f, y).y); lineTo(p(0.84f, y + h).x, p(0.84f, y + h).y); close() }
-                    drawPath(s, fill); drawPath(s, ink, style = line)
+                    drawPath(s, fill); drawPath(s, edge, style = line)
                 }
                 slab(0.32f, 0.16f); slab(0.52f, 0.16f)
                 ln(0.5f, 0.32f, 0.47f, 0.48f, 0.7f)
             }
             BIG_BOX -> {
                 rr(0.1f, 0.28f, 0.8f, 0.46f, 0.05f)
-                circle(0.5f, 0.38f, 0.07f); drawCircle(ink.copy(alpha = 0.3f), 0.04f * W, p(0.5f, 0.38f))
+                circle(0.5f, 0.38f, 0.07f); drawCircle(dark.copy(alpha = 0.5f), 0.04f * W, p(0.5f, 0.38f))
                 ln(0.22f, 0.6f, 0.78f, 0.6f, 0.7f); circle(0.18f, 0.66f, 0.014f, true)
             }
             RING_BOX -> {
@@ -248,14 +252,14 @@ enum class ConsoleShape {
                     moveTo(p(0.16f, 0.26f).x, p(0.16f, 0.26f).y); lineTo(p(0.4f, 0.26f).x, p(0.4f, 0.26f).y); lineTo(p(0.46f, 0.34f).x, p(0.46f, 0.34f).y)
                     lineTo(p(0.84f, 0.34f).x, p(0.84f, 0.34f).y); lineTo(p(0.84f, 0.78f).x, p(0.84f, 0.78f).y); lineTo(p(0.16f, 0.78f).x, p(0.16f, 0.78f).y); close()
                 }
-                drawPath(f, fill); drawPath(f, ink, style = line)
+                drawPath(f, fill); drawPath(f, edge, style = line)
                 dpad(0.4f, 0.57f, 0.08f); faceButtons(0.62f, 0.57f, 0.03f, four = false)
             }
             COMPUTER -> {
                 rr(0.24f, 0.08f, 0.52f, 0.5f, 0.03f); screen(0.29f, 0.13f, 0.42f, 0.38f, 0.02f)
                 ln(0.46f, 0.58f, 0.44f, 0.66f); ln(0.54f, 0.58f, 0.56f, 0.66f)
                 rr(0.14f, 0.7f, 0.72f, 0.16f, 0.015f)
-                for (r in 0..1) for (i in 0..8) drawRect(ink.copy(alpha = 0.5f), p(0.18f + i * 0.072f, 0.73f + r * 0.06f), Size(0.05f * W, 0.03f * H))
+                for (r in 0..1) for (i in 0..8) drawRect(dark.copy(alpha = 0.5f), p(0.18f + i * 0.072f, 0.73f + r * 0.06f), Size(0.05f * W, 0.03f * H))
             }
             WOOD_BOX -> {
                 rr(0.1f, 0.38f, 0.8f, 0.3f, 0.02f)

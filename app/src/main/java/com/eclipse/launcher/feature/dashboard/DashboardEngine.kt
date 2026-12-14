@@ -45,6 +45,8 @@ interface DashboardActions {
     fun toggleDockApp(packageName: String) {}
     /** Opens the screen for picking which apps sit in the dock. */
     fun openPinApps() {}
+    /** Pods: little apps inside ECLIPSE (Log). */
+    fun openPods() {}
     fun openSystemArt() {}
     /** One system's games, A–Z, for layouts that preview a system's library. */
     fun gamesFor(systemId: String): kotlinx.coroutines.flow.Flow<List<GameEntity>> = kotlinx.coroutines.flow.emptyFlow()

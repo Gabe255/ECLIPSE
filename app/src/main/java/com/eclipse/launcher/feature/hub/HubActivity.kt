@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -124,8 +125,13 @@ class HubActivity : ComponentActivity() {
             sounds.enabled = s.uiSounds
             val state by vm.dashboard.collectAsState()
             val playing by app.dual.nowPlaying.collectAsState()
+            val swapped by app.dual.swapped.collectAsState()
+            val focus by hub.focus.collectAsState()
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
-                HubScreen(state, playing, app.dual, onSwap = ::swap, onLaunchApp = vm::launchApp, gamesFor = vm::gamesFor)
+                com.eclipse.launcher.core.display.SwapSlide(swapped, topScreen = false) { sw ->
+                    if (sw) DualShowcase(focus) { hub.activate() }
+                    else HubScreen(state, playing, app.dual, onSwap = ::swap, onLaunchApp = vm::launchApp, gamesFor = vm::gamesFor)
+                }
             }
         }
     }
@@ -135,10 +141,7 @@ class HubActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun swap() {
-        val mainId = app.dual.otherDisplayId(app.dual.displayIdOf(this)) ?: return
-        app.dual.swap(this, mainId)?.let { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() }
-    }
+    private fun swap() = app.dual.swapRoles()
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (hub.key(event)) return true
@@ -192,6 +195,7 @@ internal fun HubScreen(
     val dock: List<DockEntry> = pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
         DockEntry("Pin app", Icons.Rounded.Add) { dual.events.tryEmit(DualScreen.Event.Route("pinapps")) },
         DockEntry("Add games", Icons.Rounded.AddCircle) { dual.events.tryEmit(DualScreen.Event.AddFolder) },
+        DockEntry("Pods", Icons.Rounded.Star) { dual.events.tryEmit(DualScreen.Event.Route("pods")) },
         DockEntry("Search", Icons.Rounded.Search) { dual.events.tryEmit(DualScreen.Event.Route("search")) },
         DockEntry("Watch", Icons.Rounded.PlayArrow) { dual.events.tryEmit(DualScreen.Event.Route("entertainment")) },
         DockEntry("Apps", Icons.Rounded.List) { dual.events.tryEmit(DualScreen.Event.Route("library/APPS")) },
@@ -232,6 +236,19 @@ internal fun HubScreen(
             }
             Spacer(Modifier.height(8.dp))
             Dock(dock, nav)
+            // What the buttons do here, always visible (Cocoon-style prompt bar)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                val inGames = nav.systemId != null
+                for ((k, v) in listOfNotNull("A" to (if (nav.zone == HubController.Zone.DOCK) "Open" else if (inGames) "Play" else "Open"),
+                    ("B" to "Back").takeIf { inGames || nav.zone == HubController.Zone.DOCK }, ("Y" to "Details").takeIf { inGames }, "X" to "Swap screens", "▼" to "Dock")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(18.dp).clip(CircleShape).background(c.text.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                            Text(k, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.text)
+                        }
+                        Text(" $v", style = MaterialTheme.typography.labelMedium, color = c.textDim)
+                    }
+                }
+            }
         }
     }
 }

@@ -24,6 +24,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.eclipse.launcher.core.design.EclipseTheme
 import com.eclipse.launcher.core.input.InputMap
 import com.eclipse.launcher.core.input.UiAction
@@ -322,6 +326,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         override fun openThemeStudio() = nav.navigate("themes")
         override fun addGameFolder() = onPickFolder()
         override fun openPinApps() = nav.navigate("pinapps")
+        override fun openPods() = nav.navigate("pods")
         override fun openSearch() = nav.navigate("search")
         override fun launchApp(packageName: String) = vm.launchApp(packageName)
         override fun openSystemArt() = nav.navigate("systemart")
@@ -344,9 +349,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 UiAction.MENU -> if (here != "settings") nav.navigate("settings")
                 UiAction.SEARCH -> if (here != "search") nav.navigate("search")
                 // X swaps the two screens on two-screen devices
-                UiAction.SWAP_SCREENS -> (context as? android.app.Activity)?.let { act ->
-                    dual.swap(act, dual.displayIdOf(act))?.let { vm.message.value = it }
-                }
+                UiAction.SWAP_SCREENS -> if (dual.hubShowing.value) dual.swapRoles()
                 // RB on Home: the status panel
                 UiAction.FAVORITE -> if (here == "home") statusOpen = !statusOpen
                 else -> {}
@@ -385,7 +388,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             // Two screens: the top shows what's selected on the bottom screen, Cocoon-style. One screen: the home style.
             if (twoScreens) {
                 val focus by dual.hub.focus.collectAsState()
-                com.eclipse.launcher.feature.hub.DualShowcase(focus) { dual.hub.activate() }
+                val swapped by dual.swapped.collectAsState()
+                val playing by dual.nowPlaying.collectAsState()
+                com.eclipse.launcher.core.display.SwapSlide(swapped, topScreen = true) { sw ->
+                    if (sw) com.eclipse.launcher.feature.hub.HubScreen(state, playing, dual, onSwap = dual::swapRoles, onLaunchApp = vm::launchApp, gamesFor = vm::gamesFor)
+                    else com.eclipse.launcher.feature.hub.DualShowcase(focus) { dual.hub.activate() }
+                }
             } else state?.let { Dashboards.byId(it.settings.dashboard).Render(it, dash) }
         }
         composable("system/{id}") { entry ->
@@ -398,7 +406,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onHide = { if (it.uri.startsWith("app:")) vm.setAndroidGame(it.fileName, false) else vm.setHidden(it.uri, true) },
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
-                onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") })
+                onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") },
+                consolePages = vm.settings.value?.consolePages ?: true)
         }
         composable("art/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")
@@ -406,6 +415,10 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val key by vm.hasSteamGridKey.collectAsState()
             val g = game ?: return@composable
             com.eclipse.launcher.feature.game.ArtPickerScreen(g, vm.artService, key, pickers.image) { nav.popBackStack() }
+        }
+        composable("pods") {
+            val all by remember { vm.allGames }.collectAsState(emptyList())
+            com.eclipse.launcher.feature.pods.PodsScreen(all, { dash.openGame(it.uri) }) { nav.popBackStack() }
         }
         composable("pinapps") {
             val d by vm.dashboard.collectAsState()
@@ -477,7 +490,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 second = dual.secondary()?.let(dual::describe),
                 hubShowing = dual.hubShowing.collectAsState().value,
                 onOpen = { dual.openHub(activity)?.let { vm.message.value = it } },
-                onSwap = { dual.swap(activity, dual.displayIdOf(activity))?.let { vm.message.value = it } },
+                onSwap = { dual.swapRoles() },
+                onMove = { dual.swap(activity, dual.displayIdOf(activity))?.let { vm.message.value = it } },
                 onMakeHome = { (activity as? MainActivity)?.requestHomeRole(force = true) },
             )
             s?.let { SettingsScreen(it, sources, scan, vm::updateSettings, onPickFolder, vm::removeSource, vm::rescan, { nav.navigate("themes") }, { nav.popBackStack() }, rows, artUi, displayUi = displayUi,
@@ -500,4 +514,10 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     }
     val dashForStatus by vm.dashboard.collectAsState()
     com.eclipse.launcher.feature.home.StatusPanel(statusOpen, dashForStatus) { statusOpen = false }
+    // The guide: a tip from the mascot the first time each screen opens
+    val backEntry by nav.currentBackStackEntryAsState()
+    val guideOn = vm.settings.collectAsState().value?.guide == true
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = 46.dp), contentAlignment = androidx.compose.ui.Alignment.BottomEnd) {
+        com.eclipse.launcher.feature.guide.GuideOverlay(backEntry?.destination?.route, dual.hubShowing.collectAsState().value, guideOn)
+    }
 }

@@ -96,6 +96,13 @@ class DualScreen(private val app: Context) {
 
     @Volatile private var openingAt = 0L
 
+    /**
+     * Swapped: the grid and dock show on the big screen and the showcase on the small one. Swapping just switches what
+     * each screen draws (nothing closes or reopens), so it's instant and smooth.
+     */
+    val swapped = MutableStateFlow(false)
+    fun swapRoles() { swapped.value = !swapped.value }
+
     /** The display the user put ECLIPSE's main screen on with Swap; null until they swap. */
     @Volatile var preferredMain: Int? = null
 

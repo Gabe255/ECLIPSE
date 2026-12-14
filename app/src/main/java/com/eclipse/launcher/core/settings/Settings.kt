@@ -19,7 +19,7 @@ data class EclipseSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.NEBULA,
     val reducedMotion: Boolean = false,
-    val bootAnimation: Boolean = true,
+    val bootAnimation: Boolean = false,
     /** Home wallpaper: "art" (the game's art), a built-in sky id, or "custom" (a picture the user chose). */
     val wallpaper: String = "art",
     /** Where art and game info come from, in priority order: each source fills only what the ones before it missed. */
@@ -46,8 +46,12 @@ data class EclipseSettings(
     val autoScrape: Boolean = false,
     /** ECLIPSE has asked once to be the device's home app (so it doesn't nag). */
     val askedHome: Boolean = false,
+    /** The little guide that shows tips for each screen. */
+    val guide: Boolean = true,
+    /** Each system's page looks like that console's own menu (Konsoru-style). Off: ECLIPSE's own page. */
+    val consolePages: Boolean = true,
     val androidRemoved: Set<String> = emptySet(),
-    val systemIntros: Boolean = false,
+    val systemIntros: Boolean = true,
     /** Default emulator per system: system id -> emulator id ("system|label"). */
     val emulatorChoice: Map<String, String> = emptyMap(),
     val uiSounds: Boolean = true,
@@ -72,9 +76,9 @@ class SettingsStore(private val context: Context) {
         private val THEME = stringPreferencesKey("theme_mode")
         private val ACCENT = stringPreferencesKey("accent")
         private val REDUCED = booleanPreferencesKey("reduced_motion")
-        private val BOOT = booleanPreferencesKey("boot_animation")
+        private val BOOT = booleanPreferencesKey("boot_animation_v2")
         private val SOUNDS = booleanPreferencesKey("ui_sounds")
-        private val INTROS = booleanPreferencesKey("system_intros_v2")
+        private val INTROS = booleanPreferencesKey("system_intros_v3")
         private val EMUS = stringPreferencesKey("emulator_choice")
         private val DASH = stringPreferencesKey("dashboard")
         private val ORDER = stringPreferencesKey("system_order")
@@ -98,6 +102,8 @@ class SettingsStore(private val context: Context) {
         private val SWAP_AB = booleanPreferencesKey("swap_ab")
         private val AUTO_SCRAPE = booleanPreferencesKey("auto_scrape")
         private val ASKED_HOME = booleanPreferencesKey("asked_home")
+        private val GUIDE = booleanPreferencesKey("guide")
+        private val CONSOLE_PAGES = booleanPreferencesKey("console_pages")
         private val APP_DEL = stringPreferencesKey("android_removed")
     }
 
@@ -105,8 +111,8 @@ class SettingsStore(private val context: Context) {
         themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         accent = p[ACCENT]?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.NEBULA,
         reducedMotion = p[REDUCED] ?: false,
-        bootAnimation = if ((p[SCHEMA] ?: VERSION) < 2) true else p[BOOT] ?: true,
-        systemIntros = p[INTROS] ?: false,
+        bootAnimation = p[BOOT] ?: false,
+        systemIntros = p[INTROS] ?: true,
         emulatorChoice = p[EMUS]?.split('\n')?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
         uiSounds = p[SOUNDS] ?: true,
         dataFolder = p[DATA]?.takeIf { it.isNotBlank() },
@@ -125,6 +131,8 @@ class SettingsStore(private val context: Context) {
         swapAB = p[SWAP_AB] ?: false,
         autoScrape = p[AUTO_SCRAPE] ?: false,
         askedHome = p[ASKED_HOME] ?: false,
+        guide = p[GUIDE] ?: true,
+        consolePages = p[CONSOLE_PAGES] ?: true,
         androidRemoved = p[APP_DEL]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dashboard = p[DASH] ?: "eclipse",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
@@ -168,6 +176,8 @@ class SettingsStore(private val context: Context) {
             p[SWAP_AB] = next.swapAB
             p[AUTO_SCRAPE] = next.autoScrape
             p[ASKED_HOME] = next.askedHome
+            p[GUIDE] = next.guide
+            p[CONSOLE_PAGES] = next.consolePages
             p[APP_DEL] = next.androidRemoved.joinToString(",")
             p[SCHEMA] = VERSION
         }
@@ -179,7 +189,7 @@ class SettingsStore(private val context: Context) {
     /** Puts a backup's settings back. Unknown keys are ignored, so a backup from a newer ECLIPSE can't break this one. */
     suspend fun restore(values: Map<String, Any?>) {
         val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS).associateBy { it.name }
-        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE, GUIDE, CONSOLE_PAGES).associateBy { it.name }
         context.store.edit { p ->
             for ((k, v) in values) {
                 known[k]?.let { key -> (v as? String)?.let { p[key] = it } }

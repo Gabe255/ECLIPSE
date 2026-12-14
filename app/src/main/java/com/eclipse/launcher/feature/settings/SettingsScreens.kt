@@ -64,6 +64,7 @@ data class DisplayUi(
     val onOpen: () -> Unit = {},
     val onSwap: () -> Unit = {},
     val onMakeHome: () -> Unit = {},
+    val onMove: () -> Unit = {},
 )
 
 /** One line of the Emulators page: a system you have games for, and the emulators installed for it. */
@@ -134,6 +135,8 @@ fun SettingsScreen(
                             }
                         }
                         item { Toggle("System intros", "Each system plays its own short intro when you open it.", settings.systemIntros) { v -> onChange { it.copy(systemIntros = v) } } }
+                        item { Toggle("Console-style system pages", "Each system's page looks like that console's own menu: a wave menu for PlayStation, channels for Wii, a home row for Switch, two screens for DS and 3DS, shelves for cartridge systems.", settings.consolePages) { v -> onChange { it.copy(consolePages = v) } } }
+                        item { Toggle("Guide", "A little helper that shows what the buttons do on each screen.", settings.guide) { v -> onChange { it.copy(guide = v) } } }
                         item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
                         item { Toggle("Fast boot", "Skip every splash: the startup animation and the system intros.", settings.fastBoot) { v -> onChange { it.copy(fastBoot = v) } } }
                         item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
@@ -292,6 +295,7 @@ fun SettingsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 EclipseButton(if (displayUi.hubShowing) "Reopen second screen" else "Open second screen", displayUi.onOpen, primary = !displayUi.hubShowing)
                                 EclipseButton("Swap screens", displayUi.onSwap)
+                                EclipseButton("Move ECLIPSE to the other screen", displayUi.onMove)
                             }
                         }
                     }

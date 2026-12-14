@@ -87,6 +87,17 @@ class ScreenshotTest {
         val games = listOf("Lantern Road", "Cloud Post", "Puzzle Cafe", "Garden Guard", "Doodle Hero", "Coin Comet", "Deep Blue Diver", "Mint Mystery", "Fox Trails").map { game(it, "nds") }
         shot("system_nds") { SystemScreen(SystemCatalog.byId("nds")!!, games, {}, {}, { _, _ -> }, {}) }
     }
+    @Test fun consolePages() {
+        val names = listOf("Lantern Road", "Cloud Post", "Puzzle Cafe", "Garden Guard", "Doodle Hero", "Coin Comet", "Deep Blue Diver", "Mint Mystery", "Fox Trails", "Star Ferry", "Rocket Pals", "Night Train")
+        for (id in listOf("ps2", "wii", "switch", "3ds", "xbox360", "gc", "snes")) {
+            val games = names.map { game(it, id) }
+            shot("console_$id") { SystemScreen(SystemCatalog.byId(id)!!, games, {}, {}, { _, _ -> }, {}) }
+        }
+    }
+    @Test fun pods() {
+        val games = listOf("Spyro the Dragon", "Tekken 3", "Fox Trails").mapIndexed { i, n -> game(n, "psx", 5).copy(playSeconds = 3600L * (3 - i) + 600, launchCount = 4 - i, lastPlayedAt = 1_700_000_000_000L + i) }
+        shot("pods_log") { com.eclipse.launcher.feature.pods.PodsScreen(games, {}, {}) }
+    }
     @Test fun gameDetail() { shot("game_detail") { GameDetailScreen(game("Spyro the Dragon", "psx", 5), SystemCatalog.byId("psx")!!, emptyList(), listOf("DuckStation"), {}, {}, {}, {}) } }
     @Test fun settingsLight() { shot("settings_light", ThemeMode.LIGHT) { com.eclipse.launcher.feature.settings.SettingsScreen(EclipseSettings(themeMode = ThemeMode.LIGHT), emptyList(), com.eclipse.launcher.core.library.ScanState.Idle, {}, {}, {}, {}, {}, {}) } }
     @Test fun widgets() {

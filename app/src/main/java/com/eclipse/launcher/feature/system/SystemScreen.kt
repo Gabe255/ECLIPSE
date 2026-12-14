@@ -96,8 +96,10 @@ fun SystemScreen(
     onSetEmulator: (GameEntity, String?) -> Unit = { _, _ -> },
     onRefreshArt: (GameEntity) -> Unit = {},
     onChangeArt: (GameEntity) -> Unit = {},
+    consolePages: Boolean = true,
 ) {
     val env = Environments.forSystem(system)
+    val skin = if (consolePages) ConsoleSkin.forSystem(system.id) else null
     var introShowing by rememberSaveable { mutableStateOf(intro) }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(env == Environment.BRIGHT) }
@@ -145,8 +147,22 @@ fun SystemScreen(
     CompositionLocalProvider(LocalEclipseColors provides palette) {
         val c = Eclipse.colors
         Box(Modifier.fillMaxSize().background(c.space)) {
-            if (!grid && focused != null) Backdrop(focused, system)
-            Column(Modifier.fillMaxSize()) {
+            if (skin != null && shown.isNotEmpty()) {
+                // Konsoru-style: this console's own kind of menu
+                Box(Modifier.fillMaxSize()) {
+                    ConsolePage(skin, SkinProps(shown, system, focusedUri ?: focused?.uri, { focusedUri = it.uri }, onPlay,
+                        Filter.entries.map { it.label }, filter.ordinal, { filter = Filter.entries[it] }, onBack,
+                        { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null))
+                    HintBar(
+                        left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
+                        right = listOf("LB" to "Filter", "SELECT" to "Sort: ${sort.label}"),
+                        modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.35f)),
+                    )
+                }
+            } else Box(Modifier.fillMaxSize()) {
+                if (!grid && focused != null) Backdrop(focused, system)
+            }
+            if (skin == null || shown.isEmpty()) Column(Modifier.fillMaxSize()) {
                 TopBar(
                     Filter.entries.map { it.label }, filter.ordinal, { filter = Filter.entries[it] },
                     leading = { Text(system.name.uppercase(), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp), color = c.text) },
