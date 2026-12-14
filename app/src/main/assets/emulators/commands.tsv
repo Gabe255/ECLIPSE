@@ -224,3 +224,15 @@ xbox	Xenra (Standalone)	Ali.Xanite.green/Ali.Xanite.LauncherActivity,Ali.Xanite/
 xbox360	aX360e (Standalone)	aenu.ax360e/aenu.ax360e.EmulatorActivity,aenu.ax360e.free/aenu.ax360e.EmulatorActivity	%ACTION%=aenu.intent.action.AX360E %EXTRA_game_uri%=%ROMSAF%
 xbox360	XenDroid (Standalone)	xendroid.compose/.EmulatorHostActivity	%DATA%=%ROMSAF%
 xbox360	Xenra (Standalone)	Ali.Xanite.green/Ali.Xanite.LauncherActivity,Ali.Xanite/Ali.Xanite.LauncherActivity	%DATA%=%ROMSAF%
+windows	Winlator Cmod (Standalone)	com.winlator.cmod/.XServerDisplayActivity,com.winlator.vanilla/com.winlator.cmod.XServerDisplayActivity	%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRA_shortcut_path%=%ROM%
+windows	Winlator Cmod Glibc (Standalone)	com.winlator/.XServerDisplayActivity	%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRA_shortcut_path%=%ROM%
+windows	Winlator Cmod PRoot (Standalone)	com.cmodded.winlator/com.winlator.XServerDisplayActivity	%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRA_shortcut_path%=%ROM%
+windows	WinNative (Standalone)	com.winnative.cmod/com.winlator.cmod.runtime.display.XServerDisplayActivity	%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRA_shortcut_path%=%ROM%
+windows	GameNative Steam (Standalone)	app.gamenative/.MainActivity	%ACTION%=app.gamenative.LAUNCH_GAME %EXTRA_game_source%=STEAM %EXTRAINTEGER_app_id%=%INJECT%=%ROM%
+windows	GameNative GOG (Standalone)	app.gamenative/.MainActivity	%ACTION%=app.gamenative.LAUNCH_GAME %EXTRA_game_source%=GOG %EXTRAINTEGER_app_id%=%INJECT%=%ROM%
+windows	GameNative Epic (Standalone)	app.gamenative/.MainActivity	%ACTION%=app.gamenative.LAUNCH_GAME %EXTRA_game_source%=EPIC %EXTRAINTEGER_app_id%=%INJECT%=%ROM%
+windows	GameHub Lite (Standalone)	gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity,emuready.gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity	%ACTION%=gamehub.lite.LAUNCH_GAME %EXTRABOOL_autoStartGame%=true %EXTRA_steamAppId%=%INJECT%=%ROM%
+steam	GameNative (Standalone)	app.gamenative/.MainActivity	%ACTION%=app.gamenative.LAUNCH_GAME %EXTRA_game_source%=STEAM %EXTRAINTEGER_app_id%=%INJECT%=%ROM%
+steam	GameHub Lite (Standalone)	gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity,emuready.gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity	%ACTION%=gamehub.lite.LAUNCH_GAME %EXTRABOOL_autoStartGame%=true %EXTRA_steamAppId%=%INJECT%=%ROM% %EXTRA_localGameId%=%INJECT%=%ROM%
+steam	GameHub Lite Local (Standalone)	gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity,emuready.gamehub.lite/com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity	%ACTION%=gamehub.lite.LAUNCH_GAME %EXTRABOOL_autoStartGame%=true %EXTRA_localGameId%=%INJECT%=%ROM%
+steam	WinNative (Standalone)	com.winnative.cmod/com.winlator.cmod.runtime.display.XServerDisplayActivity	%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRA_shortcut_path%=%ROM%

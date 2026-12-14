@@ -112,6 +112,11 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
         var type: String? = null
         fun value(raw: String): String {
             var v = raw.trim().removeSurrounding("\"")
+            // "%INJECT%=%ROM%": the value is what's written inside the game file (a Steam app id in a .steam file, for example)
+            if (v.startsWith("%INJECT%=")) {
+                return runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(512).toByteArray()) } }.getOrNull()
+                    ?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: game.fileName.substringBeforeLast('.')
+            }
             if (v.contains("%INJECT%")) {
                 // The game file holds the value itself (PS4: the game id inside a small .ps4 file)
                 val inner = runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(256).toByteArray()).trim() } }.getOrNull()
@@ -139,6 +144,7 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
                 key == "%DATA%" -> intent.data = Uri.parse(value(raw))
                 key.startsWith("%EXTRABOOL_") -> intent.putExtra(key.removePrefix("%EXTRABOOL_").removeSuffix("%"), value(raw) == "true")
                 key.startsWith("%EXTRAINT_") -> raw.toIntOrNull()?.let { intent.putExtra(key.removePrefix("%EXTRAINT_").removeSuffix("%"), it) }
+                key.startsWith("%EXTRAINTEGER_") -> value(raw).filter { it.isDigit() }.toIntOrNull()?.let { intent.putExtra(key.removePrefix("%EXTRAINTEGER_").removeSuffix("%"), it) }
                 key.startsWith("%EXTRAARRAY_") -> intent.putExtra(key.removePrefix("%EXTRAARRAY_").removeSuffix("%"), value(raw).split(',').toTypedArray())
                 key.startsWith("%EXTRA_") -> intent.putExtra(key.removePrefix("%EXTRA_").removeSuffix("%"), value(raw))
             }

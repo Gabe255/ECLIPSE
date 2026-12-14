@@ -23,6 +23,22 @@ ps4:(b,d,l)=>`<g transform="translate(100 104)">
   <path d="M-86 9 L6 39" stroke="#3d9bff" stroke-width="2.6" opacity=".95"/>
   <path d="M-46 -18 L46 12" stroke="${d}" stroke-width="2.5" opacity=".18"/>
   <path d="M-6 -38 L-46 -18 L46 12 L86 -8Z" fill="${l}" opacity=".55"/></g>`,
+windows:(b,d,l)=>`<g transform="translate(100 104)">
+  <rect x="-70" y="-56" width="104" height="72" rx="6" fill="${b}"/>
+  <rect x="-63" y="-49" width="90" height="56" rx="3" fill="${d}" opacity=".55"/>
+  <rect x="-55" y="-40" width="44" height="6" rx="3" fill="${l}" opacity=".8"/><rect x="-55" y="-28" width="64" height="6" rx="3" fill="${l}" opacity=".5"/><rect x="-55" y="-16" width="34" height="6" rx="3" fill="${l}" opacity=".5"/>
+  <rect x="-26" y="16" width="16" height="18" fill="${b}"/><rect x="-46" y="32" width="56" height="8" rx="4" fill="${b}"/>
+  <rect x="42" y="-50" width="34" height="96" rx="5" fill="${b}"/>
+  <rect x="48" y="-42" width="22" height="5" rx="2" fill="${d}" opacity=".4"/><rect x="48" y="-32" width="22" height="5" rx="2" fill="${d}" opacity=".4"/>
+  <circle cx="59" cy="30" r="5" fill="${l}"/>
+  <rect x="-60" y="46" width="92" height="10" rx="4" fill="${l}" opacity=".85"/></g>`,
+steam:(b,d,l)=>`<g transform="translate(100 104)">
+  <rect x="-44" y="-70" width="70" height="92" rx="6" fill="${d}" opacity=".45" transform="rotate(-10)"/>
+  <rect x="-30" y="-74" width="70" height="92" rx="6" fill="${l}" opacity=".7" transform="rotate(6)"/>
+  <path d="M-72 18 C-72 -2 -56 -10 -40 -10 L40 -10 C56 -10 72 -2 72 18 L76 46 C78 62 60 70 48 58 L36 46 L-36 46 L-48 58 C-60 70 -78 62 -76 46Z" fill="${b}"/>
+  <rect x="-52" y="10" width="22" height="7" rx="2" fill="${d}" opacity=".55"/><rect x="-44.5" y="2.5" width="7" height="22" rx="2" fill="${d}" opacity=".55"/>
+  <circle cx="38" cy="6" r="5" fill="${d}" opacity=".55"/><circle cx="50" cy="18" r="5" fill="${d}" opacity=".55"/><circle cx="26" cy="18" r="5" fill="${d}" opacity=".55"/><circle cx="38" cy="30" r="5" fill="${d}" opacity=".55"/>
+  <circle cx="-14" cy="32" r="8" fill="${d}" opacity=".4"/><circle cx="14" cy="32" r="8" fill="${d}" opacity=".4"/></g>`,
 ps5:(b,d,l)=>`<g transform="translate(100 102)">
   <rect x="-15" y="-66" width="30" height="132" rx="6" fill="${d}"/>
   <path d="M-15 -60 C-34 -64 -46 -76 -50 -78 C-48 -40 -44 20 -40 64 L-15 70Z" fill="${b}"/>
@@ -192,7 +208,7 @@ android:(b,d,l)=>`<g transform="translate(100 104)">
 };
 const SYS={nes:'#c94f4f',snes:'#7b6fd6',n64:'#3fa06b',gc:'#6c5ce7',wii:'#6e9ec8',wiiu:'#3ba0c8',gb:'#7f9a55',gbc:'#5bc0a8',gba:'#7e6be0',nds:'#8f98ab','3ds':'#4fb3d9',switch:'#e8434f',
 psx:'#7d8aa3',ps2:'#3554d6',ps3:'#2f3f80',psp:'#5a6886',psvita:'#3f86c0',xbox:'#4f9a3c',xbox360:'#6aaa3a',genesis:'#3d4fc9',sms:'#3e7ed0',gg:'#4fa08f',segacd:'#4d5db0',
-'32x':'#b25a5a',saturn:'#6f7594',dreamcast:'#e07330',arcade:'#d9a32a',pce:'#c95a9b',atari2600:'#b5753a',lynx:'#a5784a',ngp:'#4f80ad',ws:'#79a84a',ps4:'#24418f',ps5:'#3b4a6b',ports:'#d8941f',dos:'#627387',android:'#3fa45a'};
+'32x':'#b25a5a',saturn:'#6f7594',dreamcast:'#e07330',arcade:'#d9a32a',pce:'#c95a9b',atari2600:'#b5753a',lynx:'#a5784a',ngp:'#4f80ad',ws:'#79a84a',ps4:'#24418f',ps5:'#3b4a6b',windows:'#2d7dd2',steam:'#2a475e',ports:'#d8941f',dos:'#627387',android:'#3fa45a'};
 function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f<0?0:255,p=Math.abs(f);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
 function tile(k,size=512,wide=false){
  const c1=shade(SYS[k],0.08), c2=shade(SYS[k],-0.45);

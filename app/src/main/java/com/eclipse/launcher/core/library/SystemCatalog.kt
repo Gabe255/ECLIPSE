@@ -60,6 +60,8 @@ object SystemCatalog {
         sys("ws", "WonderSwan", "WS", "Bandai", 1999, 0xFF8FB85F, "ws,wsc,pc2,zip,7z", "ws,wsc,wonderswan"),
         sys("ps4", "PlayStation 4", "PS4", "Sony", 2013, 0xFF2E4C9E, "ps4", "ps4,playstation4"),
         sys("ports", "Ports", "PORTS", "Various", 1990, 0xFFE0A030, "port", "ports"),
+        sys("windows", "Windows PC", "PC", "Microsoft", 1995, 0xFF2D7DD2, "desktop,steam,epic,gog,amazon,pcgame", "windows,win,pcwindows,winlator,gamehub"),
+        sys("steam", "Steam", "STEAM", "Valve", 2003, 0xFF1B2838, "steam,desktop,pcgame", "steam,gamenative"),
         sys("dos", "DOS", "DOS", "PC", 1981, 0xFF7A8A99, "dosz,zip", "dos,pc"),
         sys("android", "Android", "APP", "Google", 2008, 0xFF5BB974, "", ""),
     )
