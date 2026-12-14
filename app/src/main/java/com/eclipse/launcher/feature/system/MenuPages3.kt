@@ -28,6 +28,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -52,6 +56,7 @@ internal enum class MiniStyle(val bg: List<Color>, val fg: Color, val dim: Color
     N64(listOf(Color(0xFF3B3E47), Color(0xFF1C1D22)), Color.White, Color(0xFFBFC2CC), Color(0xFF2E9E4C), Color.White, Color(0xFFF2C230)),
     VBOY(listOf(Color(0xFF1A0000), Color(0xFF000000)), Color(0xFFFF2A2A), Color(0xFFB01818), Color(0xFFFF2A2A), Color.Black, Color(0xFFFF2A2A)),
     RETRO(listOf(Color(0xFF4A3424), Color(0xFF22170F)), Color(0xFFF3E6D0), Color(0xFFC9B79A), Color(0xFFE07B39), Color.White, Color(0xFFE0B341)),
+    PCE(listOf(Color(0xFFF4F1EA), Color(0xFFDCD6C8)), Color(0xFF2A2A30), Color(0xFF6E6A60), Color(0xFFE8711C), Color.White, Color(0xFFE8711C)),
     HANDHELD(listOf(Color(0xFF3A2F78), Color(0xFF1B1640)), Color.White, Color(0xFFC3BEEA), Color(0xFF8B7BF0), Color.White, Color(0xFFB5ABFF));
 
     companion object {
@@ -60,6 +65,7 @@ internal enum class MiniStyle(val bg: List<Color>, val fg: Color, val dim: Color
             "snes" -> SNES
             "genesis", "sms", "gg", "32x", "segacd", "saturn" -> GENESIS
             "n64" -> N64
+            "pce" -> PCE
             "virtualboy" -> VBOY
             "atari2600", "atari5200", "atari7800", "jaguar", "colecovision", "intellivision", "vectrex", "amiga", "c64", "atarist", "msx", "zxspectrum", "scummvm" -> RETRO
             "neogeo", "neogeocd", "3do" -> GENESIS
@@ -282,6 +288,9 @@ internal fun WindowsPage(p: SkinProps) {
     LaunchedEffect(start) { if (!start) rects.keys.filter { it >= desk.size }.forEach { rects.remove(it) } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(wall)
+        .onPreviewKeyEvent { e ->
+            if (start && (e.key == Key.ButtonB || e.key == Key.Escape || e.key == Key.Back)) { if (e.type == KeyEventType.KeyUp) { start = false; onBar = false }; true } else false
+        }
         .onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o; val z = Size(it.size.width.toFloat(), it.size.height.toFloat()); if (z != box) box = z }
         .menuKeys(p, cur, confirm = { if (onBar) { start = !start; onBar = !start; true } else false }) { k ->
             if (onBar) return@menuKeys when (k) { Key.DirectionUp -> { onBar = false; cur.index }; else -> null }

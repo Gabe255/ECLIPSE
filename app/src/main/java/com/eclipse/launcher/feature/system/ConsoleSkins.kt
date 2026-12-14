@@ -107,10 +107,10 @@ enum class ConsoleSkin {
     XMB,
     /** 3DS: both screens stacked, icon row and the Open bar. */
     THREE_DS,
-    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK;
+    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK, XBOX_ORB, DESKTOP, BASIC;
 
     /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
-    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK)
+    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK, XBOX_ORB, DESKTOP, BASIC)
 
     /** Has a bottom half (lower screen or game details) that goes on the second screen when there is one. */
     val split get() = fullScreen
@@ -129,15 +129,15 @@ enum class ConsoleSkin {
             "3ds" -> THREE_DS
             "nds" -> DSI_MENU
             "xbox360" -> X360_DASH
-            "xbox" -> TILES
+            "xbox" -> XBOX_ORB
             "gc" -> GC_MENU
             "dreamcast" -> DC_MENU
-            "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
             "nes", "snes", "n64", "genesis", "sms", "gg", "32x", "gb", "gbc", "gba", "virtualboy", "pokemini", "gameandwatch", "sg1000",
             "atari2600", "atari5200", "atari7800", "jaguar", "colecovision", "intellivision", "vectrex", "neogeo", "neogeocd", "3do",
-            "amiga", "c64", "atarist", "msx", "zxspectrum", "scummvm" -> CLASSIC_MINI
-            "pce", "lynx", "ngp", "ws" -> SHELF
+            "scummvm", "saturn", "segacd", "pce", "lynx", "ngp", "ws" -> CLASSIC_MINI
+            "amiga", "atarist" -> DESKTOP
+            "c64", "zxspectrum", "msx" -> BASIC
             "steam" -> STEAM_OS
             "windows" -> WINDOWS_DESK
             else -> null
@@ -183,7 +183,7 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.PS4_HOME -> Ps4Page(p)
         ConsoleSkin.PS5_HOME -> Ps5Page(p)
         ConsoleSkin.X360_DASH -> Xbox360Page(p)
-        ConsoleSkin.GC_MENU -> GameCubePage(p)
+        ConsoleSkin.GC_MENU -> GcCubePage(p)
         ConsoleSkin.PS2_BROWSER -> Ps2Page(p)
         ConsoleSkin.PS1_CARD -> Ps1Page(p)
         ConsoleSkin.VITA_BUBBLES -> VitaPage(p)
@@ -193,6 +193,9 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.CLASSIC_MINI -> ClassicMiniPage(p)
         ConsoleSkin.STEAM_OS -> SteamOsPage(p)
         ConsoleSkin.WINDOWS_DESK -> WindowsPage(p)
+        ConsoleSkin.XBOX_ORB -> XboxOrbPage(p)
+        ConsoleSkin.DESKTOP -> DesktopPage(p)
+        ConsoleSkin.BASIC -> BasicPage(p)
     }
 }
 
