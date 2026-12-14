@@ -25,6 +25,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -66,7 +70,18 @@ class MainActivity : ComponentActivity() {
         if (uri != null && cb != null) runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let(cb)
     }
 
-    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    // If Android's own question doesn't come up or is turned down, fall back to the Home-app settings page.
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!isHomeApp()) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
+    }
+
+    fun isHomeApp(): Boolean {
+        val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    }
+
+    /** Shows ECLIPSE's own "make me your home screen" card while ECLIPSE isn't the home app. */
+    var showHomeAsk by androidx.compose.runtime.mutableStateOf(false)
 
     /** Android's own "make this the home app" question, the first time ECLIPSE runs (and from Settings → Display). */
     fun requestHomeRole(force: Boolean = false) {
@@ -74,17 +89,16 @@ class MainActivity : ComponentActivity() {
             runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }; return
         }
         val rm = getSystemService(android.app.role.RoleManager::class.java) ?: return
-        if (!rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) return
+        if (!rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) { runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }; return }
         if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) { if (force) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }; return }
         runCatching { homeRole.launch(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) }
             .onFailure { runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) } }
     }
 
+    // Asked on every start until ECLIPSE is the home app or you pick "Don't ask again" (askedHome).
     private fun askToBeHome() {
         val s = vm.settings.value ?: return
-        if (s.askedHome) return
-        vm.updateSettings { it.copy(askedHome = true) }
-        requestHomeRole()
+        showHomeAsk = !s.askedHome && !isHomeApp()
     }
 
     private val vm: AppViewModel by lazy {
@@ -119,6 +133,11 @@ class MainActivity : ComponentActivity() {
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
                     if (replay) com.eclipse.launcher.feature.boot.BootScreen { bootAgain = false }
+                    if (showHomeAsk) HomeAskCard(
+                        onYes = { showHomeAsk = false; requestHomeRole() },
+                        onLater = { showHomeAsk = false },
+                        onNever = { showHomeAsk = false; vm.updateSettings { it.copy(askedHome = true) } },
+                    )
                 }
             }
         }
@@ -545,5 +564,31 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val guideOn = vm.settings.collectAsState().value?.guide == true
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = 46.dp), contentAlignment = androidx.compose.ui.Alignment.BottomEnd) {
         com.eclipse.launcher.feature.guide.GuideOverlay(backEntry?.destination?.route, dual.hubShowing.collectAsState().value, guideOn)
+    }
+}
+
+
+@androidx.compose.runtime.Composable
+private fun HomeAskCard(onYes: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
+    val c = com.eclipse.launcher.core.design.Eclipse.colors
+    val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.widthIn(max = 520.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                .background(c.surface).padding(26.dp),
+        ) {
+            androidx.compose.material3.Text("Make ECLIPSE your home screen?", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = c.text)
+            androidx.compose.material3.Text("The Home button will open ECLIPSE, and it starts when your handheld turns on. You can change this any time in Settings → Display.",
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = androidx.compose.ui.Modifier.padding(top = 8.dp, bottom = 18.dp))
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                com.eclipse.launcher.core.design.ActionPill("Set as home", onYes, androidx.compose.ui.Modifier.focusRequester(first), primary = true)
+                com.eclipse.launcher.core.design.ActionPill("Not now", onLater)
+                com.eclipse.launcher.core.design.ActionPill("Don't ask again", onNever)
+            }
+        }
     }
 }

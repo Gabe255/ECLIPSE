@@ -101,7 +101,7 @@ class SettingsStore(private val context: Context) {
         private val INTRO_SOUNDS = booleanPreferencesKey("intro_sounds")
         private val SWAP_AB = booleanPreferencesKey("swap_ab")
         private val AUTO_SCRAPE = booleanPreferencesKey("auto_scrape")
-        private val ASKED_HOME = booleanPreferencesKey("asked_home")
+        private val ASKED_HOME = booleanPreferencesKey("asked_home_v2")
         private val GUIDE = booleanPreferencesKey("guide")
         private val CONSOLE_PAGES = booleanPreferencesKey("console_pages")
         private val APP_DEL = stringPreferencesKey("android_removed")
