@@ -356,7 +356,7 @@ private fun TwoScreenPage(p: SkinProps) {
         // Upper screen: the selected game
         Box(Modifier.weight(1f).aspectRatio(1.67f).shadow(8.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
             if (g != null) {
-                Art(g, p.system, Modifier.fillMaxSize().alpha(0.55f), wide = true)
+                (g.heroPath ?: g.coverPath)?.let { AsyncImage(File(it), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.55f)) }
                 Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.fillMaxHeight(0.85f).aspectRatio(0.9f).clip(RoundedCornerShape(8.dp))) { Art(g, p.system, Modifier.fillMaxSize()) }
                     Column(Modifier.padding(start = 18.dp)) {

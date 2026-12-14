@@ -97,6 +97,7 @@ fun SystemScreen(
     onRefreshArt: (GameEntity) -> Unit = {},
     onChangeArt: (GameEntity) -> Unit = {},
     consolePages: Boolean = true,
+    onFocusedGame: (GameEntity?) -> Unit = {},
 ) {
     val env = Environments.forSystem(system)
     val skin = if (consolePages) ConsoleSkin.forSystem(system.id) else null
@@ -123,6 +124,7 @@ fun SystemScreen(
     }
     val focused = shown.firstOrNull { it.uri == focusedUri } ?: shown.firstOrNull()
     val current by rememberUpdatedState(focused)
+    LaunchedEffect(focused?.uri, focused?.favorite, focused?.coverPath) { onFocusedGame(focused) }
     val ui = LocalUiActions.current
     LaunchedEffect(ui) {
         ui.collect {
@@ -157,7 +159,7 @@ fun SystemScreen(
                     CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
                         HintBar(
                             left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
-                            right = listOf("LB" to "Filter", "SELECT" to "Sort: ${sort.label}"),
+                            right = listOf("LB" to "Filter", "SELECT" to "Sort", "L2 R2" to "Console"),
                             modifier = Modifier.background(Color(0xFF0B0B10)),
                         )
                     }

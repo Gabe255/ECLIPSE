@@ -46,6 +46,11 @@ class HubController {
     @Volatile var onLaunch: (GameEntity) -> Unit = {}
     @Volatile var onDetails: (GameEntity) -> Unit = {}
     @Volatile var onSwap: () -> Unit = {}
+    /**
+     * Set on two-screen devices: A on a system opens that console's own page on the main screen (Konsoru-style)
+     * instead of a game grid down here. Null keeps the games on this screen (tests, or no main screen to open it on).
+     */
+    @Volatile var onOpenSystem: ((String) -> Unit)? = null
     var confirmIsB = false
 
     /** Interface sound for a move ("move"), opening something ("select") or going back ("back"). */
@@ -89,7 +94,11 @@ class HubController {
         val s = state.value
         when {
             s.zone == Zone.DOCK -> dock.getOrNull(s.dockIndex)?.second?.invoke()
-            s.systemId == null -> openSystem(s.systemIndex)
+            s.systemId == null -> {
+                val open = onOpenSystem
+                val t = systems.getOrNull(s.systemIndex)
+                if (open != null && t != null) open(t.system.id) else openSystem(s.systemIndex)
+            }
             else -> games.getOrNull(s.gameIndex)?.let(onLaunch)
         }
     }

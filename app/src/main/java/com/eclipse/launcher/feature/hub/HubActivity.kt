@@ -117,6 +117,8 @@ class HubActivity : ComponentActivity() {
         hub.onLaunch = { g -> app.dual.events.tryEmit(DualScreen.Event.Launch(g.uri)) }
         hub.onDetails = { g -> app.dual.events.tryEmit(DualScreen.Event.OpenGame(g.uri)) }
         hub.onSwap = ::swap
+        // Konsoru-style: opening a system shows its console page on the main screen, this screen becomes its companion
+        hub.onOpenSystem = { id -> app.dual.events.tryEmit(DualScreen.Event.OpenSystem(id)) }
         hub.onSound = { k -> sounds.play(when (k) { "select" -> UiSounds.Kind.SELECT; "back" -> UiSounds.Kind.BACK; else -> UiSounds.Kind.MOVE }) }
         setContent {
             val settings by vm.settings.collectAsState()
@@ -144,6 +146,10 @@ class HubActivity : ComponentActivity() {
     private fun swap() = app.dual.swapRoles()
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // While a console page is open on the main screen, the buttons drive that page (X still swaps).
+        if (app.dual.mainSystem.value != null && event.keyCode != KeyEvent.KEYCODE_BUTTON_X) {
+            app.dual.forwardKeys.tryEmit(event); return true
+        }
         if (hub.key(event)) return true
         // The hub never closes on Back: it is the second screen, not a page.
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_BUTTON_B) return true
@@ -156,7 +162,12 @@ class HubActivity : ComponentActivity() {
     private val repeat = object : Runnable {
         override fun run() { if (heldKey != 0) { press(heldKey); handler.postDelayed(this, 140) } }
     }
-    private fun press(code: Int) { hub.key(KeyEvent(KeyEvent.ACTION_DOWN, code)) }
+    private fun press(code: Int) {
+        val e = KeyEvent(KeyEvent.ACTION_DOWN, code)
+        if (app.dual.mainSystem.value != null) {
+            app.dual.forwardKeys.tryEmit(e); app.dual.forwardKeys.tryEmit(KeyEvent(KeyEvent.ACTION_UP, code))
+        } else hub.key(e)
+    }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || ev.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(ev)
@@ -184,6 +195,8 @@ internal fun HubScreen(
     val c = Eclipse.colors
     val hub = dual.hub
     val nav by hub.state.collectAsState()
+    val mainSystem by dual.mainSystem.collectAsState()
+    val pageGame by dual.pageGame.collectAsState()
     val systems = state?.systems.orEmpty()
     val games by remember(nav.systemId) { nav.systemId?.let(gamesFor) ?: emptyFlow() }.collectAsState(initial = emptyList())
     LaunchedEffect(systems) { hub.systems = systems; hub.refreshFocus() }
@@ -210,17 +223,17 @@ internal fun HubScreen(
             Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
                 val sys = nav.systemId?.let { id -> systems.firstOrNull { it.system.id == id } }
                 Text(
-                    when { playing != null -> "Now playing"; sys != null -> sys.system.name; else -> "Systems" },
+                    when { playing != null -> "Now playing"; mainSystem != null -> systems.firstOrNull { it.system.id == mainSystem }?.system?.name ?: "Console"; sys != null -> sys.system.name; else -> "Systems" },
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), color = c.text,
                 )
-                if (sys != null && playing == null) Text("  ${games.size} games  ·  B back", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
+                if (sys != null && playing == null && mainSystem == null) Text("  ${games.size} games  ·  B back", style = MaterialTheme.typography.bodyMedium, color = c.textDim)
                 Spacer(Modifier.weight(1f))
                 StatusCluster()
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(
-                    targetState = if (playing != null) "playing" else nav.systemId ?: "",
+                    targetState = when { playing != null -> "playing"; mainSystem != null -> "companion"; else -> nav.systemId ?: "" },
                     transitionSpec = {
                         val forward = targetState.isNotEmpty() && targetState != "playing"
                         (slideInHorizontally(tween(260)) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(220))) togetherWith
@@ -229,6 +242,7 @@ internal fun HubScreen(
                 ) { page ->
                     when {
                         page == "playing" && playing != null -> NowPlaying(playing.first, playing.second, dual)
+                        page == "companion" -> Companion(systems.firstOrNull { it.system.id == mainSystem }, pageGame, dual)
                         page.isEmpty() -> SystemsGrid(systems, nav, hub, state?.hasSources == true)
                         else -> GamesGrid(games, nav, hub, systems.firstOrNull { it.system.id == page })
                     }
@@ -275,8 +289,8 @@ private fun SystemsGrid(systems: List<com.eclipse.launcher.feature.dashboard.Sys
         Text(if (hasSources) "No games found yet." else "Add your games folder on the top screen: Settings → Library.", style = MaterialTheme.typography.bodyLarge, color = c.textDim)
         return
     }
-    val cols = 4
-    LaunchedEffect(Unit) { hub.systemColumns = cols }
+    androidx.compose.foundation.layout.BoxWithConstraints { val cols = (maxWidth / 150.dp).toInt().coerceIn(3, 7)
+    LaunchedEffect(cols) { hub.systemColumns = cols }
     val grid = rememberLazyGridState()
     LaunchedEffect(nav.systemIndex) { keepVisible(grid, nav.systemIndex) }
     LazyVerticalGrid(GridCells.Fixed(cols), state = grid, contentPadding = PaddingValues(10.dp),
@@ -294,14 +308,15 @@ private fun SystemsGrid(systems: List<com.eclipse.launcher.feature.dashboard.Sys
             }
         }
     }
+    }
 }
 
 @Composable
 private fun GamesGrid(games: List<GameEntity>, nav: HubController.State, hub: HubController, tile: com.eclipse.launcher.feature.dashboard.SystemTile?) {
     val c = Eclipse.colors
     if (games.isEmpty()) { Text("No games for this system yet.", style = MaterialTheme.typography.bodyLarge, color = c.textDim); return }
-    val cols = 5
-    LaunchedEffect(Unit) { hub.gameColumns = cols }
+    androidx.compose.foundation.layout.BoxWithConstraints { val cols = (maxWidth / 120.dp).toInt().coerceIn(4, 9)
+    LaunchedEffect(cols) { hub.gameColumns = cols }
     val grid = rememberLazyGridState()
     LaunchedEffect(nav.gameIndex) { keepVisible(grid, nav.gameIndex) }
     LazyVerticalGrid(GridCells.Fixed(cols), state = grid, contentPadding = PaddingValues(10.dp),
@@ -315,6 +330,7 @@ private fun GamesGrid(games: List<GameEntity>, nav: HubController.State, hub: Hu
                 if (g.favorite) Text("★", color = Color(0xFFFFD25A), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
+    }
     }
 }
 
@@ -341,6 +357,37 @@ private fun Dock(items: List<DockEntry>, nav: HubController.State) {
                     else d.icon?.let { Icon(it, d.label, tint = c.text, modifier = Modifier.size(24.dp)) }
                 }
                 Text(d.label, style = MaterialTheme.typography.labelSmall, color = if (focused) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+    }
+}
+
+/** Konsoru-style companion: the console page is on the main screen, this one shows the selected game and touch actions. */
+@Composable
+private fun Companion(tile: com.eclipse.launcher.feature.dashboard.SystemTile?, g: GameEntity?, dual: DualScreen) {
+    val c = Eclipse.colors
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
+        val bg = g?.heroPath ?: g?.coverPath
+        if (bg != null) coil.compose.AsyncImage(java.io.File(bg), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), alpha = 0.40f)
+        else if (tile != null) SystemArtImage(tile, Modifier.fillMaxSize(), showName = false)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to c.space.copy(alpha = 0.94f), 1f to c.space.copy(alpha = 0.40f))))
+        AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "comp") { _ ->
+            Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (g != null) GameCover(g, SystemCatalog.byId(g.systemId), Modifier.width(132.dp).aspectRatio(0.72f).clip(RoundedCornerShape(12.dp)), titleSize = 14.sp)
+                Column(Modifier.padding(start = 20.dp).weight(1f)) {
+                    Text(tile?.system?.name ?: "", style = MaterialTheme.typography.titleSmall, color = c.textDim)
+                    Text(g?.title ?: "Pick a game on the top screen", style = MaterialTheme.typography.headlineSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (g != null) {
+                        val meta = listOfNotNull(g.releaseYear?.toString(), g.genre, com.eclipse.launcher.core.design.playTimeText(g.playSeconds))
+                        if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = c.textDim, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (g != null) com.eclipse.launcher.core.design.ActionPill("Play", { dual.events.tryEmit(DualScreen.Event.Launch(g.uri)) }, primary = true)
+                        if (g != null) com.eclipse.launcher.core.design.ActionPill("Details", { dual.events.tryEmit(DualScreen.Event.OpenGame(g.uri)) })
+                        com.eclipse.launcher.core.design.ActionPill("All systems", { dual.events.tryEmit(DualScreen.Event.Home) })
+                    }
+                    Text("Your buttons control the top screen  ·  L2 / R2 switch console", style = MaterialTheme.typography.labelMedium, color = c.textDim, modifier = Modifier.padding(top = 12.dp))
+                }
             }
         }
     }

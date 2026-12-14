@@ -205,7 +205,11 @@ class MainActivity : ComponentActivity() {
             (event.keyCode == KeyEvent.KEYCODE_BACK || InputMap.translate(event.keyCode) == KeyEvent.KEYCODE_BACK)) {
             sounds.play(com.eclipse.launcher.core.design.UiSounds.Kind.BACK)
         }
-        // L2 / R2 jump five places at a time
+        // On a console page, L2 / R2 flip to the previous / next console (Konsoru-style); elsewhere they jump five places
+        if (app.dual.mainSystem.value != null && (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R2)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) actions.tryEmit(if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2) UiAction.PREV_SYSTEM else UiAction.NEXT_SYSTEM)
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
             if (event.action == KeyEvent.ACTION_DOWN) repeat(5) { inject(if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L2) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
             return true
@@ -304,14 +308,36 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             when (e) {
                 is com.eclipse.launcher.core.display.DualScreen.Event.Launch, com.eclipse.launcher.core.display.DualScreen.Event.AddFolder -> {}
                 com.eclipse.launcher.core.display.DualScreen.Event.Home -> nav.navigate("home") { popUpTo("home") { inclusive = true } }
-                is com.eclipse.launcher.core.display.DualScreen.Event.OpenSystem -> nav.navigate("system/${e.id}")
+                is com.eclipse.launcher.core.display.DualScreen.Event.OpenSystem -> nav.navigate("system/${e.id}") { popUpTo("home") }
                 is com.eclipse.launcher.core.display.DualScreen.Event.OpenGame -> nav.navigate("game/${enc(e.uri)}")
                 is com.eclipse.launcher.core.display.DualScreen.Event.Route -> nav.navigate(e.route)
             }
         }
     }
+    LaunchedEffect(Unit) {
+        dual.forwardKeys.collect { e -> (context as? android.app.Activity)?.dispatchKeyEvent(e) }
+    }
+    LaunchedEffect(Unit) {
+        actions.collect { a ->
+            if (a != UiAction.PREV_SYSTEM && a != UiAction.NEXT_SYSTEM) return@collect
+            val cur = dual.mainSystem.value ?: return@collect
+            val ids = vm.dashboard.value?.systems?.map { it.system.id }.orEmpty()
+            val i = ids.indexOf(cur); if (i < 0 || ids.size < 2) return@collect
+            val next = ids[(i + (if (a == UiAction.NEXT_SYSTEM) 1 else -1) + ids.size) % ids.size]
+            dual.hub.selectSystem(ids.indexOf(next))
+            nav.navigate("system/$next") { popUpTo("home") }
+        }
+    }
     androidx.compose.runtime.DisposableEffect(nav) {
-        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, _ -> dual.mainOnHome = d.route == "home" }
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, args ->
+            dual.mainOnHome = d.route == "home"
+            dual.mainSystem.value = if (d.route == "system/{id}") args?.getString("id") else null
+            // Back on Home: the bottom screen goes back to the systems grid, on the console you came from
+            if (d.route == "home") {
+                dual.pageGame.value = null
+                if (dual.hub.state.value.systemId != null) dual.hub.back()
+            }
+        }
         nav.addOnDestinationChangedListener(l)
         onDispose { nav.removeOnDestinationChangedListener(l) }
     }
@@ -407,7 +433,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
                 onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") },
-                consolePages = vm.settings.value?.consolePages ?: true)
+                consolePages = vm.settings.value?.consolePages ?: true, onFocusedGame = { dual.pageGame.value = it })
         }
         composable("art/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")

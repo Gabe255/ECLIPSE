@@ -3,7 +3,7 @@ package com.eclipse.launcher.core.input
 import android.view.KeyEvent
 
 /** What a button means inside ECLIPSE, independent of the physical controller. */
-enum class UiAction { CONFIRM, BACK, MENU, OPTIONS, PAGE_LEFT, PAGE_RIGHT, SWAP_LAYOUT, SEARCH, SORT, FAVORITE, SWAP_SCREENS }
+enum class UiAction { CONFIRM, BACK, MENU, OPTIONS, PAGE_LEFT, PAGE_RIGHT, SWAP_LAYOUT, SEARCH, SORT, FAVORITE, SWAP_SCREENS, PREV_SYSTEM, NEXT_SYSTEM }
 
 /**
  * Central controller mapping. Compose already moves focus with the D-pad and confirms with

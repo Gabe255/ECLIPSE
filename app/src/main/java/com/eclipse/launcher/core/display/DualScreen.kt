@@ -45,6 +45,15 @@ class DualScreen(private val app: Context) {
     /** True while ECLIPSE's main screen is on Home (then the controller drives the bottom screen). */
     @Volatile var mainOnHome = false
 
+    /** The system whose console page the main screen is showing (Konsoru-style), or null. */
+    val mainSystem = MutableStateFlow<String?>(null)
+
+    /** The game selected on that console page, for the bottom screen's companion view. */
+    val pageGame = MutableStateFlow<GameEntity?>(null)
+
+    /** Controller buttons the bottom screen received while the console page (top) should get them. */
+    val forwardKeys = kotlinx.coroutines.flow.MutableSharedFlow<android.view.KeyEvent>(extraBufferCapacity = 16)
+
     /** True while the second screen is showing. */
     val hubShowing = MutableStateFlow(false)
 
