@@ -2,6 +2,9 @@
 
 package com.eclipse.launcher
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import androidx.lifecycle.viewModelScope
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.Toast
@@ -371,6 +374,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     LaunchedEffect(message) {
         message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.message.value = null }
     }
+    val susp = remember { vm.suspended.map { it?.first }.stateIn(vm.viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null) }
     val dash = object : DashboardActions {
         override fun openSystem(id: String) = nav.navigate("system/$id")
         override fun openGame(uri: String) { if (uri.startsWith("app:")) vm.launchUri(uri) else nav.navigate("game/${enc(uri)}") }
@@ -390,6 +394,9 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             vm.updateSettings { st -> st.copy(dockApps = if (packageName in st.dockApps) st.dockApps - packageName else (st.dockApps + packageName).takeLast(8)) }
         }
         override fun reorderSystems(ids: List<String>) { vm.reorderSystems(ids) }
+        override fun suspendedGame() = susp
+        override fun resumeSuspended() = vm.resumeSuspended()
+        override fun dismissSuspended() = vm.dismissSuspended()
         override fun updateSettings(change: (com.eclipse.launcher.core.settings.EclipseSettings) -> com.eclipse.launcher.core.settings.EclipseSettings) { vm.updateSettings(change) }
         override fun openLibrary() = nav.navigate("library/GAMES")
         override fun openStream() = nav.navigate("library/STREAM")

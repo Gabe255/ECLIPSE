@@ -1,5 +1,9 @@
 package com.eclipse.launcher.feature.dashboard
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.collectAsState
@@ -82,10 +86,16 @@ object GridDashboard : DashboardPreset {
         val st = state.settings
         val rows = st.homeRows.coerceIn(1, 5)
         var focusedIndex by rememberSaveable { mutableStateOf(0) }
+        // Edit mode (hold A or Y on a system): the system is picked up, the D-pad moves it, A drops it, Y hides it, B stops.
+        var editing by remember { mutableStateOf(false) }
         val ui = LocalUiActions.current
+        val latest = androidx.compose.runtime.rememberUpdatedState(state.systems)
         LaunchedEffect(ui) {
             ui.collect {
                 when (it) {
+                    UiAction.OPTIONS -> if (!editing) editing = true else {
+                        latest.value.getOrNull(focusedIndex)?.let { t -> actions.hideSystem(t.system.id) }; editing = false
+                    }
                     UiAction.SWAP_LAYOUT -> actions.updateSettings { s -> s.copy(homeRows = if (s.homeRows >= 5) 1 else s.homeRows + 1) }
                     else -> {}
                 }
@@ -94,7 +104,25 @@ object GridDashboard : DashboardPreset {
         val focusedTile = state.systems.getOrNull(focusedIndex.coerceAtMost((state.systems.size - 1).coerceAtLeast(0)))
         val glass = LocalGlass.current
 
-        Box(Modifier.fillMaxSize().background(c.space)) {
+        fun move(by: Int) {
+            val ids = state.systems.map { it.system.id }.toMutableList()
+            val to = (focusedIndex + by).coerceIn(0, ids.lastIndex)
+            if (to == focusedIndex) return
+            val id = ids.removeAt(focusedIndex); ids.add(to, id)
+            actions.reorderSystems(ids); focusedIndex = to
+        }
+        Box(Modifier.fillMaxSize().background(c.space).onPreviewKeyEvent { e ->
+            if (!editing || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (e.key) {
+                androidx.compose.ui.input.key.Key.DirectionLeft -> { move(-rows); true }
+                androidx.compose.ui.input.key.Key.DirectionRight -> { move(rows); true }
+                androidx.compose.ui.input.key.Key.DirectionUp -> { if (rows > 1) move(-1); true }
+                androidx.compose.ui.input.key.Key.DirectionDown -> { if (rows > 1) move(1); true }
+                androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter,
+                androidx.compose.ui.input.key.Key.Back, androidx.compose.ui.input.key.Key.Escape -> { editing = false; true }
+                else -> false
+            }
+        }) {
             // Wallpaper: the user's own (Theme Studio) or the selected system's art, dimmed, cross-fading as you move
             val drift = if (st.wallMotion && !Eclipse.motion.reduced) {
                 val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "drift")
@@ -114,6 +142,9 @@ object GridDashboard : DashboardPreset {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Pill { Clock() }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    val paused by actions.suspendedGame().collectAsState()
+                    paused?.let { g -> ResumePill(g, actions) }
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     Pill { StatusCluster() }
                 }
                 if (state.systems.isEmpty()) {
@@ -124,7 +155,7 @@ object GridDashboard : DashboardPreset {
                 } else if (rows == 1) {
                     OneRow(state, actions, st.oneRowStyle, focusedIndex, { focusedIndex = it }, Modifier.weight(1f))
                 } else {
-                    Text(focusedTile?.let { "${it.system.name}  ·  ${it.gameCount} games" } ?: "", style = MaterialTheme.typography.titleLarge, color = c.text,
+                    Text(if (editing) "Moving ${focusedTile?.system?.name ?: ""}  ·  D-pad move  ·  A drop  ·  Y hide" else focusedTile?.let { "${it.system.name}  ·  ${it.gameCount} games" } ?: "", style = MaterialTheme.typography.titleLarge, color = c.text,
                         textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val gap = if (rows >= 4) 12.dp else 18.dp
@@ -138,8 +169,15 @@ object GridDashboard : DashboardPreset {
                             horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
                         ) {
                             itemsIndexed(state.systems, key = { _, t -> t.system.id }) { i, t ->
-                                Icon(t, cellW, cellH, st.tileNames, st.tileShape == "wide", if (i == focusedIndex.coerceAtMost(state.systems.lastIndex)) first else null,
-                                    onFocus = { focusedIndex = i }, onClick = { actions.openSystem(t.system.id) })
+                                val picked = editing && i == focusedIndex
+                                val wob = if (picked) {
+                                    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "wob")
+                                    tr.animateFloat(-2.5f, 2.5f, androidx.compose.animation.core.infiniteRepeatable(tween(140), androidx.compose.animation.core.RepeatMode.Reverse), label = "r").value
+                                } else 0f
+                                Box(Modifier.graphicsLayer { rotationZ = wob; translationY = if (picked) -10f else 0f }) {
+                                    Icon(t, cellW, cellH, st.tileNames, st.tileShape == "wide", if (i == focusedIndex.coerceAtMost(state.systems.lastIndex)) first else null,
+                                        onFocus = { if (!editing) focusedIndex = i }, onClick = { if (editing) editing = false else actions.openSystem(t.system.id) })
+                                }
                             }
                         }
                     }
@@ -152,6 +190,23 @@ object GridDashboard : DashboardPreset {
                 }
             }
         }
+    }
+}
+
+/** A game left running in its emulator: A resumes it where you left off, Y forgets it. */
+@Composable
+private fun ResumePill(g: com.eclipse.launcher.core.data.GameEntity, actions: DashboardActions) {
+    val c = Eclipse.colors
+    val src = remember { MutableInteractionSource() }
+    val f by src.collectIsFocusedAsState()
+    Row(Modifier.clip(RoundedCornerShape(50)).background(if (f) c.accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f))
+        .border(if (f) 2.dp else 1.dp, if (f) c.accent else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50))
+        .onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.ButtonY) { actions.dismissSuspended(); true } else false }
+        .clickable(src, null) { actions.resumeSuspended() }.focusable(interactionSource = src)
+        .padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp).clip(CircleShape)) { com.eclipse.launcher.core.design.GameCover(g, null, Modifier.fillMaxSize()) }
+        Text("  ❚❚  ${g.title}", style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        Text(if (f) "   A resume · Y close" else "   paused", style = MaterialTheme.typography.labelMedium, color = c.textDim)
     }
 }
 

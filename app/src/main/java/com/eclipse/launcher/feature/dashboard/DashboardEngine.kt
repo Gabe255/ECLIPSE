@@ -60,8 +60,10 @@ interface DashboardActions {
     fun reorderSystems(ids: List<String>) {}
     /** Changes a setting from Home (rows, layout). Saved like any other setting. */
     fun updateSettings(change: (com.eclipse.launcher.core.settings.EclipseSettings) -> com.eclipse.launcher.core.settings.EclipseSettings) {}
-    /** Start menu (Cocoon-style): search, add games, presets, settings. */
-    fun openStartMenu() {}
+    /** The game left running in its emulator, if any (Home's Resume tile). */
+    fun suspendedGame(): kotlinx.coroutines.flow.StateFlow<GameEntity?> = kotlinx.coroutines.flow.MutableStateFlow(null)
+    fun resumeSuspended() {}
+    fun dismissSuspended() {}
 }
 
 /**

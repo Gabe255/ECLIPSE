@@ -86,9 +86,11 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     /** Launch with a specific emulator just this once (the game's saved choice doesn't change). */
     fun launchWith(game: GameEntity, emulatorId: String) {
         val emu = app.emulators.installedFor(game.systemId).firstOrNull { it.id == emulatorId } ?: return
+        val emulator = emu
         when (val r = app.launcher.launch(game, emu)) {
             is LaunchResult.Started -> {
-                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).putString("pkg", emulator.packageName).apply()
+                suspended.value = null
                 app.dual.nowPlaying.value = game to System.currentTimeMillis()
                 viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
             }
@@ -231,9 +233,28 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     // Android closing ECLIPSE in the background while you play.
     private val session = app.getSharedPreferences("play_session", android.content.Context.MODE_PRIVATE)
 
+    /**
+     * The game you left running: when you come back to ECLIPSE without quitting, the emulator usually keeps the game
+     * paused in the background. Home shows it as a Resume tile; resuming brings that emulator back instead of restarting.
+     */
+    val suspended = MutableStateFlow<Pair<GameEntity, String>?>(null)
+
+    fun resumeSuspended() {
+        val (g, pkg) = suspended.value ?: return
+        val i = app.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        if (i == null) { suspended.value = null; launch(g); return }
+        runCatching { app.startActivity(i) }.onFailure { suspended.value = null; launch(g); return }
+        session.edit().putString("uri", g.uri).putLong("start", System.currentTimeMillis()).putString("pkg", pkg).apply()
+        app.dual.nowPlaying.value = g to System.currentTimeMillis()
+        suspended.value = null
+    }
+
+    fun dismissSuspended() { suspended.value = null }
+
     fun endSession() {
         app.dual.nowPlaying.value = null
         val uri = session.getString("uri", null) ?: return
+        session.getString("pkg", null)?.let { pkg -> viewModelScope.launch { games.byUri(uri).first()?.let { suspended.value = it to pkg } } }
         val secs = (System.currentTimeMillis() - session.getLong("start", 0)) / 1000
         session.edit().clear().apply()
         // Ignore nonsense: under 20 s (the game didn't start) or over 16 h (the device slept with the game open).
@@ -283,7 +304,8 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         }
         when (val r = app.launcher.launch(game, emulator)) {
             is LaunchResult.Started -> {
-                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).apply()
+                session.edit().putString("uri", game.uri).putLong("start", System.currentTimeMillis()).putString("pkg", emulator.packageName).apply()
+                suspended.value = null
                 app.dual.nowPlaying.value = game to System.currentTimeMillis()
                 viewModelScope.launch { games.markLaunched(game.uri, System.currentTimeMillis()) }
             }
