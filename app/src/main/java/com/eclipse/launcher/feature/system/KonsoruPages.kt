@@ -111,7 +111,7 @@ internal class MenuCursor {
 
 /** The focus holder for a menu: turns D-pad presses into [move] and A into play. */
 @Composable
-internal fun Modifier.menuKeys(p: SkinProps, cur: MenuCursor, move: (Key) -> Int?): Modifier {
+internal fun Modifier.menuKeys(p: SkinProps, cur: MenuCursor, confirm: (() -> Boolean)? = null, move: (Key) -> Int?): Modifier {
     // The bottom screen only takes taps; the controller drives the top screen's copy of the page
     if (LocalConsolePart.current == ConsolePart.BOTTOM) return this
     val fr = remember { FocusRequester() }
@@ -121,7 +121,7 @@ internal fun Modifier.menuKeys(p: SkinProps, cur: MenuCursor, move: (Key) -> Int
     return this.focusRequester(fr).focusable().onPreviewKeyEvent { e ->
         when (e.key) {
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
-                if (e.type == KeyEventType.KeyUp) p.games.getOrNull(cur.index)?.let { sounds?.play(UiSounds.Kind.SELECT); p.onPlay(it) }
+                if (e.type == KeyEventType.KeyUp && confirm?.invoke() != true) p.games.getOrNull(cur.index)?.let { sounds?.play(UiSounds.Kind.SELECT); p.onPlay(it) }
                 true
             }
             Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown -> {
@@ -158,7 +158,7 @@ internal fun GameImage(g: GameEntity, p: SkinProps, modifier: Modifier, prefer: 
     else GameCover(g, p.system, modifier, titleSize = 14.sp)
 }
 
-private fun today(pattern: String) = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(pattern))
+internal fun today(pattern: String) = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(pattern))
 
 // =====================================================================================================
 // Wii: channels 4×3 per page, the hand pointer, a name bubble, and the curved bar with the date.
@@ -721,4 +721,4 @@ private fun PageArrow(glyph: String, modifier: Modifier, onClick: () -> Unit) {
 }
 
 /** Width from height at a fixed aspect ratio (for boxes sized by their height). */
-private fun Modifier.aspectRatioW(ratio: Float) = this.aspectRatio(ratio, matchHeightConstraintsFirst = true)
+internal fun Modifier.aspectRatioW(ratio: Float) = this.aspectRatio(ratio, matchHeightConstraintsFirst = true)

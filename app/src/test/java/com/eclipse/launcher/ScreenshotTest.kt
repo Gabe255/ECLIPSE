@@ -109,6 +109,8 @@ class ScreenshotTest {
     @Test fun bottom_psp() = bottom("psp")
     @Test fun bottom_3ds() = bottom("3ds")
     @Test fun console_ps2() = console("ps2")
+    @Test fun console_ps4() = console("ps4")
+    @Test fun console_remote() = console("remote")
     @Test fun console_psp() = console("psp")
     @Test fun console_wii() = console("wii")
     @Test fun console_switch() = console("switch")

@@ -106,25 +106,31 @@ enum class ConsoleSkin {
     /** PSP / PS3: the XrossMediaBar. */
     XMB,
     /** 3DS: both screens stacked, icon row and the Open bar. */
-    THREE_DS;
+    THREE_DS,
+    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER;
 
     /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
-    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS)
+    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER)
 
     /** Has a bottom half (lower screen or game details) that goes on the second screen when there is one. */
-    val split get() = this in setOf(WII_MENU, XMB, THREE_DS)
+    val split get() = fullScreen
 
     companion object {
         fun forSystem(id: String): ConsoleSkin? = when (id) {
             "psp", "ps3" -> XMB
-            "psx", "ps2", "psvita", "ps4" -> WAVE
+            "ps2" -> PS2_BROWSER
+            "ps4" -> PS4_HOME
+            "remote" -> PS5_HOME
+            "psx", "psvita" -> WAVE
             "wii" -> WII_MENU
             "wiiu" -> CHANNELS
-            "switch" -> HOME_ROW
+            "switch" -> SWITCH_HOME
             "3ds" -> THREE_DS
             "nds" -> TWO_SCREEN
-            "xbox", "xbox360" -> TILES
-            "gc", "dreamcast", "saturn", "segacd" -> CAROUSEL
+            "xbox360" -> X360_DASH
+            "xbox" -> TILES
+            "gc" -> GC_MENU
+            "dreamcast", "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
             "nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
             else -> null
@@ -166,6 +172,12 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.WII_MENU -> WiiMenuPage(p)
         ConsoleSkin.XMB -> XmbPage(p)
         ConsoleSkin.THREE_DS -> ThreeDsPage(p)
+        ConsoleSkin.SWITCH_HOME -> SwitchPage(p)
+        ConsoleSkin.PS4_HOME -> Ps4Page(p)
+        ConsoleSkin.PS5_HOME -> Ps5Page(p)
+        ConsoleSkin.X360_DASH -> Xbox360Page(p)
+        ConsoleSkin.GC_MENU -> GameCubePage(p)
+        ConsoleSkin.PS2_BROWSER -> Ps2Page(p)
     }
 }
 
