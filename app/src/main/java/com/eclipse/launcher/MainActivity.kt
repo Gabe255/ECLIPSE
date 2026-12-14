@@ -322,6 +322,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val context = androidx.compose.ui.platform.LocalContext.current
     val message by vm.message.collectAsState()
     var statusOpen by remember { mutableStateOf(false) }
+    var startOpen by remember { mutableStateOf(false) }
     // The second screen asks for things here; bring ECLIPSE forward (over a game, if one is running) and go there.
     val dual = (context.applicationContext as EclipseApp).dual
     LaunchedEffect(Unit) {
@@ -399,7 +400,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         actions.collect { a ->
             val here = nav.currentDestination?.route
             when (a) {
-                UiAction.MENU -> if (here != "settings") nav.navigate("settings")
+                // START: the Cocoon-style Start menu (search, add games, presets, pods, settings)
+                UiAction.MENU -> if (here?.startsWith("settings") != true) startOpen = !startOpen
                 UiAction.SEARCH -> if (here != "search") nav.navigate("search")
                 // X swaps the two screens on two-screen devices
                 UiAction.SWAP_SCREENS -> if (dual.hubShowing.value) dual.swapRoles()
@@ -568,6 +570,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     }
     val dashForStatus by vm.dashboard.collectAsState()
     com.eclipse.launcher.feature.home.StatusPanel(statusOpen, dashForStatus) { statusOpen = false }
+    if (startOpen) vm.settings.collectAsState().value?.let { st ->
+        com.eclipse.launcher.feature.start.StartMenu(st, com.eclipse.launcher.feature.start.StartMenuActions(
+            search = { nav.navigate("search") }, addGames = { dash.addGameFolder() }, pods = { nav.navigate("pods") },
+            themes = { nav.navigate("themes") }, settings = { nav.navigate("settings") }, change = vm::updateSettings,
+        )) { startOpen = false }
+    }
     // The guide: a tip from the mascot the first time each screen opens
     val backEntry by nav.currentBackStackEntryAsState()
     val guideOn = vm.settings.collectAsState().value?.guide == true

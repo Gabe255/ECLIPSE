@@ -87,7 +87,6 @@ object GridDashboard : DashboardPreset {
             ui.collect {
                 when (it) {
                     UiAction.SWAP_LAYOUT -> actions.updateSettings { s -> s.copy(homeRows = if (s.homeRows >= 5) 1 else s.homeRows + 1) }
-                    UiAction.MENU -> actions.openStartMenu()
                     else -> {}
                 }
             }
@@ -147,7 +146,7 @@ object GridDashboard : DashboardPreset {
                 }
                 AutoDock(state, actions)
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for ((k, v) in listOf("A" to "Open", "L3" to "Rows ($rows)", "R3" to "Search", "START" to "Menu", "▼" to "Dock")) {
+                    for ((k, v) in listOf("A" to "Open", "L3" to "Rows ($rows)", "R3" to "Search", "START" to "Start menu", "▼" to "Dock")) {
                         com.eclipse.launcher.core.design.HintChip(k, v)
                     }
                 }
