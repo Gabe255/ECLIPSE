@@ -110,7 +110,6 @@ fun SystemScreen(
     var focusedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(Sort.AZ) }
     var menuFor by remember { mutableStateOf<GameEntity?>(null) }
-    var infoOpen by remember { mutableStateOf(false) }
     val shown = remember(games, filter, sort) {
         val list = when (filter) {
             Filter.ALL -> games
@@ -141,8 +140,6 @@ fun SystemScreen(
                 }
                 UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
                 UiAction.OPTIONS -> if (menuFor == null) menuFor = current
-                // One screen: X opens the game's info (on two screens X swaps them, and the details live on the lower screen)
-                UiAction.SWAP_SCREENS -> if (!twoScreens && skin != null && menuFor == null) infoOpen = !infoOpen
                 UiAction.FAVORITE -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
                 else -> {}
             }
@@ -158,11 +155,11 @@ fun SystemScreen(
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) { ConsolePage(skin, SkinProps(shown, system, focusedUri ?: focused?.uri, { focusedUri = it.uri }, onPlay,
                         Filter.entries.map { it.label }, filter.ordinal, { filter = Filter.entries[it] }, onBack,
-                        { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null && !infoOpen)) }
+                        { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null)) }
                     // Button prompts on a dark strip, so they read on every console's colours
                     CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
                         HintBar(
-                            left = listOfNotNull("A" to "Play", "B" to "Back", ("X" to "Info").takeIf { !twoScreens }, "Y" to "Options", "RB" to "Favorite"),
+                            left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
                             right = listOf("LB" to "Filter", "SELECT" to "Sort", "L2 R2" to "Console"),
                             modifier = Modifier.background(Color(0xFF0B0B10)),
                         )
@@ -200,8 +197,6 @@ fun SystemScreen(
                     right = listOf("LB" to "Filter", "SELECT" to "Sort: ${sort.label}", "L3" to "Rows"),
                 )
             }
-            if (skin != null) GameInfoPanel(focused?.let { f -> games.firstOrNull { it.uri == f.uri } ?: f }, system, infoOpen,
-                onPlay = { infoOpen = false; onPlay(it) }, onFavorite = onFavorite, onDetails = { infoOpen = false; onDetails(it) }, onClose = { infoOpen = false })
             menuFor?.let { g ->
                 val live = games.firstOrNull { it.uri == g.uri } ?: g
                 GameMenu(live, emulators, onClose = { menuFor = null },

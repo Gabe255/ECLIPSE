@@ -58,7 +58,7 @@ data class EclipseSettings(
     /** The ECLIPSE data folder (a folder-picker URI), or null when the user hasn't chosen one. */
     val dataFolder: String? = null,
     val setupDone: Boolean = false,
-    val dashboard: String = "eclipse",
+    val dashboard: String = "grid",
     val systemOrder: List<String> = emptyList(),
     val hiddenSystems: Set<String> = emptySet(),
     val showEmptySystems: Boolean = false,
@@ -134,7 +134,7 @@ class SettingsStore(private val context: Context) {
         guide = p[GUIDE] ?: true,
         consolePages = p[CONSOLE_PAGES] ?: true,
         androidRemoved = p[APP_DEL]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-        dashboard = p[DASH] ?: "eclipse",
+        dashboard = p[DASH] ?: "grid",
         systemOrder = p[ORDER]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenSystems = p[HIDDEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         showEmptySystems = p[EMPTY] ?: false,

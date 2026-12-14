@@ -73,6 +73,6 @@ interface DashboardPreset {
 }
 
 object Dashboards {
-    val all: List<DashboardPreset> = listOf(EclipseOriginalDashboard, CinemaDashboard, BlocksDashboard, SimpleDashboard, PocketDashboard)
+    val all: List<DashboardPreset> = listOf(EclipseOriginalDashboard, GridDashboard, CinemaDashboard, BlocksDashboard, SimpleDashboard, PocketDashboard)
     fun byId(id: String): DashboardPreset = all.firstOrNull { it.id == id } ?: EclipseOriginalDashboard
 }
