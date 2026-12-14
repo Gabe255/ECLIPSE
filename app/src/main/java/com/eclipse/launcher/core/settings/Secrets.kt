@@ -48,5 +48,7 @@ class Secrets(context: Context) {
         const val SS_PASS = "screenscraper_password"
         const val SS_DEVID = "screenscraper_devid"
         const val SS_DEVPASS = "screenscraper_devpassword"
+        const val RA_USER = "retroachievements_user"
+        const val RA_KEY = "retroachievements_key"
     }
 }

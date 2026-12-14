@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.settings
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -430,6 +431,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtData
         EclipseButton("Scrape all games", a.onGetArt, primary = true)
     }
     item { Toggle("Find art automatically", "Look for art on its own after every scan. Off: new games have no art until you scrape or pick it.", settings.autoScrape) { v -> onChange { it.copy(autoScrape = v) } } }
+    item { RetroAchievementsLogin() }
     item { SteamGridKey(a.hasSteamGridKey, a.onSteamGridKey) }
     item {
         Eyebrow("Data folder")
@@ -509,6 +511,42 @@ private fun ScreenScraperLogin(a: ArtDataUi) {
             }
         }
         a.screenScraperStatus?.let { Spacer(Modifier.height(6.dp)); Text(it, style = MaterialTheme.typography.bodyLarge, color = c.text) }
+    }
+}
+
+/** RetroAchievements: the user's own name and free Web API key, stored encrypted. Sign out removes both. */
+@Composable
+fun RetroAchievementsLogin() {
+    val c = Eclipse.colors
+    val ra = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.eclipse.launcher.EclipseApp).achievements
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var user by remember { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(if (ra.signedIn) "Signed in as ${ra.user}." else null) }
+    var signedIn by remember { mutableStateOf(ra.signedIn) }
+    Column(Modifier.padding(top = 14.dp)) {
+        Eyebrow("RetroAchievements · achievements and crowns")
+        Text(if (signedIn) "Your key is stored encrypted on this device. Games that match get an Achievements tab, and mastered games get a crown."
+            else "Sign in with your free retroachievements.org account: user name, plus the Web API key from its Settings → Keys page.",
+            style = MaterialTheme.typography.bodyLarge, color = c.textDim)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!signedIn) {
+                androidx.compose.material3.OutlinedTextField(user, { user = it.trim() }, singleLine = true, modifier = Modifier.width(200.dp), placeholder = { Text("User name") })
+                androidx.compose.material3.OutlinedTextField(key, { key = it.trim() }, singleLine = true, modifier = Modifier.width(240.dp), placeholder = { Text("Web API key") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                EclipseButton("Sign in", {
+                    if (user.isNotBlank() && key.isNotBlank()) {
+                        ra.signIn(user, key); user = ""; key = ""; signedIn = true; status = "Checking…"
+                        scope.launch { status = ra.check() }
+                    }
+                }, primary = user.isNotBlank() && key.isNotBlank())
+            } else {
+                EclipseButton("Test", { status = "Checking…"; scope.launch { status = ra.check() } })
+                EclipseButton("Sign out", { ra.signIn(null, null); signedIn = false; status = null })
+            }
+        }
+        status?.let { Spacer(Modifier.height(6.dp)); Text(it, style = MaterialTheme.typography.bodyLarge, color = c.text) }
     }
 }
 

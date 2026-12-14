@@ -25,5 +25,6 @@ class EclipseApp : Application() {
     }
     val backup by lazy { com.eclipse.launcher.core.data.Backup(db, settings) }
     val apps by lazy { com.eclipse.launcher.core.apps.AppsRepository(this) }
+    val achievements by lazy { com.eclipse.launcher.core.achievements.RetroAchievements(this, secrets) }
     val dual by lazy { com.eclipse.launcher.core.display.DualScreen(this) }
 }

@@ -127,7 +127,9 @@ class MainActivity : ComponentActivity() {
             sounds.enabled = s.uiSounds
             com.eclipse.launcher.core.input.InputMap.swapConfirmBack = s.swapAB
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
-                CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds) {
+                val crowned by app.achievements.crowned.collectAsState()
+                CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds,
+                    com.eclipse.launcher.core.design.LocalCrowned provides crowned) {
                     EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },

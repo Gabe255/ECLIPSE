@@ -42,6 +42,7 @@ import kotlin.math.abs
 @Composable
 fun GameCover(game: GameEntity, system: GameSystem?, modifier: Modifier = Modifier, titleSize: TextUnit = 18.sp) {
     val path = game.coverPath
+    val crown = game.uri in LocalCrowned.current
     Box(modifier) {
         if (game.uri.startsWith("app:")) {
             // Android games: the app's own icon on a soft panel in the system colour
@@ -60,8 +61,13 @@ fun GameCover(game: GameEntity, system: GameSystem?, modifier: Modifier = Modifi
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
             )
         }
+        if (crown) Text("♛", color = Color(0xFFFFD24A), fontSize = titleSize * 1.1f,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 6.dp, vertical = 1.dp))
     }
 }
+
+/** Game uris that earned a crown (all RetroAchievements earned, or marked completed). */
+val LocalCrowned = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
 
 /** Placeholder colour: the system's hue, nudged per title, at a fixed comfortable saturation and brightness. */
 fun placeholderColor(base: Color, key: String): Color {
