@@ -101,6 +101,14 @@ class ScreenshotTest {
         val dual = com.eclipse.launcher.core.display.DualScreen(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         shot("hub_now_playing") { com.eclipse.launcher.feature.hub.HubScreen(state(EclipseSettings()), game("Spyro the Dragon", "psx", 5) to System.currentTimeMillis() - 754_000, dual, {}, {}) }
     }
+    @Test fun dualTopSystem() {
+        val st = state(EclipseSettings())
+        shot("dual_top_system") { com.eclipse.launcher.feature.hub.DualShowcase(com.eclipse.launcher.core.display.HubController.Focus.System(st.systems[1])) }
+    }
+    @Test fun dualTopGame() {
+        val g = game("Okami", "ps2", 3).copy(description = "Take on the role of Amaterasu, the sun goddess, and restore beauty to a cursed land.", genre = "Action", releaseYear = 2006, playSeconds = 9000)
+        shot("dual_top_game") { com.eclipse.launcher.feature.hub.DualShowcase(com.eclipse.launcher.core.display.HubController.Focus.Game(g, null)) }
+    }
     @Test fun themeStudio() { shot("theme_studio") { ThemeStudioScreen(EclipseSettings(), {}, {}) } }
 
     /** Every system's default card (no art pack), to check the drawn console outlines. */

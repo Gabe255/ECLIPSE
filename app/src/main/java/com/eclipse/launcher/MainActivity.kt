@@ -142,6 +142,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Two screens and Home on top: the controller drives the bottom screen, whichever window got the button.
+        if (app.dual.hubShowing.value && app.dual.mainOnHome) {
+            app.dual.hub.confirmIsB = InputMap.swapConfirmBack
+            if (app.dual.hub.key(event)) return true
+        }
         val confirm = if (InputMap.swapConfirmBack) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         // Confirm button: a tap opens, holding it opens the options menu (like a long-press on the screen)
         if (event.keyCode == confirm) {
@@ -246,16 +251,23 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val dual = (context.applicationContext as EclipseApp).dual
     LaunchedEffect(Unit) {
         dual.events.collect { e ->
+            if (e is com.eclipse.launcher.core.display.DualScreen.Event.Launch) { vm.launchUri(e.uri); return@collect }
             (context as? android.app.Activity)?.let { a ->
                 runCatching { a.startActivity(android.content.Intent(a, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
             }
             when (e) {
+                is com.eclipse.launcher.core.display.DualScreen.Event.Launch -> {}
                 com.eclipse.launcher.core.display.DualScreen.Event.Home -> nav.navigate("home") { popUpTo("home") { inclusive = true } }
                 is com.eclipse.launcher.core.display.DualScreen.Event.OpenSystem -> nav.navigate("system/${e.id}")
                 is com.eclipse.launcher.core.display.DualScreen.Event.OpenGame -> nav.navigate("game/${enc(e.uri)}")
                 is com.eclipse.launcher.core.display.DualScreen.Event.Route -> nav.navigate(e.route)
             }
         }
+    }
+    androidx.compose.runtime.DisposableEffect(nav) {
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, _ -> dual.mainOnHome = d.route == "home" }
+        nav.addOnDestinationChangedListener(l)
+        onDispose { nav.removeOnDestinationChangedListener(l) }
     }
     LaunchedEffect(message) {
         message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); vm.message.value = null }
@@ -326,7 +338,12 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         }
         composable("home") {
             val state by vm.dashboard.collectAsState()
-            state?.let { Dashboards.byId(it.settings.dashboard).Render(it, dash) }
+            val twoScreens by dual.hubShowing.collectAsState()
+            // Two screens: the top shows what's selected on the bottom screen, Cocoon-style. One screen: the home style.
+            if (twoScreens) {
+                val focus by dual.hub.focus.collectAsState()
+                com.eclipse.launcher.feature.hub.DualShowcase(focus)
+            } else state?.let { Dashboards.byId(it.settings.dashboard).Render(it, dash) }
         }
         composable("system/{id}") { entry ->
             val sys = SystemCatalog.byId(entry.arguments?.getString("id") ?: "") ?: return@composable

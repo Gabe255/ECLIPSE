@@ -63,7 +63,7 @@ object BlocksDashboard : DashboardPreset {
 
     @Composable
     override fun Render(state: DashboardState, actions: DashboardActions) {
-        var bg by remember { mutableStateOf<GameEntity?>(state.featured) }
+        var bg by remember { mutableStateOf<GameEntity?>(state.systems.firstOrNull()?.face) }
         val first = remember { FocusRequester() }
         LaunchedEffect(state.systems.isNotEmpty()) { runCatching { first.requestFocus() } }
         val total = state.systems.sumOf { it.gameCount }

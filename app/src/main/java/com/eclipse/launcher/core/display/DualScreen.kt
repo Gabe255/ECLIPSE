@@ -28,6 +28,7 @@ class DualScreen(private val app: Context) {
         data class OpenGame(val uri: String) : Event
         data object Home : Event
         data class Route(val route: String) : Event
+        data class Launch(val uri: String) : Event
     }
 
     /** Things the second screen asks the main screen to do. */
@@ -35,6 +36,12 @@ class DualScreen(private val app: Context) {
 
     /** The game ECLIPSE just started and when, for the Now Playing view on the second screen. */
     val nowPlaying = MutableStateFlow<Pair<GameEntity, Long>?>(null)
+
+    /** The bottom screen's selection and navigation, shared by both screens. */
+    val hub = HubController()
+
+    /** True while ECLIPSE's main screen is on Home (then the controller drives the bottom screen). */
+    @Volatile var mainOnHome = false
 
     /** True while the second screen is showing. */
     val hubShowing = MutableStateFlow(false)

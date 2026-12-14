@@ -117,7 +117,7 @@ object EclipseOriginalDashboard : DashboardPreset {
         val tint = SystemCatalog.byId(focusedSystem ?: "")?.tint
         Box(Modifier.fillMaxSize().background(c.space)) {
             val focusedTile = state.systems.firstOrNull { it.system.id == focusedSystem }
-            val featured = focusedTile?.face ?: state.featured
+            val featured = focusedTile?.face
             val wall = state.settings.wallpaper
             if (tab == 0 && SystemBackdrop(focusedTile, Modifier.fillMaxSize())) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to c.space.copy(alpha = 0.92f))))
@@ -244,11 +244,8 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
     val g = state.featured
     val total = state.systems.sumOf { it.gameCount }
     val motion = Eclipse.motion
-    AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
+    AnimatedContent(tile?.system?.id ?: g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
         Row(verticalAlignment = Alignment.Bottom) {
-        if (g?.coverPath != null && tile?.art == null) {
-            GameCover(g, SystemCatalog.byId(g.systemId), Modifier.padding(end = 20.dp).size(width = 104.dp, height = 136.dp).clip(RoundedCornerShape(10.dp)))
-        }
         Column(Modifier.widthIn(max = 620.dp)) {
             val eyebrow: String; val title: String; val meta: String
             when {
@@ -256,17 +253,6 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
                     eyebrow = tile.system.maker.uppercase() + "  ·  " + tile.system.year
                     title = tile.system.name
                     meta = "${tile.gameCount} ${if (tile.gameCount == 1) "game" else "games"}"
-                }
-                g != null -> {
-                    val sys = (SystemCatalog.byId(g.systemId)?.name ?: "").uppercase()
-                    eyebrow = when {
-                        tile != null -> "$sys  ·  ${tile.gameCount} ${if (tile.gameCount == 1) "GAME" else "GAMES"}"
-                        g.lastPlayedAt != null -> "JUMP BACK IN  ·  $sys"
-                        else -> "NEW IN YOUR LIBRARY  ·  $sys"
-                    }
-                    title = g.title
-                    meta = if (g.lastPlayedAt == null) "Added ${relativeTime(g.addedAt) ?: "recently"}"
-                        else listOfNotNull(relativeTime(g.lastPlayedAt)?.let { "Last played $it" }, playTimeText(g.playSeconds)?.let { "$it played" }).joinToString("  ·  ")
                 }
                 !state.hasSources -> {
                     eyebrow = "WELCOME"; title = "Welcome to ECLIPSE"
@@ -279,14 +265,13 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
             if (tile?.art != null) return@Column
             Text(eyebrow, style = MaterialTheme.typography.labelMedium, color = c.textDim)
             Spacer(Modifier.height(6.dp))
-            GameTitle(g, title, MaterialTheme.typography.displayLarge, c.text, maxLines = 1, logoHeight = 84.dp)
+            Text(title, style = MaterialTheme.typography.displayLarge, color = c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(meta, style = MaterialTheme.typography.bodyLarge, color = c.textDim, maxLines = 2)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 when {
                     tile != null -> ActionPill("Open", { actions.openSystem(tile.system.id) }, button = "A", primary = true)
-                    g != null -> { ActionPill(if (g.lastPlayedAt != null) "Continue" else "Play", { actions.launchGame(g.uri) }, button = "A", primary = true); ActionPill("Details", { actions.openGame(g.uri) }) }
                     !state.hasSources -> ActionPill("Add game folder", actions::addGameFolder, button = "A", primary = true)
                     else -> {}
                 }
