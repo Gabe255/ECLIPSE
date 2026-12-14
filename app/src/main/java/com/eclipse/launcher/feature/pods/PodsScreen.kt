@@ -43,7 +43,7 @@ import com.eclipse.launcher.core.library.SystemCatalog
  * (only time spent in games opened from ECLIPSE).
  */
 @Composable
-fun PodsScreen(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, onBack: () -> Unit) {
+fun LogPod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, onBack: () -> Unit) {
     val c = Eclipse.colors
     BackHandler(onBack = onBack)
     val played = remember(games) { games.filter { it.playSeconds > 0 || it.lastPlayedAt != null } }

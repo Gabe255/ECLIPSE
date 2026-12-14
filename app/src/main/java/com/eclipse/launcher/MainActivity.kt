@@ -481,7 +481,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         }
         composable("pods") {
             val all by remember { vm.allGames }.collectAsState(emptyList())
-            com.eclipse.launcher.feature.pods.PodsScreen(all, { dash.openGame(it.uri) }) { nav.popBackStack() }
+            com.eclipse.launcher.feature.pods.PodsScreen(all, { dash.openGame(it.uri) }, { vm.launch(it) }) { nav.popBackStack() }
         }
         composable("pinapps") {
             val d by vm.dashboard.collectAsState()
