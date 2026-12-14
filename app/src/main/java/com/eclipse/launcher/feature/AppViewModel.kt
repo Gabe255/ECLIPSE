@@ -267,7 +267,11 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     fun launchApp(pkg: String) { if (!app.apps.launch(pkg)) message.value = "That app couldn't be opened." }
 
+    /** Called as a game starts (the activity plays the launch sound). */
+    var onLaunch: (() -> Unit)? = null
+
     fun launch(game: GameEntity) {
+        onLaunch?.invoke()
         if (game.systemId == ANDROID) { launchApp(game.fileName); return }
         val emulator = emulatorFor(game)
         if (emulator == null) {

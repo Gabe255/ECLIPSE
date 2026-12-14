@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
             val replay = bootAgain
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent   // first frame while settings load: window background shows
-            sounds.enabled = s.uiSounds
+            sounds.enabled = s.uiSounds; sounds.configure(s.soundPack, s.soundVolume, s.soundOff)
+            vm.onLaunch = { sounds.play(com.eclipse.launcher.core.design.UiSounds.Kind.LAUNCH) }
             com.eclipse.launcher.core.input.InputMap.swapConfirmBack = s.swapAB
             EclipseTheme(mode = s.themeMode, accent = s.accent.color, reducedMotion = s.reducedMotion) {
                 val crowned by app.achievements.crowned.collectAsState()

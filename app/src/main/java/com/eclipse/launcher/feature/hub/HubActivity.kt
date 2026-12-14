@@ -124,7 +124,7 @@ class HubActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             val s = settings ?: return@setContent
             hub.confirmIsB = s.swapAB
-            sounds.enabled = s.uiSounds
+            sounds.enabled = s.uiSounds; sounds.configure(s.soundPack, s.soundVolume, s.soundOff)
             val state by vm.dashboard.collectAsState()
             val playing by app.dual.nowPlaying.collectAsState()
             val swapped by app.dual.swapped.collectAsState()

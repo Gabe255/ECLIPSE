@@ -125,6 +125,11 @@ fun SettingsScreen(
                     Section.LOOK -> {
                         item { Pills("Appearance", ThemeMode.entries.map { it to when (it) { ThemeMode.SYSTEM -> "System"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" } }, settings.themeMode) { m -> onChange { it.copy(themeMode = m) } } }
                         item { Toggle("Sound effects", "Soft clicks when you move, open and go back.", settings.uiSounds) { v -> onChange { it.copy(uiSounds = v) } } }
+                        item { Pills("Sound pack", com.eclipse.launcher.core.design.SoundSynth.PACKS, settings.soundPack) { v -> onChange { it.copy(soundPack = v) } } }
+                        item { Pills("Sound volume", listOf(0 to "Off", 25 to "25%", 50 to "50%", 70 to "70%", 100 to "100%"), listOf(0, 25, 50, 70, 100).minByOrNull { kotlin.math.abs(it - settings.soundVolume) } ?: 70) { v -> onChange { it.copy(soundVolume = v) } } }
+                        for ((k, label) in listOf("MOVE" to "Sound when moving", "SELECT" to "Sound when opening", "BACK" to "Sound when going back", "LAUNCH" to "Sound when a game starts")) {
+                            item { Toggle(label, "Part of the sound pack above.", k !in settings.soundOff) { v -> onChange { it.copy(soundOff = if (v) it.soundOff - k else it.soundOff + k) } } }
+                        }
                         item { Toggle("Guide", "A little helper that shows what the buttons do on each screen.", settings.guide) { v -> onChange { it.copy(guide = v) } } }
                         item { Toggle("Intro sounds", "Short tones with the system intros.", settings.introSounds) { v -> onChange { it.copy(introSounds = v) } } }
                         item { SettingRow("Theme Studio", "Accent colour, wallpaper, home style, system art", onClick = onThemeStudio) { Text("›", style = MaterialTheme.typography.titleLarge, color = c.textDim) } }
