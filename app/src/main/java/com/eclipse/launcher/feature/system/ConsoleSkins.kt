@@ -107,10 +107,10 @@ enum class ConsoleSkin {
     XMB,
     /** 3DS: both screens stacked, icon row and the Open bar. */
     THREE_DS,
-    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU;
+    SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK;
 
     /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
-    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU)
+    val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS, SWITCH_HOME, PS4_HOME, PS5_HOME, X360_DASH, GC_MENU, PS2_BROWSER, PS1_CARD, VITA_BUBBLES, WIIU_MENU, DSI_MENU, DC_MENU, CLASSIC_MINI, STEAM_OS, WINDOWS_DESK)
 
     /** Has a bottom half (lower screen or game details) that goes on the second screen when there is one. */
     val split get() = fullScreen
@@ -134,7 +134,10 @@ enum class ConsoleSkin {
             "dreamcast" -> DC_MENU
             "saturn", "segacd" -> CAROUSEL
             "arcade" -> CABINET
-            "nes", "snes", "n64", "gb", "gbc", "gba", "genesis", "sms", "gg", "32x", "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
+            "nes", "snes", "n64", "genesis", "sms", "gg", "32x", "gb", "gbc", "gba" -> CLASSIC_MINI
+            "pce", "atari2600", "lynx", "ngp", "ws" -> SHELF
+            "steam" -> STEAM_OS
+            "windows" -> WINDOWS_DESK
             else -> null
         }
     }
@@ -185,6 +188,9 @@ fun ConsolePage(skin: ConsoleSkin, p: SkinProps) {
         ConsoleSkin.WIIU_MENU -> WiiUPage(p)
         ConsoleSkin.DSI_MENU -> DsPage(p)
         ConsoleSkin.DC_MENU -> DreamcastPage(p)
+        ConsoleSkin.CLASSIC_MINI -> ClassicMiniPage(p)
+        ConsoleSkin.STEAM_OS -> SteamOsPage(p)
+        ConsoleSkin.WINDOWS_DESK -> WindowsPage(p)
     }
 }
 
