@@ -111,6 +111,9 @@ enum class ConsoleSkin {
     /** Copied to a T from the real menu, so ECLIPSE's own button strip is hidden. */
     val fullScreen get() = this in setOf(WII_MENU, XMB, THREE_DS)
 
+    /** Has a bottom half (lower screen or game details) that goes on the second screen when there is one. */
+    val split get() = this in setOf(WII_MENU, XMB, THREE_DS)
+
     companion object {
         fun forSystem(id: String): ConsoleSkin? = when (id) {
             "psp", "ps3" -> XMB

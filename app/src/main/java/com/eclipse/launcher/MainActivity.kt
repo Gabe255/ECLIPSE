@@ -288,7 +288,10 @@ class MainActivity : ComponentActivity() {
             return super.dispatchGenericMotionEvent(ev)   // a D-pad that reports as a hat: let Android handle it
         }
         val lx = ev.getAxisValue(android.view.MotionEvent.AXIS_X); val ly = ev.getAxisValue(android.view.MotionEvent.AXIS_Y)
-        val ry = ev.getAxisValue(android.view.MotionEvent.AXIS_RZ)
+        val (rxAxis, ryAxis) = com.eclipse.launcher.core.input.RightStick.axes(ev)
+        com.eclipse.launcher.core.input.RightStick.update(rxAxis, ryAxis)
+        // While a page shows a pointer, the right stick moves it instead of scrolling
+        val ry = if (com.eclipse.launcher.core.input.RightStick.captured > 0) 0f else ryAxis
         val dead = 0.5f
         val (dir, fast) = when {
             kotlin.math.abs(ry) > dead -> (if (ry < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) to true
@@ -470,7 +473,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
                 onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") },
                 consolePages = vm.settings.value?.consolePages ?: true, onFocusedGame = { dual.pageGame.value = it },
-                twoScreens = dual.hubShowing.collectAsState().value)
+                twoScreens = dual.hubShowing.collectAsState().value, onConsoleBottom = { dual.consoleBottom.value = it })
         }
         composable("art/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")

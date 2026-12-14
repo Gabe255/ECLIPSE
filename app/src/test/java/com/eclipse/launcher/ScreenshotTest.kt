@@ -92,6 +92,22 @@ class ScreenshotTest {
         val names = listOf("Lantern Road", "Cloud Post", "Puzzle Cafe", "Garden Guard", "Doodle Hero", "Coin Comet", "Deep Blue Diver", "Mint Mystery", "Fox Trails", "Star Ferry", "Rocket Pals", "Night Train")
         shot("console_$id") { SystemScreen(SystemCatalog.byId(id)!!, names.map { game(it, id) }, {}, {}, { _, _ -> }, {}) }
     }
+    /** The lower-screen half of a console page, as the second screen draws it. */
+    private fun bottom(id: String) {
+        val names = listOf("Lantern Road", "Cloud Post", "Puzzle Cafe", "Garden Guard", "Doodle Hero", "Coin Comet")
+        val games = names.map { game(it, id).copy(releaseYear = 2010, developer = "Little Lamp", players = "1-4",
+            description = "Guide a lantern-bearer through a sleepy town at night, lighting the streets one by one and helping the neighbours find their way home.") }
+        val sys = SystemCatalog.byId(id)!!
+        shot("bottom_$id") {
+            androidx.compose.runtime.CompositionLocalProvider(com.eclipse.launcher.feature.system.LocalConsolePart provides com.eclipse.launcher.feature.system.ConsolePart.BOTTOM) {
+                com.eclipse.launcher.feature.system.ConsolePage(com.eclipse.launcher.feature.system.ConsoleSkin.forSystem(id)!!,
+                    com.eclipse.launcher.feature.system.SkinProps(games, sys, null, {}, {}, listOf("All"), 0, {}, {}, {}, "A-Z", active = true))
+            }
+        }
+    }
+    @Test fun bottom_wii() = bottom("wii")
+    @Test fun bottom_psp() = bottom("psp")
+    @Test fun bottom_3ds() = bottom("3ds")
     @Test fun console_ps2() = console("ps2")
     @Test fun console_psp() = console("psp")
     @Test fun console_wii() = console("wii")

@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class DualScreen(private val app: Context) {
 
+    /** The bottom half of a console page (3DS lower screen, Wii/PSP game details), drawn by the second screen. */
+    val consoleBottom = kotlinx.coroutines.flow.MutableStateFlow<(@androidx.compose.runtime.Composable () -> Unit)?>(null)
+
     sealed interface Event {
         data class OpenSystem(val id: String) : Event
         data class OpenGame(val uri: String) : Event

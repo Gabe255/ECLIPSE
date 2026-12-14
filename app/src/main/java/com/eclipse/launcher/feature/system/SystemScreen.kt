@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,6 +101,8 @@ fun SystemScreen(
     consolePages: Boolean = true,
     onFocusedGame: (GameEntity?) -> Unit = {},
     twoScreens: Boolean = false,
+    /** Two screens: where to put the bottom half of a console page (null clears it). */
+    onConsoleBottom: ((@Composable () -> Unit)?) -> Unit = {},
 ) {
     val env = Environments.forSystem(system)
     val skin = if (consolePages) ConsoleSkin.forSystem(system.id) else null
@@ -153,9 +157,16 @@ fun SystemScreen(
             if (skin != null && shown.isNotEmpty()) {
                 // Konsoru-style: this console's own kind of menu
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) { ConsolePage(skin, SkinProps(shown, system, focusedUri ?: focused?.uri, { focusedUri = it.uri }, onPlay,
+                    val props = SkinProps(shown, system, focusedUri ?: focused?.uri, { focusedUri = it.uri }, onPlay,
                         Filter.entries.map { it.label }, filter.ordinal, { filter = Filter.entries[it] }, onBack,
-                        { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null)) }
+                        { sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size] }, sort.label, active = !introShowing && menuFor == null)
+                    // Two screens: this screen draws the top half and the second screen the bottom, like the real handheld
+                    val split = twoScreens && skin.split
+                    SideEffect { onConsoleBottom(if (split) ({ CompositionLocalProvider(LocalConsolePart provides ConsolePart.BOTTOM) { ConsolePage(skin, props) } }) else null) }
+                    DisposableEffect(Unit) { onDispose { onConsoleBottom(null) } }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        CompositionLocalProvider(LocalConsolePart provides if (split) ConsolePart.TOP else ConsolePart.WHOLE) { ConsolePage(skin, props) }
+                    }
                     // Button prompts on a dark strip, so they read on every console's colours (menus copied to a T have none, like the real thing)
                     if (!skin.fullScreen) CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
                         HintBar(

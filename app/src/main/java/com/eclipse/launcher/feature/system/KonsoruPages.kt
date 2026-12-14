@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,10 +88,17 @@ import kotlin.math.roundToInt
  * Selection is kept here (not in Compose focus) so the cursor moves exactly like the real menu, page by page.
  */
 
+/** Which half of a console page this composition draws: both (one screen), or the top / bottom of two screens. */
+enum class ConsolePart { WHOLE, TOP, BOTTOM }
+val LocalConsolePart = androidx.compose.runtime.compositionLocalOf { ConsolePart.WHOLE }
+
+/** One cursor per system, so the top and bottom screens (two windows) share the same selection. */
+private val cursors = mutableMapOf<String, MenuCursor>()
+
 /** Selection shared by the paged console menus: D-pad moves, A plays, a tap selects and a second tap plays. */
 @Composable
 internal fun rememberMenuCursor(p: SkinProps): MenuCursor {
-    val c = remember(p.system.id) { MenuCursor() }
+    val c = remember(p.system.id) { cursors.getOrPut(p.system.id) { MenuCursor() } }
     c.count = p.games.size
     LaunchedEffect(p.system.id, p.games.size) { c.index = p.startIndex.coerceIn(0, (p.games.size - 1).coerceAtLeast(0)) }
     return c
@@ -101,6 +112,8 @@ internal class MenuCursor {
 /** The focus holder for a menu: turns D-pad presses into [move] and A into play. */
 @Composable
 internal fun Modifier.menuKeys(p: SkinProps, cur: MenuCursor, move: (Key) -> Int?): Modifier {
+    // The bottom screen only takes taps; the controller drives the top screen's copy of the page
+    if (LocalConsolePart.current == ConsolePart.BOTTOM) return this
     val fr = remember { FocusRequester() }
     val sounds = LocalUiSounds.current
     LaunchedEffect(p.active) { if (p.active) { delay(60); runCatching { fr.requestFocus() } } }
@@ -156,27 +169,61 @@ private val WiiText = Color(0xFF4FB4E3)
 
 @Composable
 internal fun WiiMenuPage(p: SkinProps) {
+    if (LocalConsolePart.current == ConsolePart.BOTTOM) { WiiDetails(p, rememberMenuCursor(p)); return }
     val cur = rememberMenuCursor(p)
     val perPage = 12
     val pages = ((p.games.size + perPage - 1) / perPage).coerceAtLeast(1)
     val pager = rememberPagerState(cur.index / perPage) { pages }
     LaunchedEffect(cur.index) { val pg = cur.index / perPage; if (pager.currentPage != pg) pager.animateScrollToPage(pg) }
-    val density = LocalDensity.current
-    var tilePos by remember { mutableStateOf(Offset.Zero) }
-    var tileSize by remember { mutableStateOf(Size.Zero) }
-    val pointer by animateOffsetAsState(tilePos + Offset(tileSize.width * 0.30f, tileSize.height * 0.72f), spring(0.8f, 500f), label = "hand")
+    val sounds = LocalUiSounds.current
+    // Where each visible channel is (in this page's coordinates), so the free pointer can select what it touches
+    val rects = remember { mutableStateMapOf<Int, Rect>() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var boxSize by remember { mutableStateOf(Size.Zero) }
+    val selRect = rects[cur.index]
+    val snapped by animateOffsetAsState(selRect?.let { Offset(it.left + it.width * 0.42f, it.top + it.height * 0.45f) } ?: Offset.Zero, spring(0.8f, 500f), label = "hand")
+    // Right stick: the hand moves freely and points at channels, like a Wii Remote
+    var free by remember { mutableStateOf<Offset?>(null) }
+    var byPointer by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(cur.index) { if (cur.index != byPointer) free = null }
+    DisposableEffect(Unit) { com.eclipse.launcher.core.input.RightStick.captured++; onDispose { com.eclipse.launcher.core.input.RightStick.captured-- } }
+    LaunchedEffect(Unit) {
+        // Runs frame by frame only while the stick is pushed, so an idle menu costs nothing
+        com.eclipse.launcher.core.input.RightStick.vec.collect { v0 ->
+            if (v0 == Offset.Zero) return@collect
+            var last = 0L
+            while (com.eclipse.launcher.core.input.RightStick.vec.value != Offset.Zero) {
+                androidx.compose.runtime.withFrameNanos { now ->
+                    val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f); last = now
+                    val v = com.eclipse.launcher.core.input.RightStick.vec.value
+                    if (boxSize.width > 0) {
+                        val speed = boxSize.width * 0.75f
+                        val start = free ?: snapped
+                        val n = Offset((start.x + v.x * speed * dt).coerceIn(0f, boxSize.width), (start.y + v.y * speed * dt).coerceIn(0f, boxSize.height))
+                        free = n
+                        val hit = rects.entries.firstOrNull { (i, r) -> i / perPage == pager.currentPage && r.contains(n) }?.key
+                        if (hit != null && hit != cur.index && hit < p.games.size) { byPointer = hit; cur.index = hit; sounds?.play(UiSounds.Kind.MOVE) }
+                    }
+                }
+            }
+        }
+    }
+    val hand = free ?: snapped
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFFDFDFD)).menuKeys(p, cur) { k ->
-        val col = cur.index % 4; val row = (cur.index % perPage) / 4; val page = cur.index / perPage
-        when (k) {
-            Key.DirectionRight -> if (col < 3) cur.index + 1 else if (page < pages - 1) (page + 1) * perPage + row * 4 else null
-            Key.DirectionLeft -> if (col > 0) cur.index - 1 else if (page > 0) (page - 1) * perPage + row * 4 + 3 else null
-            Key.DirectionDown -> if (row < 2) cur.index + 4 else null
-            Key.DirectionUp -> if (row > 0) cur.index - 4 else null
-            else -> null
-        }?.coerceAtMost(p.games.size - 1)
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFFDFDFD))
+        .onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o; val z = Size(it.size.width.toFloat(), it.size.height.toFloat()); if (z != boxSize) boxSize = z }
+        .menuKeys(p, cur) { k ->
+            val col = cur.index % 4; val row = (cur.index % perPage) / 4; val page = cur.index / perPage
+            when (k) {
+                Key.DirectionRight -> if (col < 3) cur.index + 1 else if (page < pages - 1) (page + 1) * perPage + row * 4 else null
+                Key.DirectionLeft -> if (col > 0) cur.index - 1 else if (page > 0) (page - 1) * perPage + row * 4 + 3 else null
+                Key.DirectionDown -> if (row < 2) cur.index + 4 else null
+                Key.DirectionUp -> if (row > 0) cur.index - 4 else null
+                else -> null
+            }?.coerceAtMost(p.games.size - 1)
+        }) {
         val w = maxWidth; val h = maxHeight
+        val density = LocalDensity.current
         // Top band with the blue line under it
         Box(Modifier.fillMaxWidth().height(h * 0.095f).background(Color(0xFFD9DADF)))
         Box(Modifier.offset(y = h * 0.095f).fillMaxWidth().height(4.dp).background(Color(0xFF6CC3EA)))
@@ -189,7 +236,7 @@ internal fun WiiMenuPage(p: SkinProps) {
                         val g = p.games.getOrNull(i)
                         val sel = g != null && i == cur.index
                         Box(Modifier.weight(1f).fillMaxHeight()
-                            .then(if (sel) Modifier.onGloballyPositioned { lc -> tilePos = lc.positionInParent() + Offset(with(density) { (w * 0.078f).toPx() } , 0f) + Offset(0f, 0f); tileSize = Size(lc.size.width.toFloat(), lc.size.height.toFloat()) } else Modifier)
+                            .onGloballyPositioned { lc -> val b = lc.boundsInRoot().translate(-origin); if (rects[i] != b) rects[i] = b }
                             .then(if (g != null) Modifier.menuTap(p, cur, i) else Modifier)) {
                             WiiChannel(g, p, sel)
                         }
@@ -197,25 +244,54 @@ internal fun WiiMenuPage(p: SkinProps) {
                 }
             }
         }
-        // Name bubble and the pointer, above everything in the grid
+        // Name bubble under the selected channel, then the pointer above everything
         val g = p.games.getOrNull(cur.index)
-        if (g != null && tileSize.width > 0) {
-            val gridTop = with(density) { (h * 0.115f).toPx() }
-            val rowGap = with(density) { (h * 0.022f).toPx() }
-            val rowH = (with(density) { (h * 0.615f).toPx() } - rowGap * 2) / 3
-            val row = (cur.index % perPage) / 4
-            val top = gridTop + row * (rowH + rowGap)
-            val bubbleW = tileSize.width * 1.15f
-            Box(Modifier.offset { IntOffset((tilePos.x + tileSize.width / 2 - bubbleW / 2).roundToInt(), (top + rowH * 1.06f).roundToInt()) }
-                .size(with(density) { bubbleW.toDp() }, with(density) { (rowH * 0.42f).toDp() })
+        if (g != null && selRect != null) {
+            val bubbleW = selRect.width * 1.15f
+            Box(Modifier.offset { IntOffset((selRect.center.x - bubbleW / 2).roundToInt(), (selRect.bottom + selRect.height * 0.06f).roundToInt()) }
+                .size(with(density) { bubbleW.toDp() }, with(density) { (selRect.height * 0.42f).toDp() })
                 .shadow(4.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(Color(0xFFE6E6E6)).border(2.dp, Color(0xFFC4C4C4), RoundedCornerShape(50)),
                 contentAlignment = Alignment.Center) {
                 Text(g.title, color = Color(0xFF3C3C3C), fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 18.dp))
             }
-            Canvas(Modifier.fillMaxSize()) { drawWiiHand(Offset(pointer.x, top + (pointer.y - tilePos.y))) }
         }
         // Bottom bar
         WiiBottomBar(p, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h * 0.25f))
+        if (selRect != null || free != null) Canvas(Modifier.fillMaxSize()) { drawWiiHand(hand) }
+    }
+}
+
+/** Two screens: the Wii's lower screen shows the game on a TV-shaped frame, with Start and the description. */
+@Composable
+private fun WiiDetails(p: SkinProps, cur: MenuCursor) {
+    val g = p.games.getOrNull(cur.index)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).padding(10.dp)) {
+        val h = maxHeight
+        val tv = RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+        Column(Modifier.fillMaxSize().clip(tv).background(Color(0xFFF1F1F1))) {
+            Box(Modifier.fillMaxWidth().weight(0.74f).padding(6.dp).clip(RoundedCornerShape(topStart = 54.dp, topEnd = 54.dp, bottomStart = 18.dp, bottomEnd = 18.dp))) {
+                if (g != null) GameImage(g, p, Modifier.fillMaxSize(), prefer = "hero")
+            }
+            Row(Modifier.fillMaxWidth().weight(0.26f)
+                .background(Brush.verticalGradient(listOf(Color(0xFFEDEDED), Color(0xFFDADADA))))
+                .padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (g?.logoPath != null) GameImage(g, p, Modifier.height(h * 0.07f).fillMaxWidth(0.6f), prefer = "logo", fit = true)
+                    else Text(g?.title ?: "", color = Color(0xFF3C3C3C), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(6.dp))
+                    g?.releaseYear?.let { Text("Released  $it", color = Color(0xFF444444), fontSize = 15.sp) }
+                    Text(g?.developer ?: p.system.maker, color = Color(0xFF888888), fontSize = 15.sp, maxLines = 1)
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth(0.82f).height(h * 0.13f).shadow(3.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
+                        .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE4E4E4)))).border(3.dp, Color(0xFF8ED0EE), RoundedCornerShape(50))
+                        .clickable { g?.let(p.onPlay) }, contentAlignment = Alignment.Center) {
+                        Text("Start", color = Color(0xFF333333), fontSize = 30.sp)
+                    }
+                }
+                Text(g?.description ?: "", color = Color(0xFF444444), fontSize = 14.sp, lineHeight = 18.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 
@@ -236,8 +312,9 @@ private fun WiiChannel(g: GameEntity?, p: SkinProps, sel: Boolean) {
 }
 
 /** The Wii pointer: a white glove pointing up, black outline, a blue "1" on the palm. */
-private fun DrawScope.drawWiiHand(at: Offset) {
+private fun DrawScope.drawWiiHand(tip: Offset) {
     val u = size.minDimension / 1080f * 1.25f
+    val at = Offset(tip.x - 31f * u, tip.y)
     fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = Path().apply { addRoundRect(RoundRect(Rect(at.x + x * u, at.y + y * u, at.x + (x + w) * u, at.y + (y + h) * u), CornerRadius(r * u))) }
     val parts = listOf(rr(22f, 0f, 18f, 58f, 9f), rr(10f, 38f, 52f, 46f, 16f), rr(0f, 46f, 22f, 16f, 8f), rr(38f, 36f, 14f, 22f, 7f), rr(50f, 40f, 13f, 20f, 6f))
     val shadow = parts.map { Path().apply { addPath(it, Offset(4f * u, 5f * u)) } }
@@ -318,6 +395,7 @@ private val XmbMonth = listOf(0xFF8A8F98, 0xFFC29A1F, 0xFF6E9E2E, 0xFFD06A9A, 0x
 
 @Composable
 internal fun XmbPage(p: SkinProps) {
+    if (LocalConsolePart.current == ConsolePart.BOTTOM) { XmbDetails(p, rememberMenuCursor(p)); return }
     val cur = rememberMenuCursor(p)
     val base = XmbMonth[java.time.LocalDate.now().monthValue - 1]
     val idx by androidx.compose.animation.core.animateFloatAsState(cur.index.toFloat(), spring(0.9f, 380f), label = "xmb")
@@ -406,6 +484,55 @@ internal fun XmbPage(p: SkinProps) {
     }
 }
 
+/** Two screens: the PSP's lower screen shows the game's details on the month colour, with the disc. */
+@Composable
+private fun XmbDetails(p: SkinProps, cur: MenuCursor) {
+    val g = p.games.getOrNull(cur.index)
+    val base = XmbMonth[java.time.LocalDate.now().monthValue - 1]
+    BoxWithConstraints(Modifier.fillMaxSize()
+        .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, Color.Black, 0.45f), base, androidx.compose.ui.graphics.lerp(base, Color.White, 0.8f))))
+        .padding(horizontal = 28.dp, vertical = 22.dp)) {
+        val w = maxWidth; val h = maxHeight
+        Column(Modifier.fillMaxSize()) {
+            Text(g?.title ?: "", color = Color.White, fontSize = 30.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(g?.releaseYear?.toString(), g?.developer, g?.players?.let { "$it Players" }).joinToString("  •  "),
+                color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+            Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.35f)))
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Box(Modifier.weight(1.1f).fillMaxHeight()) {
+                    if (g != null) Box(Modifier.fillMaxWidth().fillMaxHeight(0.78f).clip(RoundedCornerShape(12.dp)).clickable { p.onPlay(g) }) { GameImage(g, p, Modifier.fillMaxSize(), prefer = "hero") }
+                    // The disc, half over the picture like the real menu
+                    if (g != null) Box(Modifier.align(Alignment.BottomEnd).offset(x = 14.dp).size(h * 0.32f)) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val r = size.minDimension / 2; val c = Offset(size.width / 2, size.height / 2)
+                            drawCircle(Color.Black.copy(alpha = 0.25f), r, c + Offset(3f, 5f))
+                            drawCircle(Color(0xFFF4F4F4), r, c)
+                            drawCircle(Color(0xFF2B2B2B), r * 0.84f, c)
+                            drawCircle(Brush.sweepGradient(listOf(Color(0xFF6E6E6E), Color(0xFFB9B9B9), Color(0xFF6E6E6E), Color(0xFFB9B9B9), Color(0xFF6E6E6E)), c), r * 0.8f, c)
+                            drawCircle(Color.White, r * 0.3f, c)
+                            drawCircle(Color(0xFFDDDDDD), r * 0.12f, c)
+                        }
+                        Box(Modifier.align(Alignment.Center).fillMaxSize(0.62f).clip(CircleShape)) {
+                            GameImage(g, p, Modifier.fillMaxSize(), prefer = "cover")
+                            Box(Modifier.align(Alignment.Center).fillMaxSize(0.42f).clip(CircleShape).background(Color.White))
+                        }
+                    }
+                }
+                Box(Modifier.weight(0.9f).fillMaxHeight(0.82f).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.32f))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp)).padding(18.dp)) {
+                    Text(g?.description ?: "No description yet. Scrape this game to fill it in.", color = Color.White, fontSize = 17.sp, lineHeight = 24.sp,
+                        maxLines = 9, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("GAME DETAILS", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                Text("○ Back", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable(onClick = p.onBack).padding(6.dp))
+            }
+        }
+    }
+}
+
 private fun DrawScope.drawXmbIcon(kind: String, c: Color) {
     val w = size.width; val h = size.height
     when (kind) {
@@ -470,6 +597,7 @@ internal fun BatteryIcon(frame: Color, fill: Color, width: androidx.compose.ui.u
 
 @Composable
 internal fun ThreeDsPage(p: SkinProps) {
+    val part = LocalConsolePart.current
     val cur = rememberMenuCursor(p)
     val row = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(cur.index) { row.animateScrollToItem(cur.index) }
@@ -485,7 +613,7 @@ internal fun ThreeDsPage(p: SkinProps) {
         val h = maxHeight
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Top screen (5:3)
-            Box(Modifier.height(h * 0.47f).aspectRatioW(5f / 3f).padding(top = 6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEDEDF0))) {
+            if (part != ConsolePart.BOTTOM) Box(Modifier.height(if (part == ConsolePart.TOP) h - 12.dp else h * 0.47f).aspectRatioW(5f / 3f).padding(top = 6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEDEDF0))) {
                 Canvas(Modifier.fillMaxSize()) {
                     val s = size.height / 4.2f
                     var y = -s * 0.3f; var r = 0
@@ -509,9 +637,9 @@ internal fun ThreeDsPage(p: SkinProps) {
                     else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) { GameImage(g, p, Modifier.fillMaxSize()) }
                 }
             }
-            Spacer(Modifier.height(h * 0.02f))
+            if (part == ConsolePart.WHOLE) Spacer(Modifier.height(h * 0.02f))
             // Bottom screen (4:3)
-            Column(Modifier.weight(1f).aspectRatioW(4f / 3f).padding(bottom = 6.dp).clip(RoundedCornerShape(4.dp)).background(Brush.verticalGradient(listOf(Color(0xFFE9E9E6), Color(0xFFDCDCD8))))) {
+            if (part != ConsolePart.TOP) Column(Modifier.weight(1f).padding(top = if (part == ConsolePart.BOTTOM) 6.dp else 0.dp).aspectRatioW(4f / 3f).padding(bottom = 6.dp).clip(RoundedCornerShape(4.dp)).background(Brush.verticalGradient(listOf(Color(0xFFE9E9E6), Color(0xFFDCDCD8))))) {
                 // Toolbar
                 Row(Modifier.fillMaxWidth().weight(0.13f).background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE2E3E6)))), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {

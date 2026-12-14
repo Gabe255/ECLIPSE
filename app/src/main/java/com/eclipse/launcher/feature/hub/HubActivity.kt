@@ -173,6 +173,7 @@ class HubActivity : ComponentActivity() {
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || ev.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(ev)
+        com.eclipse.launcher.core.input.RightStick.axes(ev).let { (rx, ry) -> com.eclipse.launcher.core.input.RightStick.update(rx, ry) }
         val x = ev.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: ev.getAxisValue(MotionEvent.AXIS_X)
         val y = ev.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: ev.getAxisValue(MotionEvent.AXIS_Y)
         val code = when {
@@ -199,6 +200,7 @@ internal fun HubScreen(
     val nav by hub.state.collectAsState()
     val mainSystem by dual.mainSystem.collectAsState()
     val pageGame by dual.pageGame.collectAsState()
+    val consoleBottom by dual.consoleBottom.collectAsState()
     val systems = state?.systems.orEmpty()
     val games by remember(nav.systemId) { nav.systemId?.let(gamesFor) ?: emptyFlow() }.collectAsState(initial = emptyList())
     LaunchedEffect(systems) { hub.systems = systems; hub.refreshFocus() }
@@ -222,6 +224,9 @@ internal fun HubScreen(
     )
     LaunchedEffect(dock.map { it.label }) { hub.dock = dock.map { it.label to it.onClick }; hub.refreshFocus() }
 
+    // A console page with a lower screen (3DS, Wii and PSP details) fills this screen, like the real handheld
+    val bottom = consoleBottom
+    if (bottom != null && mainSystem != null && playing == null && !keys) { Box(Modifier.fillMaxSize()) { bottom() }; return }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.space, lerpColor(c.space, c.accent, 0.10f))))) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
             // Header: where you are, and the clock
