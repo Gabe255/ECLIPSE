@@ -94,7 +94,7 @@ class DualScreen(private val app: Context) {
         return moveMain(from, target)
     }
 
-    @Volatile private var openingAt = 0L
+    @Volatile private var openingAt = -10_000L
 
     /**
      * Swapped: the grid and dock show on the big screen and the showcase on the small one. Swapping just switches what
