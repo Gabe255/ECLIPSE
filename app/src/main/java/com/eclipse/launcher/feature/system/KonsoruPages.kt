@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -355,34 +356,48 @@ internal fun XmbPage(p: SkinProps) {
             Spacer(Modifier.width(18.dp))
             BatteryIcon(Color.White, Color(0xFF8FD67E))
         }
-        val colX = w * 0.133f; val cardW = w * 0.22f; val cardH = cardW * 0.56f
-        val rowY = h * 0.145f; val selY = h * 0.305f; val step = h * 0.258f
-        // Category icons (the game one is lit, LB/◀▶ switch filters)
+        val colX = w * 0.133f
+        val selW = w * 0.15f; val smallW = w * 0.105f; val ratio = 0.556f
+        val selH = selW * ratio; val smallH = smallW * ratio
+        val rowY = h * 0.13f; val selY = h * 0.35f; val gap = h * 0.035f; val step = smallH + h * 0.03f
+        // Category icons (the game one is lit; left/right switch filters)
         val icons = listOf("tool", "game", "net")
         icons.forEachIndexed { i, kind ->
             val lit = i == 1
-            Box(Modifier.offset(x = colX - w * 0.07f + w * 0.14f * i, y = rowY).size(w * 0.075f).clickable {
+            Box(Modifier.offset(x = colX + selW / 2 - w * 0.0375f + w * 0.14f * (i - 1), y = rowY).size(w * 0.075f).clickable {
                 when (i) { 0 -> p.onSort(); 2 -> p.onFilter((p.filter + 1) % p.filterLabels.size) }
             }) {
                 Canvas(Modifier.fillMaxSize()) { drawXmbIcon(kind, Color.White.copy(alpha = if (lit) 1f else 0.45f)) }
             }
         }
-        // Games: the selected one under the icons, the ones before it above the icons, the rest below
+        if (p.filterLabels.size > 1) Box(Modifier.offset(x = colX, y = rowY + w * 0.078f).width(selW), contentAlignment = Alignment.Center) {
+            Text(p.filterLabels[p.filter], color = Color.White, fontSize = 20.sp, maxLines = 1)
+        }
+        // Games: icon on the left, name to the right. The selected one sits under the icons, earlier ones above them.
         p.games.forEachIndexed { i, g ->
             val d = i - idx
-            if (d < -2.5f || d > 4f) return@forEachIndexed
-            val y = if (d >= 0f) selY + step * d else (rowY - h * 0.03f - cardH) + step * (d + 1f)
+            if (d < -2.5f || d > 5f) return@forEachIndexed
+            val f = 1f - kotlin.math.min(kotlin.math.abs(d), 1f)
+            val cw = smallW + (selW - smallW) * f; val ch = cw * ratio
+            val y = when {
+                d >= 1f -> selY + selH + gap + step * (d - 1f)
+                d >= 0f -> selY + (selH + gap) * d
+                else -> { val above = rowY - h * 0.03f - smallH; selY + (above - selY) * kotlin.math.min(-d, 1f) + step * kotlin.math.min(0f, d + 1f) }
+            }
             val sel = i == cur.index
-            Box(Modifier.offset(x = colX, y = y).size(cardW, cardH).shadow(if (sel) 16.dp else 4.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp)).border(if (sel) 7.dp else 0.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(22.dp)).menuTap(p, cur, i)) {
-                GameImage(g, p, Modifier.fillMaxSize(), plain = true)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f))))
-                Column(Modifier.align(if (sel) Alignment.CenterStart else Alignment.BottomStart).padding(horizontal = 26.dp, vertical = 14.dp)) {
-                    Text(g.title, color = Color.White, fontSize = if (sel) 36.sp else 30.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(2f, 2f), 6f)))
+            Row(Modifier.offset(x = colX + (selW - cw) / 2, y = y).menuTap(p, cur, i), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(cw, ch).shadow(if (sel) 14.dp else 3.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+                    .then(if (sel) Modifier.border(4.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(10.dp)) else Modifier)) {
+                    GameImage(g, p, Modifier.fillMaxSize(), prefer = "hero", plain = true)
+                }
+                Spacer(Modifier.width(28.dp + (selW - cw) / 2))
+                Column {
+                    Text(g.title, color = Color.White.copy(alpha = if (sel) 1f else 0.82f), fontSize = if (sel) 34.sp else 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = w * 0.55f),
+                        style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(1f, 2f), 6f)))
                     if (sel) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         listOfNotNull(g.releaseYear?.toString(), g.players?.let { "$it players" }, g.playSeconds.takeIf { it >= 60 }?.let { playLine(g) }).forEach {
-                            Text(it, color = Color.White, fontSize = 22.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.22f)).padding(horizontal = 12.dp, vertical = 4.dp))
+                            Text(it, color = Color.White, fontSize = 20.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.22f)).padding(horizontal = 12.dp, vertical = 4.dp))
                         }
                     }
                 }
@@ -526,20 +541,20 @@ internal fun ThreeDsPage(p: SkinProps) {
                         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         items(p.games.size) { i ->
                             val sel = i == cur.index
-                            Box(Modifier.fillMaxHeight(0.86f).aspectRatioW(1f).border(if (sel) 4.dp else 0.dp, Color(0xFF5DBB63), RoundedCornerShape(12.dp)).padding(5.dp)
+                            Box(Modifier.fillMaxHeight(0.86f).aspectRatioW(1f).then(if (sel) Modifier.border(4.dp, Color(0xFF5DBB63), RoundedCornerShape(12.dp)) else Modifier).padding(5.dp)
                                 .shadow(3.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                                 .background(Brush.verticalGradient(listOf(Color(0xFFF6F6F6), Color(0xFFBDBDBD)))).padding(7.dp).clip(RoundedCornerShape(8.dp)).menuTap(p, cur, i)) {
                                 GameImage(p.games[i], p, Modifier.fillMaxSize(), prefer = "cover")
                             }
                         }
                     }
-                    if (cur.index > 0) PageArrow("◀", Modifier.align(Alignment.CenterStart)) { cur.index-- }
-                    if (cur.index < p.games.size - 1) PageArrow("▶", Modifier.align(Alignment.CenterEnd)) { cur.index++ }
+                    if (cur.index > 0) PageArrow("◀", Modifier.align(Alignment.CenterStart).padding(start = 4.dp)) { cur.index-- }
+                    if (cur.index < p.games.size - 1) PageArrow("▶", Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) { cur.index++ }
                 }
                 // "Open"
                 Box(Modifier.fillMaxWidth().weight(0.15f).background(Brush.verticalGradient(listOf(Color(0xFFD5D6D3), Color(0xFFF2F2F0), Color(0xFFDADAD7))))
                     .clickable { p.games.getOrNull(cur.index)?.let(p.onPlay) }, contentAlignment = Alignment.Center) {
-                    Text("Open", color = Color(0xFF111111), fontSize = 34.sp, fontWeight = FontWeight.Medium)
+                    Text("Open", color = Color(0xFF111111), fontSize = (h.value * 0.04f).sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -548,8 +563,8 @@ internal fun ThreeDsPage(p: SkinProps) {
 
 @Composable
 private fun ToolIcon(kind: String, onClick: () -> Unit) {
-    Box(Modifier.size(50.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(40.dp)) {
+    Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize(0.72f)) {
             val w = size.width; val ctr = Offset(w / 2, w / 2)
             when (kind) {
                 "sun" -> { drawCircle(Color(0xFF6E7FB8), w * 0.2f, ctr); for (k in 0 until 8) { val a = k * Math.PI / 4; drawCircle(Color(0xFF6E7FB8), w * 0.07f, ctr + Offset((kotlin.math.cos(a) * w * 0.38f).toFloat(), (kotlin.math.sin(a) * w * 0.38f).toFloat())) } }
@@ -572,7 +587,7 @@ private fun ToolIcon(kind: String, onClick: () -> Unit) {
 
 @Composable
 private fun PageArrow(glyph: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.size(40.dp, 70.dp).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.9f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.size(26.dp, 52.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.92f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Text(glyph, color = Color(0xFF4F7186), fontSize = 22.sp)
     }
 }
