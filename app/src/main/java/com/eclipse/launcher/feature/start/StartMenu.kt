@@ -71,7 +71,7 @@ fun StartMenu(settings: EclipseSettings, a: StartMenuActions, onClose: () -> Uni
                     Triple("⌕", "Search", { onClose(); a.search() }),
                     Triple("+", "Add games", { onClose(); a.addGames() }),
                     Triple("▣", "Presets", { presetsOpen = true }),
-                    Triple("★", "Pods", { onClose(); a.pods() }),
+                    Triple("★", "Orbit", { onClose(); a.pods() }),
                     Triple("◐", "Theme Studio", { onClose(); a.themes() }),
                     Triple("⚙", "Settings", { onClose(); a.settings() }),
                 )

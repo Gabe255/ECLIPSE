@@ -369,7 +369,7 @@ private fun AutoDock(state: DashboardState, actions: DashboardActions) {
         Triple("Watch", "▶", actions::openEntertainment),
         Triple("Stream", "≋", actions::openStream),
         Triple("Apps", "▦", actions::openLibrary),
-        Triple("Pods", "★", actions::openPods),
+        Triple("Orbit", "★", actions::openPods),
         Triple("Settings", "⚙", actions::openSettings),
     )
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {

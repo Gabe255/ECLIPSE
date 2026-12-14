@@ -151,7 +151,7 @@ object EclipseOriginalDashboard : DashboardPreset {
                         DockItem("Pin app", "+", actions::openPinApps),
                         DockItem("Add games", "⊕", actions::addGameFolder),
                         DockItem("Games", "◆", { tab = 0 }, tab == 0),
-                        DockItem("Pods", "◉", actions::openPods),
+                        DockItem("Orbit", "◉", actions::openPods),
                         DockItem("Search", "⌕", actions::openSearch),
                         DockItem("Watch", "▶", actions::openEntertainment),
                         DockItem("Stream", "⇆", { tab = 1 }, tab == 1),

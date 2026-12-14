@@ -68,10 +68,10 @@ import kotlinx.coroutines.withContext
 private data class PodInfo(val id: String, val glyph: String, val name: String, val blurb: String)
 
 private val PODS = listOf(
-    PodInfo("log", "◷", "Log", "Your play time: most played, by system, recently played"),
-    PodInfo("picnic", "▣", "Picnic", "Your emulator screenshots, sorted by game"),
-    PodInfo("roulette", "⟳", "Roulette", "Can't pick? Spin for a random game"),
-    PodInfo("shelf", "♛", "Shelf", "Completed games and your backlog"),
+    PodInfo("log", "◷", "Journal", "Your play time: most played, by system, recently played"),
+    PodInfo("picnic", "▣", "Gallery", "Your emulator screenshots, sorted by game"),
+    PodInfo("roulette", "⟳", "Spin", "Can't pick? Spin for a random game"),
+    PodInfo("shelf", "♛", "Trophies", "Completed games and your backlog"),
 )
 
 /** Pods: little apps inside ECLIPSE, like Cocoon's. Everything uses only data ECLIPSE really has. */
@@ -94,7 +94,7 @@ private fun PodShelf(onOpen: (String) -> Unit, onBack: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().background(c.space).padding(horizontal = 40.dp, vertical = 24.dp)) {
-        Text("Pods", style = MaterialTheme.typography.headlineMedium, color = c.text)
+        Text("Orbit", style = MaterialTheme.typography.headlineMedium, color = c.text)
         Text("Little apps inside ECLIPSE.  A open  ·  B back", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
         Spacer(Modifier.height(18.dp))
         LazyVerticalGrid(GridCells.Adaptive(230.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -136,10 +136,10 @@ private fun PicnicPod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit,
     var groups by remember { mutableStateOf<List<Pair<GameEntity?, List<android.net.Uri>>>?>(null) }
     var big by remember { mutableStateOf<android.net.Uri?>(null) }
     LaunchedEffect(granted, games) { if (granted) groups = withContext(Dispatchers.IO) { findShots(ctx, games) } }
-    PodFrame("Picnic", "Screenshots sorted by game.  A view  ·  B back", { if (big != null) big = null else onBack() }) {
+    PodFrame("Gallery", "Screenshots sorted by game.  A view  ·  B back", { if (big != null) big = null else onBack() }) {
         when {
             !granted -> Column {
-                Text("Picnic looks through your photos for emulator screenshots (RetroArch, Dolphin, PPSSPP and others). Android asks you first; nothing leaves the device.",
+                Text("Gallery looks through your photos for emulator screenshots (RetroArch, Dolphin, PPSSPP and others). Android asks you first; nothing leaves the device.",
                     style = MaterialTheme.typography.bodyLarge, color = c.textDim)
                 Spacer(Modifier.height(12.dp))
                 EclipseButton("Allow photo access", { ask.launch(perm) }, primary = true)
@@ -207,7 +207,7 @@ private fun RoulettePod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Uni
         if (from.isEmpty()) return@launch
         repeat(14) { i -> pick = from.random(); spin.snapTo(0f); spin.animateTo(1f, tween(40 + i * 12)) }
     }
-    PodFrame("Roulette", "A spin  ·  B back", onBack) {
+    PodFrame("Spin", "A spin  ·  B back", onBack) {
         if (pool.isEmpty()) { Text("Add some games first.", color = c.textDim); return@PodFrame }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 200.dp, height = 270.dp).graphicsLayer { rotationY = (1f - spin.value) * 25f }.clip(RoundedCornerShape(14.dp)).background(c.surface)) {
@@ -241,7 +241,7 @@ private fun ShelfPod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, 
     val done = remember(games, crowned) { games.filter { it.uri in crowned } }
     val started = remember(games, crowned) { games.filter { it.launchCount > 0 && it.uri !in crowned }.sortedByDescending { it.lastPlayedAt ?: 0 } }
     val backlog = remember(games) { games.filter { it.launchCount == 0 && !it.hidden && it.favorite } + games.filter { it.launchCount == 0 && !it.hidden && !it.favorite }.take(40) }
-    PodFrame("Shelf", "${done.size} completed  ·  ${started.size} in progress  ·  A open  ·  B back", onBack) {
+    PodFrame("Trophies", "${done.size} completed  ·  ${started.size} in progress  ·  A open  ·  B back", onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             for ((label, list) in listOf("♛ Completed" to done, "In progress" to started, "Backlog (favorites first)" to backlog)) {
                 item {

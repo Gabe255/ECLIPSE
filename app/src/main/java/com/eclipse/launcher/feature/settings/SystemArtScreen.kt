@@ -50,7 +50,7 @@ import com.eclipse.launcher.feature.dashboard.SystemTile
 import kotlinx.coroutines.launch
 
 /**
- * System art: pick a community wallpaper pack (Daijishō's free packs, downloaded only when chosen) to give
+ * System art: pick the iiSU icon pack (downloaded only when chosen) to give
  * every system a proper picture at once, or set one system's picture from the device.
  */
 @OptIn(ExperimentalLayoutApi::class)

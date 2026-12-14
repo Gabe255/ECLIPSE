@@ -57,7 +57,7 @@ fun LogPod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, onBack: ()
         Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 24.dp), verticalAlignment = Alignment.Bottom) {
             Column {
                 Text("PODS", style = MaterialTheme.typography.labelMedium, color = c.textDim)
-                Text("Log", style = MaterialTheme.typography.headlineMedium, color = c.text)
+                Text("Journal", style = MaterialTheme.typography.headlineMedium, color = c.text)
             }
             Spacer(Modifier.weight(1f))
             Stat("Total play time", hours(total)); Stat("Games played", "${played.size}"); Stat("Sessions", "${played.sumOf { it.launchCount }}")

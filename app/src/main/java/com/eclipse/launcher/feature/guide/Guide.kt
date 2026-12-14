@@ -49,7 +49,7 @@ private fun tipFor(route: String, twoScreens: Boolean): String? = when {
     route.startsWith("art/") -> "LB switches cover, background and logo. Pick a picture, or use one from your device."
     route == "settings" -> "Up and down pick a section, right goes into it. Left and right change a value."
     route == "pinapps" -> "A pins an app to your dock. Press B when you're done."
-    route == "pods" -> "Pods are little apps. LB switches between them."
+    route == "pods" -> "Orbit holds little apps: Journal, Gallery, Spin and Trophies. LB switches between them."
     route == "search" -> "Type a name. Results update as you type."
     route == "entertainment" -> "LB switches between Watch, Live, Music and Your media. A opens an app."
     else -> null

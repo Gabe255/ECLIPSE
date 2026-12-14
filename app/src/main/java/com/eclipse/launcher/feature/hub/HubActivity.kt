@@ -208,7 +208,7 @@ internal fun HubScreen(
     val dock: List<DockEntry> = pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
         DockEntry("Pin app", Icons.Rounded.Add) { dual.events.tryEmit(DualScreen.Event.Route("pinapps")) },
         DockEntry("Add games", Icons.Rounded.AddCircle) { dual.events.tryEmit(DualScreen.Event.AddFolder) },
-        DockEntry("Pods", Icons.Rounded.Star) { dual.events.tryEmit(DualScreen.Event.Route("pods")) },
+        DockEntry("Orbit", Icons.Rounded.Star) { dual.events.tryEmit(DualScreen.Event.Route("pods")) },
         DockEntry("Search", Icons.Rounded.Search) { dual.events.tryEmit(DualScreen.Event.Route("search")) },
         DockEntry("Watch", Icons.Rounded.PlayArrow) { dual.events.tryEmit(DualScreen.Event.Route("entertainment")) },
         DockEntry("Apps", Icons.Rounded.List) { dual.events.tryEmit(DualScreen.Event.Route("library/APPS")) },
