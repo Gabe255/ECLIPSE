@@ -406,7 +406,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val home = if (needsSetup) "setup" else "home"
     // Smooth screen changes: the new screen fades in and settles from slightly larger; going back reverses it.
     val reduced = vm.settings.value?.reducedMotion == true
-    val ms = if (reduced) 0 else 220
+    val ms = if (reduced) 0 else 170
     NavHost(nav, startDestination = if (boot) "boot" else home,
         enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 1.03f) },
         exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms / 2)) },
@@ -452,7 +452,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 emulators = remember(sys.id) { vm.emulatorsFor(sys.id) },
                 onLaunchWith = { g, id -> vm.launchWith(g, id) }, onSetEmulator = { g, id -> vm.setEmulator(g.uri, id) },
                 onRefreshArt = { vm.refreshArt(it.uri) }, onChangeArt = { nav.navigate("art/${enc(it.uri)}") },
-                consolePages = vm.settings.value?.consolePages ?: true, onFocusedGame = { dual.pageGame.value = it })
+                consolePages = vm.settings.value?.consolePages ?: true, onFocusedGame = { dual.pageGame.value = it },
+                twoScreens = dual.hubShowing.collectAsState().value)
         }
         composable("art/{uri}") { entry ->
             val uri = dec(entry.arguments?.getString("uri") ?: "")

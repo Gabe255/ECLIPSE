@@ -293,7 +293,7 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
 @Composable
 private fun HeroBackdrop(game: com.eclipse.launcher.core.data.GameEntity, space: Color) {
     val motion = Eclipse.motion
-    AnimatedContent(game.uri, transitionSpec = { fadeIn(tween(motion.ms(400))) togetherWith fadeOut(tween(motion.ms(300))) }, label = "backdrop",
+    AnimatedContent(game.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(300))) }, label = "backdrop",
         modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { _ ->
         Box(Modifier.fillMaxSize()) {
             val hero = game.heroPath

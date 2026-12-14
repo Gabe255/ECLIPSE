@@ -236,8 +236,8 @@ internal fun HubScreen(
                     targetState = when { playing != null -> "playing"; mainSystem != null -> "companion"; else -> nav.systemId ?: "" },
                     transitionSpec = {
                         val forward = targetState.isNotEmpty() && targetState != "playing"
-                        (slideInHorizontally(tween(260)) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(220))) togetherWith
-                            (slideOutHorizontally(tween(220)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(160)))
+                        (slideInHorizontally(tween(160)) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(140))) togetherWith
+                            (slideOutHorizontally(tween(140)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(110)))
                     }, label = "hubpage",
                 ) { page ->
                     when {
@@ -275,7 +275,7 @@ private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphi
 @Composable
 private fun Modifier.hubFocus(focused: Boolean, shape: androidx.compose.ui.graphics.Shape, ring: Dp = 3.dp): Modifier {
     val c = Eclipse.colors
-    val scale by animateFloatAsState(if (focused) 1.07f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "hf")
+    val scale by animateFloatAsState(if (focused) 1.07f else 1f, spring(dampingRatio = 0.75f, stiffness = 1100f), label = "hf")
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .then(if (focused) Modifier.shadow(14.dp, shape, ambientColor = c.accent, spotColor = c.accent) else Modifier)

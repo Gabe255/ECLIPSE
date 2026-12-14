@@ -67,7 +67,7 @@ fun shortcuts(actions: DashboardActions, c: com.eclipse.launcher.core.design.Ecl
 @Composable
 fun GameBackdrop(game: GameEntity?, modifier: Modifier = Modifier, scrim: Brush? = null) {
     val motion = Eclipse.motion
-    AnimatedContent(game?.uri, transitionSpec = { fadeIn(tween(motion.ms(350))) togetherWith fadeOut(tween(motion.ms(250))) }, label = "bd", modifier = modifier) { _ ->
+    AnimatedContent(game?.uri, transitionSpec = { fadeIn(tween(motion.ms(200))) togetherWith fadeOut(tween(motion.ms(250))) }, label = "bd", modifier = modifier) { _ ->
         Box(Modifier.fillMaxSize()) {
             when {
                 game?.heroPath != null -> AsyncImage(File(game.heroPath), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

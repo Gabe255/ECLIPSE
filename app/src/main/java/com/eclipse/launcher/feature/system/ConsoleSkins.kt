@@ -182,7 +182,7 @@ private fun Clock(color: Color, size: Float = 18f, weight: FontWeight = FontWeig
 @Composable
 private fun RoundButton(label: String, bg: Color, fg: Color, size: Dp = 54.dp, glyph: String = label.take(1), onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) 1.12f else 1f, spring(0.6f, 500f), label = "rb")
+    val s by animateFloatAsState(if (f) 1.12f else 1f, spring(0.65f, 900f), label = "rb")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size).scale(s).shadow(if (f) 10.dp else 2.dp, CircleShape).clip(CircleShape).background(bg)
             .border(if (f) 3.dp else 0.dp, if (f) Color(0xFF00C3E3) else Color.Transparent, CircleShape)
@@ -237,7 +237,7 @@ private fun WavePage(p: SkinProps) {
                 itemsIndexed(p.games, key = { _, g -> g.uri }) { i, g ->
                     var f by remember { mutableStateOf(false) }
                     LaunchedEffect(f) { if (f) list.animateScrollToItem(i) }
-                    val icon by animateDpAsState(if (f) 92.dp else 58.dp, spring(0.8f, 400f), label = "ic")
+                    val icon by animateDpAsState(if (f) 92.dp else 58.dp, spring(0.85f, 800f), label = "ic")
                     Row(Modifier.fillMaxWidth().padding(start = 70.dp, top = 4.dp, bottom = 4.dp).item(p, i, first) { f = it }, verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(icon).shadow(if (f) 14.dp else 0.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))) {
                             Art(g, p.system, Modifier.fillMaxSize())
@@ -275,7 +275,7 @@ private fun ChannelsPage(p: SkinProps) {
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(p.games, key = { _, g -> g.uri }) { i, g ->
                 var f by remember { mutableStateOf(false) }
-                val s by animateFloatAsState(if (f) 1.06f else 1f, spring(0.6f, 500f), label = "ch")
+                val s by animateFloatAsState(if (f) 1.06f else 1f, spring(0.65f, 900f), label = "ch")
                 val shape = RoundedCornerShape(18.dp)
                 Box(Modifier.fillMaxWidth().aspectRatio(1.55f).scale(s).shadow(if (f) 16.dp else 3.dp, shape, ambientColor = blue, spotColor = blue)
                     .clip(shape).background(Color.White).border(if (f) 4.dp else 3.dp, if (f) blue else Color(0xFFC9CED4), shape)
@@ -406,7 +406,7 @@ private fun TilesPage(p: SkinProps) {
                 itemsIndexed(p.games, key = { _, g -> g.uri }) { i, g ->
                     var f by remember { mutableStateOf(false) }
                     LaunchedEffect(f) { if (f) row.animateScrollToItem((i - 1).coerceAtLeast(0)) }
-                    val w by animateDpAsState(if (f) 420.dp else 170.dp, spring(0.85f, 380f), label = "tw")
+                    val w by animateDpAsState(if (f) 420.dp else 170.dp, spring(0.85f, 750f), label = "tw")
                     Box(Modifier.width(w).height(240.dp).border(if (f) 3.dp else 0.dp, if (f) green else Color.Transparent)
                         .background(Color(0xFF1C2A16)).item(p, i, first) { f = it }) {
                         Art(g, p.system, Modifier.fillMaxSize(), wide = f)
@@ -449,7 +449,7 @@ private fun CarouselPage(p: SkinProps) {
                 itemsIndexed(p.games, key = { _, g -> g.uri }) { i, g ->
                     var f by remember { mutableStateOf(false) }
                     LaunchedEffect(f) { if (f) row.animateScrollToItem(i) }
-                    val s by animateFloatAsState(if (f) 1.25f else 0.78f, spring(0.75f, 400f), label = "cs")
+                    val s by animateFloatAsState(if (f) 1.25f else 0.78f, spring(0.8f, 800f), label = "cs")
                     Box(Modifier.width(side).aspectRatio(0.72f).scale(s).alpha(if (f) 1f else 0.6f)
                         .shadow(if (f) 20.dp else 0.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).item(p, i, first) { f = it }) {
                         Art(g, p.system, Modifier.fillMaxSize())
@@ -487,7 +487,7 @@ private fun ShelfPage(p: SkinProps) {
         LazyVerticalGrid(GridCells.Fixed(6), state = grid, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 30.dp, vertical = 10.dp)) {
             itemsIndexed(p.games, key = { _, g -> g.uri }) { i, g ->
                 var f by remember { mutableStateOf(false) }
-                val lift by animateDpAsState(if (f) (-14).dp else 0.dp, spring(0.6f, 500f), label = "lift")
+                val lift by animateDpAsState(if (f) (-14).dp else 0.dp, spring(0.65f, 900f), label = "lift")
                 Column {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 9.dp).padding(top = 18.dp).aspectRatio(0.74f)
                         .offset(y = lift)

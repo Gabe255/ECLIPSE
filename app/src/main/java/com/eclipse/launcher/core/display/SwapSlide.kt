@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 fun SwapSlide(swapped: Boolean, topScreen: Boolean, content: @Composable (Boolean) -> Unit) {
     AnimatedContent(swapped, transitionSpec = {
         val dir = if (topScreen) 1 else -1
-        (slideInVertically(tween(420)) { h -> dir * h } + fadeIn(tween(300))) togetherWith
-            (slideOutVertically(tween(420)) { h -> -dir * h } + fadeOut(tween(300)))
+        (slideInVertically(tween(240)) { h -> dir * h } + fadeIn(tween(180))) togetherWith
+            (slideOutVertically(tween(240)) { h -> -dir * h } + fadeOut(tween(180)))
     }, label = "swap") { content(it) }
 }
