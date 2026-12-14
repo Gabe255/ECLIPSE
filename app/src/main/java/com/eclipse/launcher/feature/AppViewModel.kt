@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 /** App-wide state shared by every screen and dashboard preset. */
 class AppViewModel(private val app: EclipseApp) : ViewModel() {
-    companion object { const val ANDROID = "android" }
+    companion object { const val ANDROID = "android"; const val REMOTE = "remote"; val APP_SYSTEMS = setOf(ANDROID, REMOTE) }
     private val games = app.db.games()
 
     val settings: StateFlow<EclipseSettings?> = app.settings.settings
@@ -174,7 +174,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     ) { counts, recent, added, q, ex ->
         val apps = ex.apps; val artVersion = ex.artVersion
         val settings = q.settings
-        val countMap = counts.associate { it.systemId to it.count } + ("android" to apps.games.size)
+        val countMap = counts.associate { it.systemId to it.count } + ("android" to apps.games.size) + (REMOTE to apps.streaming.size)
         val ordered = SystemCatalog.all.sortedBy { s ->
             settings.systemOrder.indexOf(s.id).let { if (it < 0) 1000 + SystemCatalog.all.indexOf(s) else it }
         }
@@ -204,11 +204,15 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     private data class Quad(val favorites: List<GameEntity>, val hasSources: Boolean, val settings: EclipseSettings, val scan: ScanState, val faces: Map<String, GameEntity>)
 
     fun gamesFor(systemId: String): Flow<List<GameEntity>> =
-        if (systemId == ANDROID) appLists.map { l -> l.games.map(::androidGame) } else games.forSystem(systemId)
+        when (systemId) {
+            ANDROID -> appLists.map { l -> l.games.map { androidGame(it, ANDROID) } }
+            REMOTE -> appLists.map { l -> l.streaming.map { androidGame(it, REMOTE) } }
+            else -> games.forSystem(systemId)
+        }
 
     /** Android games are shown like any other game; their "file" is the app itself. */
-    private fun androidGame(a: AppEntry) = GameEntity(
-        uri = "app:${a.packageName}", systemId = ANDROID, title = a.label, titleKey = a.label.lowercase(), fileName = a.packageName,
+    private fun androidGame(a: AppEntry, system: String) = GameEntity(
+        uri = "app:${a.packageName}", systemId = system, title = a.label, titleKey = a.label.lowercase(), fileName = a.packageName,
         region = null, sizeBytes = 0, folderUri = "", addedAt = 0, lastSeenAt = 0,
     )
     fun game(uri: String) = games.byUri(uri)
@@ -293,7 +297,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     fun launch(game: GameEntity) {
         onLaunch?.invoke()
-        if (game.systemId == ANDROID) { launchApp(game.fileName); return }
+        if (game.systemId in APP_SYSTEMS) { launchApp(game.fileName); return }
         val emulator = emulatorFor(game)
         if (emulator == null) {
             val sys = SystemCatalog.byId(game.systemId)?.name ?: "this system"

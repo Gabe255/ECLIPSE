@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -56,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -205,9 +207,12 @@ internal fun HubScreen(
     // Dock: your apps first (Cocoon-style), a + to pin more, then adding games and the places ECLIPSE has
     val allApps = state?.let { (it.apps + it.streamApps + it.media.map { m -> m.app }).associateBy { a -> a.packageName } } ?: emptyMap()
     val pinned = state?.settings?.dockApps.orEmpty().mapNotNull { allApps[it] }
+    var keys by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = keys) { keys = false }
     val dock: List<DockEntry> = pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
         DockEntry("Pin app", Icons.Rounded.Add) { dual.events.tryEmit(DualScreen.Event.Route("pinapps")) },
         DockEntry("Add games", Icons.Rounded.AddCircle) { dual.events.tryEmit(DualScreen.Event.AddFolder) },
+        DockEntry(if (keys) "Close keys" else "Keys", Icons.Rounded.Edit) { keys = !keys },
         DockEntry("Orbit", Icons.Rounded.Star) { dual.events.tryEmit(DualScreen.Event.Route("pods")) },
         DockEntry("Search", Icons.Rounded.Search) { dual.events.tryEmit(DualScreen.Event.Route("search")) },
         DockEntry("Watch", Icons.Rounded.PlayArrow) { dual.events.tryEmit(DualScreen.Event.Route("entertainment")) },
@@ -233,7 +238,7 @@ internal fun HubScreen(
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(
-                    targetState = when { playing != null -> "playing"; mainSystem != null -> "companion"; else -> nav.systemId ?: "" },
+                    targetState = when { keys -> "keys"; playing != null -> "playing"; mainSystem != null -> "companion"; else -> nav.systemId ?: "" },
                     transitionSpec = {
                         val forward = targetState.isNotEmpty() && targetState != "playing"
                         (slideInHorizontally(tween(160)) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(140))) togetherWith
@@ -241,6 +246,7 @@ internal fun HubScreen(
                     }, label = "hubpage",
                 ) { page ->
                     when {
+                        page == "keys" -> com.eclipse.launcher.feature.keys.KeysPad()
                         page == "playing" && playing != null -> NowPlaying(playing.first, playing.second, dual)
                         page == "companion" -> Companion(systems.firstOrNull { it.system.id == mainSystem }, pageGame, dual)
                         page.isEmpty() -> SystemsGrid(systems, nav, hub, state?.hasSources == true)

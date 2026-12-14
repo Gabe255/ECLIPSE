@@ -120,7 +120,7 @@ class CoverArt(
                 .takeIf { it.usable && "screenscraper" in order }
             val libretro = "libretro" in order
             val todo = games.needingArt(System.currentTimeMillis() - WEEK, 5000, info = ss != null).filter {
-                (systemId == null || it.systemId == systemId) && (uri == null || it.uri == uri) && it.systemId != "android" && ((libretro && it.systemId in repos) || sgdbKey != null || (ss != null && it.systemId in ScreenScraper.systems) || folder != null)
+                (systemId == null || it.systemId == systemId) && (uri == null || it.uri == uri) && it.systemId != "android" && it.systemId != "remote" && ((libretro && it.systemId in repos) || sgdbKey != null || (ss != null && it.systemId in ScreenScraper.systems) || folder != null)
             }
             var found = 0
             var error: String? = null
@@ -228,7 +228,7 @@ class CoverArt(
                 }
             }
             val key = secrets.get(com.eclipse.launcher.core.settings.Secrets.STEAMGRIDDB)
-            if (key != null && g.systemId != "android") {
+            if (key != null && g.systemId != "android" && g.systemId != "remote") {
                 val gid = steamGridGame(key, g) ?: steamGridSearch(key, g.title)
                 if (gid != null) {
                     val path = when (kind) {

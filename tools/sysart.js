@@ -39,6 +39,16 @@ steam:(b,d,l)=>`<g transform="translate(100 104)">
   <rect x="-52" y="10" width="22" height="7" rx="2" fill="${d}" opacity=".55"/><rect x="-44.5" y="2.5" width="7" height="22" rx="2" fill="${d}" opacity=".55"/>
   <circle cx="38" cy="6" r="5" fill="${d}" opacity=".55"/><circle cx="50" cy="18" r="5" fill="${d}" opacity=".55"/><circle cx="26" cy="18" r="5" fill="${d}" opacity=".55"/><circle cx="38" cy="30" r="5" fill="${d}" opacity=".55"/>
   <circle cx="-14" cy="32" r="8" fill="${d}" opacity=".4"/><circle cx="14" cy="32" r="8" fill="${d}" opacity=".4"/></g>`,
+remote:(b,d,l)=>`<g transform="translate(100 108)">
+  <rect x="-58" y="-50" width="88" height="62" rx="6" fill="${b}"/>
+  <rect x="-52" y="-44" width="76" height="50" rx="3" fill="${d}" opacity=".5"/>
+  <path d="M-20 -30 L2 -19 L-20 -8Z" fill="${l}"/>
+  <rect x="-22" y="12" width="16" height="10" fill="${b}"/><rect x="-36" y="20" width="44" height="7" rx="3" fill="${b}"/>
+  <path d="M38 -56 a34 34 0 0 1 34 34" fill="none" stroke="${l}" stroke-width="7" stroke-linecap="round"/>
+  <path d="M38 -40 a18 18 0 0 1 18 18" fill="none" stroke="${l}" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="40" cy="-22" r="5" fill="${l}"/>
+  <path d="M-10 40 C-10 32 -2 28 6 28 L44 28 C52 28 60 32 60 40 L62 54 C63 62 54 66 48 60 L42 54 L8 54 L2 60 C-4 66 -13 62 -12 54Z" fill="${b}"/>
+  <circle cx="44" cy="40" r="3.5" fill="${d}" opacity=".55"/><rect x="2" y="38" width="14" height="5" rx="2" fill="${d}" opacity=".55"/></g>`,
 ps5:(b,d,l)=>`<g transform="translate(100 102)">
   <rect x="-15" y="-66" width="30" height="132" rx="6" fill="${d}"/>
   <path d="M-15 -60 C-34 -64 -46 -76 -50 -78 C-48 -40 -44 20 -40 64 L-15 70Z" fill="${b}"/>
@@ -208,7 +218,7 @@ android:(b,d,l)=>`<g transform="translate(100 104)">
 };
 const SYS={nes:'#c94f4f',snes:'#7b6fd6',n64:'#3fa06b',gc:'#6c5ce7',wii:'#6e9ec8',wiiu:'#3ba0c8',gb:'#7f9a55',gbc:'#5bc0a8',gba:'#7e6be0',nds:'#8f98ab','3ds':'#4fb3d9',switch:'#e8434f',
 psx:'#7d8aa3',ps2:'#3554d6',ps3:'#2f3f80',psp:'#5a6886',psvita:'#3f86c0',xbox:'#4f9a3c',xbox360:'#6aaa3a',genesis:'#3d4fc9',sms:'#3e7ed0',gg:'#4fa08f',segacd:'#4d5db0',
-'32x':'#b25a5a',saturn:'#6f7594',dreamcast:'#e07330',arcade:'#d9a32a',pce:'#c95a9b',atari2600:'#b5753a',lynx:'#a5784a',ngp:'#4f80ad',ws:'#79a84a',ps4:'#24418f',ps5:'#3b4a6b',windows:'#2d7dd2',steam:'#2a475e',ports:'#d8941f',dos:'#627387',android:'#3fa45a'};
+'32x':'#b25a5a',saturn:'#6f7594',dreamcast:'#e07330',arcade:'#d9a32a',pce:'#c95a9b',atari2600:'#b5753a',lynx:'#a5784a',ngp:'#4f80ad',ws:'#79a84a',ps4:'#24418f',ps5:'#3b4a6b',windows:'#2d7dd2',remote:'#4b3fa0',steam:'#2a475e',ports:'#d8941f',dos:'#627387',android:'#3fa45a'};
 function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f<0?0:255,p=Math.abs(f);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
 function tile(k,size=512,wide=false){
  const c1=shade(SYS[k],0.08), c2=shade(SYS[k],-0.45);

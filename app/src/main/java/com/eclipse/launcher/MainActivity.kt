@@ -521,7 +521,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
             val scan by vm.scan.collectAsState()
             val dashState by vm.dashboard.collectAsState()
             val rows = remember(dashState?.systems) {
-                dashState?.systems.orEmpty().filter { it.system.id != "android" }
+                dashState?.systems.orEmpty().filter { it.system.id !in com.eclipse.launcher.feature.AppViewModel.APP_SYSTEMS }
                     .map { com.eclipse.launcher.feature.settings.EmulatorRow(it.system, vm.emulatorsFor(it.system.id), vm.emulatorSuggestions(it.system.id)) }
             }
             val art by vm.art.collectAsState()

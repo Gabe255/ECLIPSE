@@ -314,6 +314,8 @@ enum class ConsoleShape {
             "xbox360" -> RING_BOX
             "arcade" -> ARCADE
             "android" -> PHONE
+            "remote" -> SLANT
+            "windows", "steam" -> COMPUTER
             "ports" -> FOLDER
             "dos" -> COMPUTER
             "atari2600" -> WOOD_BOX
@@ -327,7 +329,7 @@ enum class ConsoleShape {
 /** The system art that ships inside ECLIPSE (original drawings, no logos). */
 object BundledSystemArt {
     private val ids = setOf("nes","snes","n64","gc","wii","wiiu","gb","gbc","gba","nds","3ds","switch","psx","ps2","ps3","ps4","ps5","psp","psvita",
-        "xbox","xbox360","genesis","sms","gg","segacd","32x","saturn","dreamcast","arcade","pce","atari2600","lynx","ngp","ws","ports","dos","android")
+        "xbox","xbox360","genesis","sms","gg","segacd","32x","saturn","dreamcast","arcade","pce","atari2600","lynx","ngp","ws","ports","dos","android","windows","steam","remote")
     fun has(id: String) = id in ids
     fun uri(id: String, wide: Boolean) = "file:///android_asset/sysart/$id${if (wide) "_wide" else ""}.webp"
 }

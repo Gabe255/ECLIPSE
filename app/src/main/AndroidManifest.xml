@@ -50,5 +50,16 @@
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode" />
+        <!-- On-screen keyboard and trackpad. Only works after the user turns it on in Android's accessibility settings. -->
+        <service
+            android:name=".feature.keys.KeysService"
+            android:exported="false"
+            android:label="@string/keys_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/keys_service" />
+        </service>
     </application>
 </manifest>

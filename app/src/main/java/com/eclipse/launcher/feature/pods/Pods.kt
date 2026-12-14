@@ -72,6 +72,7 @@ private val PODS = listOf(
     PodInfo("picnic", "▣", "Gallery", "Your emulator screenshots, sorted by game"),
     PodInfo("roulette", "⟳", "Spin", "Can't pick? Spin for a random game"),
     PodInfo("shelf", "♛", "Trophies", "Completed games and your backlog"),
+    PodInfo("keys", "⌨", "Keys", "Trackpad and keyboard for the main screen (best on the bottom screen)"),
 )
 
 /** Pods: little apps inside ECLIPSE, like Cocoon's. Everything uses only data ECLIPSE really has. */
@@ -83,6 +84,7 @@ fun PodsScreen(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, onLaun
         "picnic" -> PicnicPod(games, onOpenGame) { open = null }
         "roulette" -> RoulettePod(games, onOpenGame, onLaunch) { open = null }
         "shelf" -> ShelfPod(games, onOpenGame) { open = null }
+        "keys" -> PodFrame("Keys", "Trackpad and keyboard for the other screen.  B back", { open = null }) { com.eclipse.launcher.feature.keys.KeysPad() }
         else -> PodShelf({ open = it }, onBack)
     }
 }
@@ -118,7 +120,7 @@ private fun PodFrame(title: String, sub: String, onBack: () -> Unit, content: @C
     val c = Eclipse.colors
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(c.space).padding(horizontal = 40.dp, vertical = 24.dp)) {
-        Text("PODS", style = MaterialTheme.typography.labelMedium, color = c.textDim)
+        Text("ORBIT", style = MaterialTheme.typography.labelMedium, color = c.textDim)
         Text(title, style = MaterialTheme.typography.headlineMedium, color = c.text)
         Text(sub, style = MaterialTheme.typography.labelLarge, color = c.textFaint, modifier = Modifier.padding(bottom = 14.dp))
         content()

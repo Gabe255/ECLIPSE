@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">ECLIPSE</string>
+    <string name="keys_service_name">ECLIPSE Keys</string>
+    <string name="keys_service_description">Lets the ECLIPSE keyboard and trackpad on your second screen move a pointer, tap, scroll and type on your main screen. ECLIPSE only acts when you use the keyboard or trackpad, and it does not read or save what is on your screen.</string>
 </resources>

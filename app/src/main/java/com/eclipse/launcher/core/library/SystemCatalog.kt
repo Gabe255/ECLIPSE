@@ -63,6 +63,7 @@ object SystemCatalog {
         sys("windows", "Windows PC", "PC", "Microsoft", 1995, 0xFF2D7DD2, "desktop,steam,epic,gog,amazon,pcgame", "windows,win,pcwindows,winlator,gamehub"),
         sys("steam", "Steam", "STEAM", "Valve", 2003, 0xFF1B2838, "steam,desktop,pcgame", "steam,gamenative"),
         sys("dos", "DOS", "DOS", "PC", 1981, 0xFF7A8A99, "dosz,zip", "dos,pc"),
+        sys("remote", "Remote Play", "STREAM", "PS5 · Xbox · PC", 2020, 0xFF3B4A6B, "", ""),
         sys("android", "Android", "APP", "Google", 2008, 0xFF5BB974, "", ""),
     )
 
