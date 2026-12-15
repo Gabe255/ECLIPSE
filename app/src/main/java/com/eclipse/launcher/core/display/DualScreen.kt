@@ -51,6 +51,13 @@ class DualScreen(private val app: Context) {
     @Volatile var mainOverlay = false
     /** Home is on the main screen with nothing open over it: then the controller drives the bottom screen. */
     val mainOnHome: Boolean get() = routeHome && !mainOverlay
+
+    /**
+     * The one rule for who gets the controller with two screens: the bottom hub while the main screen shows Home with
+     * nothing over it (and no console page), the main screen otherwise. Both windows ask this, so a button is never
+     * handled twice or by the wrong screen. The on-screen keyboard (hubKeysOpen) keeps it on the hub.
+     */
+    val hubOwnsController: Boolean get() = hubShowing.value && mainOnHome && mainSystem.value == null
     /** The on-screen keyboard/trackpad is open on the bottom screen: it keeps the controller. */
     @Volatile var hubKeysOpen = false
 

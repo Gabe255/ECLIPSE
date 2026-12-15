@@ -35,6 +35,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import com.eclipse.launcher.core.design.keepFocus
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -60,6 +64,8 @@ import java.net.URLEncoder
 
 class MainActivity : ComponentActivity() {
     private val actions = MutableSharedFlow<UiAction>(extraBufferCapacity = 8)
+    /** Asks the open screen to take back the controller's selection if it lost it (resume, wake, panel closed). */
+    private val refocus = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val sounds by lazy { com.eclipse.launcher.core.design.UiSounds(this) }
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -141,7 +147,7 @@ class MainActivity : ComponentActivity() {
                     com.eclipse.launcher.feature.dashboard.LocalGlass provides s.glass,
                     com.eclipse.launcher.core.design.LocalShowHints provides s.showHints,
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.eclipse.launcher.core.design.GlideIntoView) {
-                    EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
+                    EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, refocus, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) }, esde = { pickEsde.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
@@ -202,8 +208,14 @@ class MainActivity : ComponentActivity() {
         if (s.dualScreen && !app.dual.hubShowing.value && app.dual.secondary() != null) app.dual.openHub(this)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refocus.tryEmit(Unit)
+    }
+
     override fun onResume() {
         super.onResume()
+        refocus.tryEmit(Unit)
         if (moveToBigScreen()) return
         openSecondScreen()
         vm.endSession()    // count play time for the game ECLIPSE just opened, if any
@@ -224,7 +236,7 @@ class MainActivity : ComponentActivity() {
             if (android.os.SystemClock.uptimeMillis() - lastSynth < 400) return true
         }
         // Two screens and Home on top: the controller drives the bottom screen, whichever window got the button.
-        if (app.dual.hubShowing.value && app.dual.mainOnHome) {
+        if (app.dual.hubOwnsController) {
             app.dual.hub.confirmIsB = InputMap.swapConfirmBack
             if (app.dual.hub.key(event)) return true
         }
@@ -373,7 +385,7 @@ private fun folderLabel(uri: String?): String? = uri?.let {
 private val HOMES_WITH_TABS = setOf("eclipse", "cinema")
 
 @Composable
-private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, pickers: Pickers) {
+private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, refocus: MutableSharedFlow<Unit>, pickers: Pickers) {
     val onPickFolder = pickers.folder
     val nav = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -381,7 +393,20 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     var statusOpen by remember { mutableStateOf(false) }
     var startOpen by remember { mutableStateOf(false) }
     // While the Start menu or status panel is open, the controller drives it, not the bottom screen
-    LaunchedEffect(startOpen, statusOpen) { (context.applicationContext as EclipseApp).dual.mainOverlay = startOpen || statusOpen }
+    LaunchedEffect(startOpen, statusOpen) {
+        (context.applicationContext as EclipseApp).dual.mainOverlay = startOpen || statusOpen
+        if (!startOpen && !statusOpen) refocus.tryEmit(Unit)   // a panel just closed: give the selection back
+    }
+    // The screen remembers its last selected item; if nothing is selected (panel closed, app resumed, woke from sleep)
+    // the selection comes back to that item instead of waiting for a D-pad press.
+    val contentFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var contentHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        refocus.collect {
+            kotlinx.coroutines.delay(60)   // let the closing panel leave first
+            if (!contentHasFocus && !startOpen && !statusOpen) runCatching { contentFocus.requestFocus() }
+        }
+    }
     // The second screen asks for things here; bring ECLIPSE forward (over a game, if one is running) and go there.
     val dual = (context.applicationContext as EclipseApp).dual
     LaunchedEffect(Unit) {
@@ -482,6 +507,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val reduced = reducedSetting?.reducedMotion == true
     val ms = if (reduced) 0 else 170
     NavHost(nav, startDestination = if (boot) "boot" else home,
+        modifier = Modifier.focusRequester(contentFocus).onFocusChanged { contentHasFocus = it.hasFocus }
+            .keepFocus().focusGroup(),
         enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 1.03f) },
         exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms / 2)) },
         popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 0.97f) },

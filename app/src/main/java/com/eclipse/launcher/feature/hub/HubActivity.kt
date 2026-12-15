@@ -148,7 +148,7 @@ class HubActivity : ComponentActivity() {
     private fun swap() = app.dual.swapRoles()
 
     /** The bottom screen only takes the controller while Home is on top; any other page up there gets the buttons. */
-    private fun mainHasController() = app.dual.mainSystem.value != null || !app.dual.mainOnHome
+    private fun mainHasController() = !app.dual.hubOwnsController
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Whichever screen was touched last, the controller drives the page you're using (X still swaps).
