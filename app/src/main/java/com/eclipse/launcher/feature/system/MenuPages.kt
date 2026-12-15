@@ -121,7 +121,7 @@ internal fun DetailsBottom(p: SkinProps, bg: Brush, fg: Color, dim: Color, accen
 // Switch: one row of big square tiles, the name above the selected one, round buttons, then the bottom bar.
 // =====================================================================================================
 
-private val SwitchCyan = Color(0xFF00C3E3)
+private val SwitchCyan = Color(0xFF008C95)
 
 @Composable
 internal fun SwitchPage(p: SkinProps) {
@@ -159,27 +159,27 @@ internal fun SwitchPage(p: SkinProps) {
             BatteryIcon(ink, ink, h * 0.06f)
         }
         // The selected game's name, in the accent colour, above its tile
-        val tile = h * 0.37f; val gap = h * 0.014f
+        val tile = h * 0.27f; val gap = h * 0.024f
         val g = p.games.getOrNull(cur.index)
         if (btn < 0 && g != null) Text(g.title, color = SwitchCyan, fontSize = hs(h, 0.04f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.offset(x = w * 0.075f + (tile + gap) * (cur.index - row.firstVisibleItemIndex).coerceIn(0, 6), y = h * 0.19f).widthIn(max = w * 0.6f))
-        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.255f).height(tile + 12.dp),
+            modifier = Modifier.offset(x = w * 0.075f + (tile + gap) * (cur.index - row.firstVisibleItemIndex).coerceIn(0, 6), y = h * 0.245f).widthIn(max = w * 0.6f))
+        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.30f).height(tile + 12.dp),
             contentPadding = PaddingValues(start = w * 0.075f, end = w * 0.4f), horizontalArrangement = Arrangement.spacedBy(gap)) {
             items(p.games.size) { i ->
                 val sel = i == cur.index && btn < 0
-                Box(Modifier.size(tile).then(if (sel) Modifier.border(h * 0.009f, lerp(SwitchCyan, Color(0xFF7EEBFF), pulse), RoundedCornerShape(3.dp)).padding(h * 0.016f) else Modifier.padding(h * 0.016f))
+                Box(Modifier.size(tile).then(if (sel) Modifier.border(h * 0.005f, lerp(SwitchCyan, Color(0xFF7EEBFF), pulse), RoundedCornerShape(3.dp)).padding(h * 0.005f) else Modifier.padding(h * 0.005f))
                     .shadow(if (sel) 6.dp else 2.dp, RoundedCornerShape(2.dp)).menuTap(p, cur, i)) {
                     GameImage(p.games[i], p, Modifier.fillMaxSize(), prefer = "cover")
                 }
             }
         }
         // Round buttons: filter, sort, favorites, exit
-        Row(Modifier.align(Alignment.TopCenter).offset(y = h * 0.7f), horizontalArrangement = Arrangement.spacedBy(h * 0.04f)) {
+        Row(Modifier.align(Alignment.TopCenter).offset(y = h * 0.69f), horizontalArrangement = Arrangement.spacedBy(h * 0.04f)) {
             val colors = buttons.map { when (it.kind) { "filter" -> Color(0xFFE60012); "sort" -> Color(0xFFF26B1D); "star" -> Color(0xFF1E88E5); "dice" -> Color(0xFF8E44D9); else -> Color(0xFF6E6E6E) } }
             buttons.forEachIndexed { i, b ->
                 val sel = btn == i
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(h * 0.105f).then(if (sel) Modifier.border(h * 0.007f, SwitchCyan, CircleShape).padding(h * 0.01f) else Modifier).shadow(3.dp, CircleShape).clip(CircleShape)
+                    Box(Modifier.size(h * 0.12f).then(if (sel) Modifier.border(h * 0.007f, SwitchCyan, CircleShape).padding(h * 0.01f) else Modifier).shadow(3.dp, CircleShape).clip(CircleShape)
                         .background(Color.White).clickable { b.action() }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize(0.5f)) { menuGlyph(b.kind, colors[i % colors.size]) }
                     }
@@ -190,10 +190,7 @@ internal fun SwitchPage(p: SkinProps) {
         // Bottom bar
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = h * 0.1f).padding(horizontal = w * 0.03f).height(1.dp).background(Color(0xFFBFBFBF)))
         Row(Modifier.align(Alignment.BottomStart).padding(start = w * 0.05f, bottom = h * 0.035f), verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(h * 0.05f, h * 0.045f)) {
-                drawRoundRect(Color(0xFF00B6E8), Offset.Zero, Size(size.width * 0.42f, size.height), CornerRadius(size.width * 0.2f))
-                drawRoundRect(Color(0xFFFF4554), Offset(size.width * 0.58f, 0f), Size(size.width * 0.42f, size.height), CornerRadius(size.width * 0.2f))
-            }
+            Text("ECLIPSE", color = ink, fontSize = hs(h, 0.025f), fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end = w * 0.05f, bottom = h * 0.03f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(h * 0.045f).clip(CircleShape).background(ink), contentAlignment = Alignment.Center) { Text("A", color = Color.White, fontSize = hs(h, 0.028f), fontWeight = FontWeight.Bold) }
@@ -208,7 +205,7 @@ internal fun SwitchPage(p: SkinProps) {
 
 @Composable
 internal fun Ps4Page(p: SkinProps) {
-    val blue = Brush.verticalGradient(listOf(Color(0xFF0A2B66), Color(0xFF1D5FB0), Color(0xFF2C7CD0)))
+    val blue = Brush.verticalGradient(listOf(Color(0xFF185BAF), Color(0xFF123F90), Color(0xFF071E51)))
     if (LocalConsolePart.current == ConsolePart.BOTTOM) { DetailsBottom(p, blue, Color.White, Color.White.copy(alpha = 0.7f), Color.White, Color(0xFF0A2B66), "Start", Color.Black.copy(alpha = 0.25f), 4.dp); return }
     val cur = rememberMenuCursor(p)
     val buttons = menuButtons(p)
@@ -235,7 +232,7 @@ internal fun Ps4Page(p: SkinProps) {
             }
         }
         // Function icons along the top, the time on the right
-        Row(Modifier.offset(x = w * 0.07f, y = h * 0.06f), horizontalArrangement = Arrangement.spacedBy(h * 0.045f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.offset(x = w * 0.07f, y = h * 0.15f), horizontalArrangement = Arrangement.spacedBy(h * 0.045f), verticalAlignment = Alignment.CenterVertically) {
             buttons.forEachIndexed { i, b ->
                 val sel = btn == i
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -247,16 +244,16 @@ internal fun Ps4Page(p: SkinProps) {
             }
             if (btn >= 0) Text(buttons[btn].label, color = Color.White, fontSize = hs(h, 0.032f))
         }
-        Row(Modifier.align(Alignment.TopEnd).padding(top = h * 0.07f, end = w * 0.05f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopEnd).padding(top = h * 0.16f, end = w * 0.05f), verticalAlignment = Alignment.CenterVertically) {
             LiveClock(Color.White, hs(h, 0.036f).value, FontWeight.Light)
         }
         // The row: selected tile big on the left, the rest smaller, top-aligned
-        val big = h * 0.3f; val small = h * 0.2f
-        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.24f).height(big + 8.dp),
+        val big = h * 0.31f; val small = h * 0.22f
+        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.36f).height(big + 8.dp),
             contentPadding = PaddingValues(start = w * 0.07f, end = w * 0.6f), horizontalArrangement = Arrangement.spacedBy(h * 0.018f), verticalAlignment = Alignment.Top) {
             items(p.games.size) { i ->
                 val sel = i == cur.index
-                val s by animateDpAsState(if (sel) big else small, spring(0.85f, 600f), label = "ps4t")
+                val s by animateDpAsState(if (sel) big else small, tween(180), label = "ps4t")
                 Box(Modifier.size(s).shadow(if (sel) 14.dp else 3.dp, RoundedCornerShape(2.dp))
                     .then(if (sel && btn < 0) Modifier.border(3.dp, Color.White, RoundedCornerShape(2.dp)) else Modifier).menuTap(p, cur, i)) {
                     GameImage(p.games[i], p, Modifier.fillMaxSize(), prefer = "cover")
@@ -265,7 +262,7 @@ internal fun Ps4Page(p: SkinProps) {
         }
         // Name, Start, and the info line below the row
         val g = p.games.getOrNull(cur.index)
-        Column(Modifier.offset(x = w * 0.07f, y = h * 0.6f)) {
+        Column(Modifier.offset(x = w * 0.07f, y = h * 0.70f)) {
             Text(g?.title ?: "", color = Color.White, fontSize = hs(h, 0.052f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = w * 0.8f))
             Spacer(Modifier.height(h * 0.025f))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -302,11 +299,12 @@ internal fun Ps5Page(p: SkinProps) {
         }
     }) {
         val w = maxWidth; val h = maxHeight
-        androidx.compose.animation.Crossfade(g?.uri, animationSpec = tween(350), label = "ps5bg") { uri ->
+        androidx.compose.animation.Crossfade(g?.uri, animationSpec = tween(400), label = "ps5bg") { uri ->
             val gg = p.games.firstOrNull { it.uri == uri }
             if (gg != null) GameImage(gg, p, Modifier.fillMaxSize(), prefer = "hero", plain = true)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.35f to Color.Transparent, 0.6f to Color.Black.copy(alpha = 0.25f), 1f to Color.Black.copy(alpha = 0.85f))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6080B14), Color(0x66080B14), Color.Transparent))))
         // Top: Games | Media, then the icons and the time
         Row(Modifier.offset(x = w * 0.045f, y = h * 0.04f), verticalAlignment = Alignment.CenterVertically) {
             Text("Games", color = Color.White, fontSize = hs(h, 0.034f), fontWeight = FontWeight.SemiBold)
@@ -323,12 +321,12 @@ internal fun Ps5Page(p: SkinProps) {
             LiveClock(Color.White, hs(h, 0.034f).value, FontWeight.Normal)
         }
         // Tiles: small squares, the selected one bigger with its name beside it
-        val small = h * 0.115f; val big = h * 0.15f
-        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.14f).height(big + 4.dp),
+        val small = h * 0.115f; val big = h * 0.167f
+        LazyRow(state = row, modifier = Modifier.fillMaxWidth().offset(y = h * 0.16f).height(big + 4.dp),
             contentPadding = PaddingValues(start = w * 0.045f, end = w * 0.5f), horizontalArrangement = Arrangement.spacedBy(h * 0.016f), verticalAlignment = Alignment.CenterVertically) {
             items(p.games.size) { i ->
                 val sel = i == cur.index
-                val s by animateDpAsState(if (sel) big else small, spring(0.85f, 700f), label = "ps5t")
+                val s by animateDpAsState(if (sel) big else small, tween(180), label = "ps5t")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(s).clip(RoundedCornerShape(10.dp)).then(if (sel && btn < 0) Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier).menuTap(p, cur, i)) {
                         GameImage(p.games[i], p, Modifier.fillMaxSize(), prefer = "cover")
@@ -338,34 +336,19 @@ internal fun Ps5Page(p: SkinProps) {
             }
         }
         // Logo or name, then Play and the more button
-        Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.34f)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.16f)) {
             if (g?.logoPath != null) GameImage(g, p, Modifier.height(h * 0.18f).width(w * 0.35f), prefer = "logo", fit = true)
             else Text(g?.title ?: "", color = Color.White, fontSize = hs(h, 0.07f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = w * 0.6f))
             Spacer(Modifier.height(h * 0.035f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.height(h * 0.085f).width(h * 0.42f).clip(RoundedCornerShape(50)).background(Color.White).clickable { g?.let(p.onPlay) }, contentAlignment = Alignment.Center) {
-                    Text("Play", color = Color.Black, fontSize = hs(h, 0.036f), fontWeight = FontWeight.SemiBold)
+                Box(Modifier.height(h * 0.10f).width(w * 0.23f).clip(RoundedCornerShape(50)).background(Color.White).clickable { g?.let(p.onPlay) }, contentAlignment = Alignment.Center) {
+                    Text("Play Game", color = Color.Black, fontSize = hs(h, 0.036f), fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.width(16.dp))
                 g?.takeIf { it.playSeconds >= 60 }?.let { Text(playLine(it), color = Color.White.copy(alpha = 0.75f), fontSize = hs(h, 0.03f)) }
             }
         }
-        // Activity cards along the bottom, filled from what ECLIPSE really knows about the game
-        val cards = listOfNotNull(
-            g?.lastPlayedAt?.let { "Last played" to java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) },
-            g?.takeIf { it.playSeconds >= 60 }?.let { "Play time" to playLine(it) },
-            g?.releaseYear?.let { "Released" to it.toString() },
-            g?.genre?.let { "Genre" to it },
-            g?.developer?.let { "Developer" to it },
-        ).take(4)
-        Row(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.06f), horizontalArrangement = Arrangement.spacedBy(h * 0.025f)) {
-            cards.forEach { (label, value) ->
-                Column(Modifier.width(w * 0.2f).height(h * 0.17f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(h * 0.025f), verticalArrangement = Arrangement.SpaceBetween) {
-                    Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = hs(h, 0.024f))
-                    Text(value, color = Color.White, fontSize = hs(h, 0.032f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
+
     }
 }
 
