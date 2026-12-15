@@ -23,12 +23,12 @@ object InputMap {
     fun action(keyCode: Int): UiAction? = when (keyCode) {
         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> UiAction.MENU
         KeyEvent.KEYCODE_BUTTON_SELECT -> UiAction.SORT
-        // Cocoon-style layout: Y item menu, X swap screens, LB next tab/filter, RB favorite (status panel on Home),
-        // L3 changes rows, R3 searches.
+        // Y item menu, X swap screens, LB / RB previous / next tab or filter (on Homes without tabs RB opens the
+        // status panel), L3 changes rows, R3 searches.
         KeyEvent.KEYCODE_BUTTON_Y -> UiAction.OPTIONS
         KeyEvent.KEYCODE_BUTTON_X -> UiAction.SWAP_SCREENS
-        KeyEvent.KEYCODE_BUTTON_L1 -> UiAction.PAGE_RIGHT
-        KeyEvent.KEYCODE_BUTTON_R1 -> UiAction.FAVORITE
+        KeyEvent.KEYCODE_BUTTON_L1 -> UiAction.PAGE_LEFT
+        KeyEvent.KEYCODE_BUTTON_R1 -> UiAction.PAGE_RIGHT
         KeyEvent.KEYCODE_BUTTON_THUMBL -> UiAction.SWAP_LAYOUT
         KeyEvent.KEYCODE_BUTTON_THUMBR -> UiAction.SEARCH
         else -> null

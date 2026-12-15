@@ -110,7 +110,7 @@ fun LibraryScreen(
                 LibrarySection.SYSTEMS -> systems.isEmpty(); LibrarySection.STREAM -> streamApps.isEmpty(); LibrarySection.APPS -> apps.isEmpty(); else -> list.isEmpty()
             }
             if (empty) Text(when (section) {
-                LibrarySection.FAVORITES -> "No favorites yet. Press X on a game to add it."
+                LibrarySection.FAVORITES -> "No favorites yet. Press Y on a game and choose Add to favorites."
                 LibrarySection.HISTORY -> "Games you play from ECLIPSE show up here."
                 LibrarySection.STREAM -> "No streaming apps installed (PS Remote Play, Chiaki, PXPlay, Xbox, Moonlight, Steam Link…)."
                 else -> "Nothing here yet."

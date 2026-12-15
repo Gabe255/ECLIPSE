@@ -260,7 +260,9 @@ class MainActivity : ComponentActivity() {
         // button, it becomes a screen-wide action (item menu, swap screens, tabs…).
         val action = InputMap.action(event.keyCode)
         if (action != null) {
-            if (super.dispatchKeyEvent(event)) return true
+            // Only Y lets the selected item answer first (pin an app, dismiss a tile…); LB/RB, X, Start and the
+            // sticks' clicks always reach the screen, so a focused tile can never swallow a tab switch.
+            if (action == UiAction.OPTIONS && super.dispatchKeyEvent(event)) return true
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) actions.tryEmit(action)
             return true
         }
@@ -367,6 +369,9 @@ private fun folderLabel(uri: String?): String? = uri?.let {
     runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)).replace("primary:", "Internal storage/").replace(":", "/") }.getOrDefault(it)
 }
 
+/** Home styles that use LB / RB for their own tabs. */
+private val HOMES_WITH_TABS = setOf("eclipse", "cinema")
+
 @Composable
 private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFlow<UiAction>, pickers: Pickers) {
     val onPickFolder = pickers.folder
@@ -375,6 +380,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val message by vm.message.collectAsState()
     var statusOpen by remember { mutableStateOf(false) }
     var startOpen by remember { mutableStateOf(false) }
+    // While the Start menu or status panel is open, the controller drives it, not the bottom screen
+    LaunchedEffect(startOpen, statusOpen) { (context.applicationContext as EclipseApp).dual.mainOverlay = startOpen || statusOpen }
     // The second screen asks for things here; bring ECLIPSE forward (over a game, if one is running) and go there.
     val dual = (context.applicationContext as EclipseApp).dual
     LaunchedEffect(Unit) {
@@ -409,7 +416,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     }
     androidx.compose.runtime.DisposableEffect(nav) {
         val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, args ->
-            dual.mainOnHome = d.route == "home"
+            dual.routeHome = d.route == "home"
             dual.mainSystem.value = if (d.route == "system/{id}") args?.getString("id") else null
             // Back on Home: the bottom screen goes back to the systems grid, on the console you came from
             if (d.route == "home") {
@@ -461,8 +468,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                 UiAction.SEARCH -> if (here != "search") nav.navigate("search")
                 // X swaps the two screens on two-screen devices
                 UiAction.SWAP_SCREENS -> if (dual.hubShowing.value) dual.swapRoles()
-                // RB on Home: the status panel
-                UiAction.FAVORITE -> if (here == "home") statusOpen = !statusOpen
+                // RB on a Home without tabs: the status panel (Homes with tabs use LB / RB for them)
+                UiAction.PAGE_RIGHT -> if (here == "home" && vm.settings.value?.dashboard !in HOMES_WITH_TABS) statusOpen = !statusOpen
                 else -> {}
             }
         }
@@ -631,6 +638,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
         com.eclipse.launcher.feature.start.StartMenu(st, com.eclipse.launcher.feature.start.StartMenuActions(
             search = { nav.navigate("search") }, addGames = { dash.addGameFolder() }, pods = { nav.navigate("pods") },
             themes = { nav.navigate("themes") }, settings = { nav.navigate("settings") }, change = vm::updateSettings,
+            status = { statusOpen = true },
         )) { startOpen = false }
     }
     // The guide: a tip from the mascot the first time each screen opens

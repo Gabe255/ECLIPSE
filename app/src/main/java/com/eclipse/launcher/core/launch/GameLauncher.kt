@@ -87,6 +87,31 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
      * Starts [game] with [emulator]. Builds the intent exactly as the emulator expects it: content URIs get a
      * temporary read grant, file-path arguments are resolved from the storage location of the picked folder.
      */
+    /**
+     * For an Xbox 360 game stored as a folder: default.xex for an extracted game, or the container file inside
+     * 00007000 / 00004000 for Games on Demand. Null when [folder] is already a file or nothing fits.
+     */
+    internal fun xbox360File(folder: Uri): Uri? = runCatching {
+        if (!DocumentsContract.isTreeUri(folder)) return null
+        fun children(dir: Uri): List<Pair<String, Uri>> {
+            val id = DocumentsContract.getDocumentId(dir)
+            val list = mutableListOf<Pair<String, Uri>>()
+            context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(dir, id),
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                while (c.moveToNext()) list += c.getString(1) to DocumentsContract.buildDocumentUriUsingTree(dir, c.getString(0))
+            }
+            return list
+        }
+        val inside = children(folder)
+        if (inside.isEmpty()) return null   // a file, not a folder
+        inside.firstOrNull { it.first.equals("default.xex", true) }?.let { return it.second }
+        for (god in listOf("00007000", "00004000")) {
+            val dir = inside.firstOrNull { it.first == god }?.second ?: continue
+            children(dir).firstOrNull()?.let { return it.second }
+        }
+        null
+    }.getOrNull()
+
     fun launch(game: GameEntity, emulator: InstalledEmulator): LaunchResult {
         val intent = try { buildIntent(game, emulator) } catch (e: NeedsPath) {
             return LaunchResult.Failed("${emulator.name} needs a normal file path, and this game's folder isn't on internal storage or an SD card. Try another emulator or move the folder.")
@@ -104,7 +129,9 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
     private class NeedsPath : Exception()
 
     fun buildIntent(game: GameEntity, emulator: InstalledEmulator): Intent {
-        val uri = Uri.parse(game.uri)
+        // Xbox 360 folder games: emulators want the game file inside, not the folder
+        val gameUri = (if (game.systemId == "xbox360") xbox360File(Uri.parse(game.uri)) else null)?.toString() ?: game.uri
+        val uri = Uri.parse(gameUri)
         val pkg = emulator.packageName
         val intent = Intent().setComponent(emulator.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -123,7 +150,7 @@ class GameLauncher(private val context: Context, val catalog: EmulatorCatalog) {
                 v = v.replace("%INJECT%", inner?.takeIf { it.isNotEmpty() } ?: game.fileName.substringBeforeLast('.'))
             }
             if (v.contains("%ROMSAF%") || v.contains("%ROMPROVIDER%")) grants = true
-            v = v.replace("%ROMSAF%", game.uri).replace("%ROMPROVIDER%", game.uri)
+            v = v.replace("%ROMSAF%", gameUri).replace("%ROMPROVIDER%", gameUri)
             if (v.contains("%ROM%") || v.contains("%ROMPATHRAW%") || v.contains("%GAMEDIRRAW%")) {
                 val path = filePath(uri) ?: throw NeedsPath()
                 v = v.replace("%ROM%", path).replace("%GAMEDIRRAW%", path.substringBeforeLast('/'))

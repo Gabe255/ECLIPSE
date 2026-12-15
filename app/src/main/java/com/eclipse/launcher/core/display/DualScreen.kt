@@ -45,8 +45,12 @@ class DualScreen(private val app: Context) {
     /** The bottom screen's selection and navigation, shared by both screens. */
     val hub = HubController()
 
-    /** True while ECLIPSE's main screen is on Home (then the controller drives the bottom screen). */
-    @Volatile var mainOnHome = false
+    /** True while the main screen's route is Home. */
+    @Volatile var routeHome = false
+    /** A panel is open over Home on the main screen (Start menu, status panel): it needs the controller. */
+    @Volatile var mainOverlay = false
+    /** Home is on the main screen with nothing open over it: then the controller drives the bottom screen. */
+    val mainOnHome: Boolean get() = routeHome && !mainOverlay
     /** The on-screen keyboard/trackpad is open on the bottom screen: it keeps the controller. */
     @Volatile var hubKeysOpen = false
 

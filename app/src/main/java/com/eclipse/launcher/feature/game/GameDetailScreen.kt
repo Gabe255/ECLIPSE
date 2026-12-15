@@ -95,7 +95,6 @@ fun GameDetailScreen(
             when (it) {
                 UiAction.PAGE_LEFT -> tab = (tab + TABS.size - 1) % TABS.size
                 UiAction.PAGE_RIGHT -> tab = (tab + 1) % TABS.size
-                UiAction.FAVORITE -> onFavorite(!game.favorite)
                 else -> {}
             }
         }

@@ -149,7 +149,7 @@ fun EntertainmentScreen(media: List<MediaApp>, onOpen: (String) -> Unit, onBack:
                     }
                 }
             }
-            HintBar(left = listOf("A" to "Open", "B" to "Back"), right = listOf("LB" to "Category"))
+            HintBar(left = listOf("A" to "Open", "B" to "Back"), right = listOf("LB RB" to "Category"))
         }
     }
 }

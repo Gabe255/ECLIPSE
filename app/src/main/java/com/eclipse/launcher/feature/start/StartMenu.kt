@@ -50,6 +50,7 @@ import com.eclipse.launcher.core.settings.Presets
 class StartMenuActions(
     val search: () -> Unit, val addGames: () -> Unit, val pods: () -> Unit, val themes: () -> Unit,
     val settings: () -> Unit, val change: ((EclipseSettings) -> EclipseSettings) -> Unit,
+    val status: () -> Unit = {},
 )
 
 /**
@@ -77,6 +78,7 @@ fun StartMenu(settings: EclipseSettings, a: StartMenuActions, onClose: () -> Uni
                     Triple("▣", "Presets", { presetsOpen = true }),
                     Triple("★", "Orbit", { onClose(); a.pods() }),
                     Triple("◐", "Theme Studio", { onClose(); a.themes() }),
+                    Triple("◔", "Status", { onClose(); a.status() }),
                     Triple("⚙", "Settings", { onClose(); a.settings() }),
                 )
                 items.forEachIndexed { i, (g, label, go) -> MenuRow(g, label, null, if (i == 0) Modifier.focusRequester(first) else Modifier, onClick = go) }

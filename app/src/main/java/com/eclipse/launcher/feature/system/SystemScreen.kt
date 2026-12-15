@@ -145,7 +145,6 @@ fun SystemScreen(
                 }
                 UiAction.SORT -> sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
                 UiAction.OPTIONS -> if (menuFor == null) menuFor = current
-                UiAction.FAVORITE -> current?.let { g -> if (!g.uri.startsWith("app:")) onFavorite(g, !g.favorite) }
                 else -> {}
             }
         }
@@ -171,8 +170,8 @@ fun SystemScreen(
                     // Button prompts on a dark strip, so they read on every console's colours (menus copied to a T have none, like the real thing)
                     if (!skin.fullScreen) CompositionLocalProvider(LocalEclipseColors provides eclipseColors(true, system.tint)) {
                         HintBar(
-                            left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
-                            right = listOf("LB" to "Filter", "SELECT" to "Sort", "L2 R2" to "Console"),
+                            left = listOf("A" to "Play", "B" to "Back", "Y" to "Options"),
+                            right = listOf("LB RB" to "Filter", "SELECT" to "Sort", "L2 R2" to "Console"),
                             modifier = Modifier.background(Color(0xFF0B0B10)),
                         )
                     }
@@ -205,8 +204,8 @@ fun SystemScreen(
                     CoverRow(shown, system, Triple(filter, sort, introShowing to menuFor), focusedUri, { focusedUri = it.uri }, onPlay)
                 }
                 HintBar(
-                    left = listOf("A" to "Play", "B" to "Back", "Y" to "Options", "RB" to "Favorite"),
-                    right = listOf("LB" to "Filter", "SELECT" to "Sort: ${sort.label}", "L3" to "Rows"),
+                    left = listOf("A" to "Play", "B" to "Back", "Y" to "Options"),
+                    right = listOf("LB RB" to "Filter", "SELECT" to "Sort: ${sort.label}", "L3" to "Rows"),
                 )
             }
             menuFor?.let { g ->

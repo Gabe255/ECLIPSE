@@ -162,7 +162,7 @@ object EclipseOriginalDashboard : DashboardPreset {
                 }
                 HintBar(
                     left = if (tab == 0) listOf("A" to "Open", "Y" to "Options", "L3" to "Rows") else listOf("A" to "Open", "Y" to "Pin to dock"),
-                    right = listOf("LB" to "Tabs", "RB" to "Status", "START" to "Settings"),
+                    right = listOf("LB RB" to "Tabs", "START" to "Settings"),
                 )
             }
             run menu@{
