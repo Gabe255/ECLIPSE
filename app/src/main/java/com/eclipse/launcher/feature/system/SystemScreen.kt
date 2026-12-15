@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.system
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -345,7 +346,7 @@ private fun GameMenu(
     var page by remember { mutableStateOf(0) } // 0 = main, 1 = launch with, 2 = default emulator
     val first = remember(page) { FocusRequester() }
     androidx.activity.compose.BackHandler { if (page != 0) page = 0 else onClose() }
-    LaunchedEffect(page) { runCatching { first.requestFocus() } }
+    LaunchedEffect(page) { first.grab() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.CenterEnd) {
         Column(Modifier.padding(28.dp).widthIn(min = 320.dp, max = 360.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

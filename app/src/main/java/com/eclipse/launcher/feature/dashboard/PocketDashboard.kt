@@ -1,5 +1,9 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
+import com.eclipse.launcher.core.design.keepFocus
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,11 +61,13 @@ object PocketDashboard : DashboardPreset {
                     return@Column
                 }
                 Spacer(Modifier.weight(1f))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
-                    items(state.systems, key = { it.system.id }) { t ->
+                val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.compose.runtime.LaunchedEffect(Unit) { first.grab() }
+                LazyRow(Modifier.keepFocus(), horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
+                    itemsIndexed(state.systems, key = { _, t -> t.system.id }) { i, t ->
                         FocusCard(
                             onClick = { actions.openSystem(t.system.id) },
-                            modifier = Modifier.size(196.dp),
+                            modifier = Modifier.size(196.dp).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                             shape = RoundedCornerShape(10.dp),
                             background = t.system.tint.copy(alpha = if (c.isDark) 0.22f else 0.16f),
                         ) { focused ->

@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.settings
 
+import com.eclipse.launcher.core.design.press
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -504,8 +505,7 @@ internal fun SettingRow(
                     else -> false
                 }
             }
-            .clickable(interactionSource = interaction, indication = null) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.SELECT); onClick() }
-            .focusable(interactionSource = interaction)
+            .press(interaction) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.SELECT); onClick() }
             .padding(end = 18.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

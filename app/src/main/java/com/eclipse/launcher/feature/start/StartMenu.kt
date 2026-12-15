@@ -1,5 +1,7 @@
 package com.eclipse.launcher.feature.start
 
+import com.eclipse.launcher.core.design.grab
+import com.eclipse.launcher.core.design.press
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +67,7 @@ fun StartMenu(settings: EclipseSettings, a: StartMenuActions, onClose: () -> Uni
             Text(if (presetsOpen) "A: switch to it  ·  Y: delete" else "B or START closes", style = MaterialTheme.typography.labelMedium, color = c.textFaint,
                 modifier = Modifier.padding(bottom = 12.dp))
             val first = remember(presetsOpen) { FocusRequester() }
-            LaunchedEffect(presetsOpen) { runCatching { first.requestFocus() } }
+            LaunchedEffect(presetsOpen) { first.grab() }
             if (!presetsOpen) {
                 val items = listOf<Triple<String, String, () -> Unit>>(
                     Triple("⌕", "Search", { onClose(); a.search() }),
@@ -106,7 +108,7 @@ private fun MenuRow(glyph: String, label: String, sub: String?, modifier: Modifi
     LaunchedEffect(f) { if (f) sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.MOVE) }
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (f) c.accent.copy(alpha = 0.28f) else Color.Transparent)
         .onPreviewKeyEvent { e -> if (onY != null && e.type == KeyEventType.KeyDown && e.key == Key.ButtonY) { onY(); true } else false }
-        .clickable(src, null) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.SELECT); onClick() }.focusable(interactionSource = src)
+        .press(src) { sounds?.play(com.eclipse.launcher.core.design.UiSounds.Kind.SELECT); onClick() }
         .padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(glyph, style = MaterialTheme.typography.titleLarge, color = if (f) c.accent else c.textDim, modifier = Modifier.width(34.dp))
         Column {

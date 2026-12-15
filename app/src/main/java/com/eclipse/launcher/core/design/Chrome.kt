@@ -1,5 +1,6 @@
 package com.eclipse.launcher.core.design
 
+import androidx.compose.ui.focus.FocusRequester
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.composed
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -86,8 +101,7 @@ fun Tile(
             .then(if (focused) Modifier.border(ringWidth, ringColor, RoundedCornerShape(radius + gap)) else Modifier)
             .padding(gap)
             .clip(RoundedCornerShape(radius))
-            .clickable(interactionSource = interaction, indication = null) { sounds?.play(UiSounds.Kind.SELECT); onClick() }
-            .focusable(interactionSource = interaction),
+            .press(interaction) { sounds?.play(UiSounds.Kind.SELECT); onClick() },
     ) { content(focused) }
 }
 
@@ -189,7 +203,7 @@ fun EclipseMark(modifier: Modifier = Modifier, color: Color = Eclipse.colors.tex
 
 /** Real battery level and clock. Battery comes from the sticky system broadcast; the clock ticks on the minute. */
 @Composable
-fun StatusCluster(modifier: Modifier = Modifier) {
+fun StatusCluster(modifier: Modifier = Modifier, showTime: Boolean = true) {
     val c = Eclipse.colors
     val ctx = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -221,7 +235,7 @@ fun StatusCluster(modifier: Modifier = Modifier) {
             Text("$pct%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = c.textDim)
             Spacer(Modifier.width(18.dp))
         }
-        Text(remember(now) { DateFormat.getTimeFormat(ctx).format(Date(now)) }, style = MaterialTheme.typography.titleLarge, color = c.text)
+        if (showTime) Text(remember(now) { DateFormat.getTimeFormat(ctx).format(Date(now)) }, style = MaterialTheme.typography.titleLarge, color = c.text)
     }
 }
 
@@ -276,3 +290,33 @@ fun Modifier.keepFocus(): Modifier = this.focusRestorer()
 
 /** False when the user turned off the button prompts in Settings → Controls. */
 val LocalShowHints = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/**
+ * One focus stop that opens with A / Enter / D-pad centre or a tap. Use instead of clickable + focusable together:
+ * those make two nested focus stops, so the first D-pad press only moved focus inside the same tile and felt "stuck".
+ */
+fun Modifier.press(interaction: MutableInteractionSource, onClick: () -> Unit): Modifier = composed {
+    val click by rememberUpdatedState(onClick)
+    var down by remember { mutableStateOf(false) }
+    this
+        .semantics { role = Role.Button; onClick { click(); true } }
+        .onKeyEvent { e ->
+            val k = e.key
+            if (k != Key.Enter && k != Key.NumPadEnter && k != Key.DirectionCenter && k != Key.ButtonA) return@onKeyEvent false
+            when (e.type) {
+                KeyEventType.KeyDown -> { down = true; true }
+                KeyEventType.KeyUp -> { if (down) { down = false; click() }; true }
+                else -> false
+            }
+        }
+        .pointerInput(Unit) { detectTapGestures(onTap = { click() }) }
+        .focusable(interactionSource = interaction)
+}
+
+/** Gives focus once the target is on screen: lazy rows and grids place their items a frame or two after composition. */
+suspend fun FocusRequester.grab() {
+    repeat(30) {
+        if (runCatching { requestFocus() }.isSuccess) return
+        androidx.compose.runtime.withFrameNanos { }
+    }
+}

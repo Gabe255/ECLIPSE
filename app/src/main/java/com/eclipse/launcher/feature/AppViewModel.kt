@@ -152,7 +152,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     fun importEsde(uri: Uri) = viewModelScope.launch {
         runCatching { app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         message.value = "Reading ES-DE folder…"
-        runCatching { app.esde.run(uri) { message.value = it } }
+        runCatching { app.esde.run(uri) }
             .onSuccess { r ->
                 message.value = if (r.matchedGames == 0) "Found ES-DE, but none of its art matched your games. Scan your games in ECLIPSE first."
                 else "ES-DE: ${r.art} pictures and info for ${r.info} games added (${r.matchedGames} games, ${r.systems} systems)."

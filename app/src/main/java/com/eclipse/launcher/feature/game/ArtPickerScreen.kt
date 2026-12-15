@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.game
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -37,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -107,7 +107,7 @@ internal fun ArtPicker(
     val current = when (kind) { CoverArt.Kind.COVER -> game.coverPath; CoverArt.Kind.HERO -> game.heroPath; CoverArt.Kind.LOGO -> game.logoPath }
     val list = choices.orEmpty()
     val first = remember { FocusRequester() }
-    LaunchedEffect(tab, choices != null) { runCatching { first.requestFocus() } }
+    LaunchedEffect(tab, choices != null) { first.grab() }
 
     Column(Modifier.fillMaxSize().background(c.space)) {
         // Header: title on the left, Cover / Background / Logo switch on the right
@@ -163,7 +163,7 @@ internal fun ArtPicker(
                     if (choices == null) items(cols * 2) { Box(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(10.dp)).background(c.surface)) }
                     items(list, key = { it.full }) { ch ->
                         Tile({ busy = true; scope.launch { done(apply(kind, ch), ch.full) } },
-                            Modifier.aspectRatio(ratio).onFocusChanged { if (it.isFocused) preview = ch.thumb }, radius = 10.dp) {
+                            Modifier.aspectRatio(ratio), radius = 10.dp, onFocused = { preview = ch.thumb }) {
                             Box(Modifier.fillMaxSize().background(if (kind == CoverArt.Kind.LOGO) Color(0xFF1C1F2A) else c.surface)) {
                                 AsyncImage(ch.thumb, null, contentScale = if (kind == CoverArt.Kind.LOGO) ContentScale.Fit else ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize().padding(if (kind == CoverArt.Kind.LOGO) 10.dp else 0.dp))

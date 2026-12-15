@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.library
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,7 +94,7 @@ fun LibraryScreen(
         LibrarySection.STREAM -> streamApps.size; LibrarySection.APPS -> apps.size
     }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.grab() }
     Row(Modifier.fillMaxSize().background(c.void)) {
         Column(Modifier.width(300.dp).fillMaxHeight().background(c.space).padding(horizontal = 18.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("My games & apps", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.padding(start = 10.dp, bottom = 12.dp))

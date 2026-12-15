@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.entertainment
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
@@ -135,7 +136,7 @@ fun EntertainmentScreen(media: List<MediaApp>, onOpen: (String) -> Unit, onBack:
             } else {
                 Featured(f, onOpen, Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 36.dp, vertical = 14.dp))
                 val first = remember(tab) { FocusRequester() }
-                LaunchedEffect(tab) { runCatching { first.requestFocus() } }
+                LaunchedEffect(tab) { first.grab() }
                 val groups = if (kind == null) MediaKind.entries.mapNotNull { k -> media.filter { it.kind == k }.takeIf { it.isNotEmpty() }?.let { k to it } } else listOf(kind to shown)
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(groups, key = { _, g -> g.first.name }) { gi, (k, apps) ->

@@ -1,5 +1,7 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
+import com.eclipse.launcher.core.design.press
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -146,7 +148,7 @@ object GridDashboard : DashboardPreset {
                     val paused by actions.suspendedGame().collectAsState()
                     paused?.let { g -> ResumePill(g, actions) }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    Pill { StatusCluster() }
+                    Pill { StatusCluster(showTime = false) }
                 }
                 if (state.systems.isEmpty()) {
                     Column(Modifier.weight(1f).fillMaxWidth().padding(40.dp), verticalArrangement = Arrangement.Center) {
@@ -163,7 +165,7 @@ object GridDashboard : DashboardPreset {
                         val cellH = ((maxHeight - gap * (rows + 1)) / rows).coerceAtMost(230.dp)
                         val cellW = when (st.tileShape) { "wide" -> cellH * 1.6f; "tall" -> cellH * 0.72f; else -> cellH }
                         val first = remember { FocusRequester() }
-                        LaunchedEffect(rows) { runCatching { first.requestFocus() } }
+                        LaunchedEffect(rows) { first.grab() }
                         LazyHorizontalGrid(
                             GridCells.Fixed(rows), Modifier.fillMaxSize().keepFocus(),
                             contentPadding = PaddingValues(horizontal = 40.dp, vertical = gap),
@@ -203,7 +205,7 @@ private fun ResumePill(g: com.eclipse.launcher.core.data.GameEntity, actions: Da
     Row(Modifier.clip(RoundedCornerShape(50)).background(if (f) c.accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f))
         .border(if (f) 2.dp else 1.dp, if (f) c.accent else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50))
         .onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.ButtonY) { actions.dismissSuspended(); true } else false }
-        .clickable(src, null) { actions.resumeSuspended() }.focusable(interactionSource = src)
+        .press(src) { actions.resumeSuspended() }
         .padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(28.dp).clip(CircleShape)) { com.eclipse.launcher.core.design.GameCover(g, null, Modifier.fillMaxSize()) }
         Text("  ❚❚  ${g.title}", style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
@@ -225,7 +227,7 @@ private fun OneRow(state: DashboardState, actions: DashboardActions, style: Stri
     val tile = state.systems.getOrNull(focused.coerceAtMost(state.systems.lastIndex))
     val list = androidx.compose.foundation.lazy.rememberLazyListState(focused)
     val first = remember { FocusRequester() }
-    LaunchedEffect(style) { runCatching { first.requestFocus() } }
+    LaunchedEffect(style) { first.grab() }
     LaunchedEffect(focused, style) { if (style == "carousel" || style == "coverflow") list.animateScrollToItem(focused.coerceAtLeast(0)) }
     Column(modifier.fillMaxWidth()) {
         if (style == "docket") {
@@ -290,7 +292,7 @@ private fun Docket(state: DashboardState, actions: DashboardActions, focused: In
                     LaunchedEffect(f) { if (f) game = g }
                     Text(g.title, style = MaterialTheme.typography.titleMedium, color = if (f) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) c.accent.copy(alpha = 0.25f) else Color.Transparent)
-                            .clickable(src, null) { actions.launchGame(g.uri) }.focusable(interactionSource = src).padding(horizontal = 12.dp, vertical = 8.dp))
+                            .press(src) { actions.launchGame(g.uri) }.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
             androidx.compose.foundation.layout.Spacer(Modifier.width(24.dp))
@@ -340,13 +342,12 @@ private fun Icon(t: SystemTile, w: androidx.compose.ui.unit.Dp, h: androidx.comp
     val shape = RoundedCornerShape(size * 0.16f)
     Box(Modifier.size(width = w, height = h)
         .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
-        .onFocusChanged { if (it.isFocused) onFocus() }
+        .onFocusChanged { if (it.hasFocus) onFocus() }
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .then(if (focused) Modifier.shadow(16.dp, shape, ambientColor = c.accent, spotColor = c.accent) else Modifier)
         .clip(shape)
         .border(if (focused) 3.dp else 1.dp, if (focused) c.accent else c.text.copy(alpha = 0.10f), shape)
-        .clickable(src, null, onClick = onClick)
-        .focusable(interactionSource = src)) {
+        .press(src, onClick)) {
         if (wide && t.art == null && com.eclipse.launcher.core.design.BundledSystemArt.has(t.system.id))
             coil.compose.AsyncImage(com.eclipse.launcher.core.design.BundledSystemArt.uri(t.system.id, wide = true), t.system.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else SystemArtImage(t, Modifier.fillMaxSize(), showName = false)
@@ -384,7 +385,7 @@ private fun AutoDock(state: DashboardState, actions: DashboardActions) {
                 Box(Modifier.size(if (open) 46.dp else 6.dp).clip(CircleShape)
                     .background(if (f) c.accent.copy(alpha = 0.45f) else c.text.copy(alpha = if (open) 0.12f else 0.35f))
                     .border(if (f) 2.dp else 0.dp, if (f) c.accent else Color.Transparent, CircleShape)
-                    .clickable(src, null, onClick = onClick).focusable(interactionSource = src), contentAlignment = Alignment.Center) {
+                    .press(src, onClick), contentAlignment = Alignment.Center) {
                     if (open) Text(glyph, color = c.text, fontSize = 18.sp)
                 }
             }

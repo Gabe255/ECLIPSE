@@ -60,8 +60,7 @@ fun FocusCard(
             .clip(shape)
             .background(if (focused) c.surfaceHigh else background)
             .border(if (focused) 2.dp else 1.dp, ring, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .focusable(interactionSource = interaction),
+            .press(interaction, onClick),
     ) { content(focused) }
 }
 

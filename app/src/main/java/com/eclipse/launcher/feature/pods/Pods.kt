@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.pods
 
+import com.eclipse.launcher.core.design.grab
 import android.Manifest
 import android.content.ContentUris
 import android.content.pm.PackageManager
@@ -94,7 +95,7 @@ private fun PodShelf(onOpen: (String) -> Unit, onBack: () -> Unit) {
     val c = Eclipse.colors
     BackHandler(onBack = onBack)
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.grab() }
     Column(Modifier.fillMaxSize().background(c.space).padding(horizontal = 40.dp, vertical = 24.dp)) {
         Text("Orbit", style = MaterialTheme.typography.headlineMedium, color = c.text)
         Text("Little apps inside ECLIPSE.  A open  ·  B back", style = MaterialTheme.typography.labelLarge, color = c.textFaint)
@@ -223,7 +224,7 @@ private fun RoulettePod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Uni
                     Text(SystemCatalog.byId(it.systemId)?.name ?: "", color = c.textDim)
                 }
                 val first = remember { FocusRequester() }
-                LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                LaunchedEffect(Unit) { first.grab() }
                 EclipseButton("⟳  Spin", { go() }, Modifier.focusRequester(first), primary = true)
                 EclipseButton(if (unplayedOnly) "✓ Only games I haven't played" else "Only games I haven't played", { unplayedOnly = !unplayedOnly })
                 pick?.let { g ->

@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.game
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ import com.eclipse.launcher.core.library.SystemCatalog
 fun SearchScreen(query: String, results: List<GameEntity>, onQuery: (String) -> Unit, onOpen: (GameEntity) -> Unit, onBack: () -> Unit) {
     val c = Eclipse.colors
     val field = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+    LaunchedEffect(Unit) { field.grab() }
     CosmicBackground {
         Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 28.dp)) {
             Row { Text("SEARCH", style = MaterialTheme.typography.headlineMedium, color = c.text, modifier = Modifier.weight(1f)); EclipseButton("Back", onBack) }

@@ -2,6 +2,7 @@
 
 package com.eclipse.launcher
 
+import com.eclipse.launcher.core.design.grab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewModelScope
@@ -644,7 +645,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
 private fun HomeAskCard(onYes: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
     val c = com.eclipse.launcher.core.design.Eclipse.colors
     val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { first.grab() }
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)),
         contentAlignment = androidx.compose.ui.Alignment.Center,

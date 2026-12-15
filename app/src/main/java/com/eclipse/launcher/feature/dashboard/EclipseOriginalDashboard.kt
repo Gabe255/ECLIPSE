@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -390,7 +391,7 @@ private fun AppsTab(apps: List<AppEntry>, actions: DashboardActions, modifier: M
         return
     }
     val first = remember { FocusRequester() }
-    LaunchedEffect(stream) { runCatching { first.requestFocus() } }
+    LaunchedEffect(stream) { first.grab() }
     LazyVerticalGrid(
         GridCells.Adaptive(if (stream) 220.dp else 150.dp),
         modifier.fillMaxWidth().keepFocus(),

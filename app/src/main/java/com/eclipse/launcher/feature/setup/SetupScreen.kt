@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.setup
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +46,7 @@ fun SetupScreen(
 ) {
     val c = Eclipse.colors
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.grab() }
     CosmicBackground {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 48.dp), contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             item {

@@ -1,5 +1,6 @@
 package com.eclipse.launcher
 
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -78,5 +79,39 @@ class HomeRobustnessTest {
         }
         assertTrue("Crashes:\n" + crashes.joinToString("\n"), crashes.isEmpty())
         assertTrue("A did nothing on: $dead", dead.isEmpty())
+    }
+
+    /** On the Grid home, the big banner must follow the selected system as you move. */
+    @Test fun gridBannerFollowsSelection() {
+        val st = state("grid", true, 1)
+        val names = st.systems.map { it.system.name }
+        val noop = object : DashboardActions {
+            override fun openSystem(id: String) {}; override fun openGame(uri: String) {}; override fun launchGame(uri: String) {}
+            override fun openSettings() {}; override fun openThemeStudio() {}; override fun addGameFolder() {}; override fun openSearch() {}
+            override fun launchApp(packageName: String) {}
+        }
+        rule.setContent { EclipseTheme(mode = ThemeMode.DARK, reducedMotion = true) { Dashboards.byId("grid").Render(st, noop) } }
+        rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
+        fun count(n: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(n, substring = false)).fetchSemanticsNodes().size
+        val before = count(names[1])
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }; rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
+        assertTrue("banner did not change to ${names[1]} (before=$before after=${count(names[1])})", count(names[1]) > before)
+    }
+
+    /** Every Home style must open with something already selected, so the first press moves instead of just waking it up. */
+    @Test fun everyHomeStyleStartsSelected() {
+        var id by mutableStateOf(Dashboards.all.first().id)
+        val noop = object : DashboardActions {
+            override fun openSystem(id: String) {}; override fun openGame(uri: String) {}; override fun launchGame(uri: String) {}
+            override fun openSettings() {}; override fun openThemeStudio() {}; override fun addGameFolder() {}; override fun openSearch() {}
+            override fun launchApp(packageName: String) {}
+        }
+        rule.setContent { EclipseTheme(mode = ThemeMode.DARK, reducedMotion = true) { androidx.compose.runtime.key(id) { Dashboards.byId(id).Render(state(id, true, 1), noop) } } }
+        val none = mutableListOf<String>()
+        for (d in Dashboards.all) {
+            id = d.id; rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
+            if (rule.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isEmpty()) none += d.id
+        }
+        assertTrue("Nothing selected when opening: $none", none.isEmpty())
     }
 }

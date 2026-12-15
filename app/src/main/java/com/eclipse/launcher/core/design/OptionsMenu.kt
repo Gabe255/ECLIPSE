@@ -37,7 +37,7 @@ fun OptionsMenu(title: String, options: List<MenuOption>, onClose: () -> Unit) {
     val c = Eclipse.colors
     val first = remember { FocusRequester() }
     androidx.activity.compose.BackHandler(onBack = onClose)
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.grab() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.CenterEnd) {
         Column(Modifier.padding(28.dp).widthIn(min = 320.dp, max = 360.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
