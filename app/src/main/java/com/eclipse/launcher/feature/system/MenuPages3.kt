@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -82,10 +83,23 @@ internal fun ClassicMiniPage(p: SkinProps) {
     val cur = rememberMenuCursor(p)
     val buttons = menuButtons(p)
     var onTop by remember { mutableStateOf(-1) } // -1 = games row, else index of a top icon
+    // Where the real minis keep suspend points, ours keeps the last games you played: real, launchable shortcuts.
+    val recent = remember(p.games) { p.games.filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }.take(4) }
+    var onRecent by remember { mutableStateOf(-1) }
+    val pulse by rememberInfiniteTransition(label = "mini").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "mp")
     val list = rememberLazyListState()
     LaunchedEffect(cur.index) { list.animateScrollToItem((cur.index - 2).coerceAtLeast(0)) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(bg).menuKeys(p, cur, confirm = { if (onTop >= 0) { buttons[onTop].action(); true } else false }) { k ->
-        if (onTop >= 0) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(bg).menuKeys(p, cur, confirm = {
+        if (onTop >= 0) { buttons[onTop].action(); true } else if (onRecent >= 0) { recent.getOrNull(onRecent)?.let(p.onPlay); true } else false
+    }) { k ->
+        if (onRecent >= 0) {
+            when (k) {
+                Key.DirectionUp -> { onRecent = -1; cur.index }
+                Key.DirectionLeft -> { onRecent = (onRecent - 1).coerceAtLeast(0); cur.index }
+                Key.DirectionRight -> { onRecent = (onRecent + 1).coerceAtMost(recent.size - 1); cur.index }
+                else -> null
+            }
+        } else if (onTop >= 0) {
             when (k) {
                 Key.DirectionDown -> { onTop = -1; cur.index }
                 Key.DirectionLeft -> { onTop = (onTop - 1).coerceAtLeast(0); cur.index }
@@ -96,10 +110,21 @@ internal fun ClassicMiniPage(p: SkinProps) {
             Key.DirectionRight -> cur.index + 1
             Key.DirectionLeft -> cur.index - 1
             Key.DirectionUp -> { onTop = 0; cur.index }
+            Key.DirectionDown -> if (recent.isNotEmpty()) { onRecent = 0; cur.index } else null
             else -> null
         }
     }) {
         val w = maxWidth; val h = maxHeight
+        // Background texture: fine diagonal lines on the dark minis, a dot grid on the light ones
+        Canvas(Modifier.fillMaxSize()) {
+            val light = st.bg.first().luminanceApprox() > 0.5f
+            if (light) {
+                val step = size.height * 0.035f; var y = step / 2
+                while (y < size.height) { var x = step / 2; while (x < size.width) { drawCircle(st.fg.copy(alpha = 0.06f), step * 0.08f, Offset(x, y)); x += step }; y += step }
+            } else {
+                var x = -size.height; while (x < size.width) { drawLine(st.fg.copy(alpha = 0.035f), Offset(x, size.height), Offset(x + size.height * 0.6f, 0f), 2f); x += size.height * 0.03f }
+            }
+        }
         // Top icons: real filter, sort, favorites and exit buttons
         Row(Modifier.align(Alignment.TopCenter).padding(top = h * 0.05f), horizontalArrangement = Arrangement.spacedBy(h * 0.035f)) {
             buttons.forEachIndexed { i, b ->
@@ -112,27 +137,43 @@ internal fun ClassicMiniPage(p: SkinProps) {
         if (onTop >= 0) Text(buttons[onTop].label, color = st.dim, fontSize = hs(h, 0.03f), modifier = Modifier.align(Alignment.TopCenter).padding(top = h * 0.17f))
         val g = p.games.getOrNull(cur.index)
         // Name and year of the selected game
-        Column(Modifier.align(Alignment.TopCenter).padding(top = h * 0.22f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter).padding(top = h * 0.19f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(g?.title ?: "", color = st.fg, fontSize = hs(h, 0.055f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(g?.players?.let { if (it == "1") "1 player" else "$it players" }, g?.releaseYear?.toString()).joinToString("   "), color = st.dim, fontSize = hs(h, 0.032f))
         }
         // The row of boxes
-        LazyRow(state = list, modifier = Modifier.fillMaxWidth().height(h * 0.46f).align(Alignment.TopStart).offset(y = h * 0.36f),
+        LazyRow(state = list, modifier = Modifier.fillMaxWidth().height(h * (if (recent.isEmpty()) 0.46f else 0.38f)).align(Alignment.TopStart).offset(y = h * 0.315f),
             contentPadding = PaddingValues(horizontal = w * 0.06f), horizontalArrangement = Arrangement.spacedBy(w * 0.018f), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(p.games, key = { _, it -> it.uri }) { i, game ->
-                val sel = i == cur.index && onTop < 0
+                val sel = i == cur.index && onTop < 0 && onRecent < 0
                 val s by animateFloatAsState(if (sel) 1f else 0.82f, tween(160), label = "box")
                 Box(Modifier.fillMaxHeight().aspectRatio(0.72f).graphicsLayer { scaleX = s; scaleY = s }
                     .shadow(if (sel) 14.dp else 2.dp, RoundedCornerShape(4.dp))
                     .clip(RoundedCornerShape(4.dp)).background(st.fg.copy(alpha = 0.08f))
-                    .then(if (sel) Modifier.border(4.dp, st.frame, RoundedCornerShape(4.dp)) else Modifier)
                     .menuTap(p, cur, i)) {
                     GameImage(game, p, Modifier.fillMaxSize(), prefer = "cover")
+                    if (sel) Box(Modifier.fillMaxSize().border(4.dp, lerp(st.frame, Color.White, pulse * 0.45f), RoundedCornerShape(4.dp)))
+                }
+            }
+        }
+        // Recently played, four wide slots under the boxes
+        if (recent.isNotEmpty()) Column(Modifier.align(Alignment.TopStart).offset(x = w * 0.06f, y = h * 0.71f)) {
+            Text("Recently played", color = st.dim, fontSize = hs(h, 0.028f))
+            Spacer(Modifier.height(h * 0.012f))
+            Row(horizontalArrangement = Arrangement.spacedBy(w * 0.015f)) {
+                for (slot in 0 until 4) {
+                    val rg = recent.getOrNull(slot)
+                    val sel = slot == onRecent
+                    Box(Modifier.height(h * 0.13f).aspectRatio(16f / 9f).clip(RoundedCornerShape(3.dp)).background(st.fg.copy(alpha = 0.07f))
+                        .then(if (sel) Modifier.border(3.dp, lerp(st.frame, Color.White, pulse * 0.45f), RoundedCornerShape(3.dp)) else Modifier)
+                        .then(if (rg != null) Modifier.clickable { p.onPlay(rg) } else Modifier)) {
+                        if (rg != null) GameImage(rg, p, Modifier.fillMaxSize(), prefer = "hero")
+                    }
                 }
             }
         }
         // Bottom line: the count, and the button prompts
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * 0.05f, vertical = h * 0.045f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = w * 0.05f, vertical = h * (if (recent.isEmpty()) 0.045f else 0.025f)), verticalAlignment = Alignment.CenterVertically) {
             Text("${p.filterLabels.getOrElse(p.filter) { "" }}  ·  ${if (p.games.isEmpty()) 0 else cur.index + 1} / ${p.games.size}", color = st.dim, fontSize = hs(h, 0.03f))
             Spacer(Modifier.weight(1f))
             Prompt("A", "Start", st, h); Spacer(Modifier.width(18.dp)); Prompt("B", "Back", st, h, p.onBack)
@@ -416,3 +457,5 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawArrow(tip: Offs
     drawPath(path, Color.White)
     drawPath(path, Color.Black, style = Stroke(width = s * 0.06f))
 }
+
+private fun Color.luminanceApprox() = 0.2126f * red + 0.7152f * green + 0.0722f * blue

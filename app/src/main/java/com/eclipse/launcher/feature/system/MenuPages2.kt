@@ -58,53 +58,45 @@ internal fun Ps1Page(p: SkinProps) {
         Canvas(Modifier.fillMaxSize()) {
             var x = -size.height; while (x < size.width) { drawLine(Color.White.copy(alpha = 0.025f), Offset(x, size.height), Offset(x + size.height, 0f), 2f); x += size.height * 0.04f }
         }
-        // Title plate
-        Box(Modifier.align(Alignment.TopCenter).padding(top = h * 0.05f).height(h * 0.09f).width(w * 0.5f).clip(RoundedCornerShape(4.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFE9EBF0), Color(0xFF9AA0AE)))), contentAlignment = Alignment.Center) {
-            Text("MEMORY CARD", color = Color(0xFF1C2030), fontSize = hs(h, 0.05f), fontWeight = FontWeight.Black, letterSpacing = hs(h, 0.006f))
-        }
         val page = cur.index / per
-        // The card: 3 × 5 blocks
-        Column(Modifier.offset(x = w * 0.08f, y = h * 0.2f).width(w * 0.36f).height(h * 0.66f).clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF0B0D12)).border(3.dp, Color(0xFF9AA0AE), RoundedCornerShape(6.dp)).padding(h * 0.02f), verticalArrangement = Arrangement.spacedBy(h * 0.012f)) {
-            Text("CARD ${page + 1} / $pages", color = Color(0xFFAEB6C8), fontSize = hs(h, 0.028f), fontWeight = FontWeight.Bold)
-            for (r in 0 until per / cols) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(h * 0.012f)) {
-                for (c in 0 until cols) {
-                    val i = page * per + r * cols + c
-                    val g = p.games.getOrNull(i)
-                    val sel = g != null && i == cur.index
-                    Box(Modifier.weight(1f).fillMaxHeight().border(if (sel) 3.dp else 1.dp, if (sel) Color.White else Color(0xFF3A4152))
-                        .background(Color(0xFF151821)).then(if (g != null) Modifier.menuTap(p, cur, i) else Modifier)) {
-                        if (g != null) GameImage(g, p, Modifier.fillMaxSize().padding(3.dp), prefer = "cover")
-                        if (g != null && !sel) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+        val first = page / 2 * 2
+        val g = p.games.getOrNull(cur.index)
+        // The selected save's name across the top, in a black box with a grey rim
+        Column(Modifier.align(Alignment.TopCenter).padding(top = h * 0.05f).width(w * 0.82f).clip(RoundedCornerShape(4.dp)).background(Color.Black)
+            .border(2.dp, Color(0xFF9AA0AE), RoundedCornerShape(4.dp)).padding(horizontal = h * 0.03f, vertical = h * 0.018f)) {
+            Text(g?.title?.uppercase() ?: "", color = Color.White, fontSize = hs(h, 0.045f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(g?.releaseYear?.toString(), g?.developer?.uppercase(), g?.takeIf { it.playSeconds >= 60 }?.let { playLine(it).uppercase() }).joinToString("   ").ifEmpty { " " },
+                color = Color(0xFFAEB6C8), fontSize = hs(h, 0.026f), fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        // Two memory cards side by side, 3 × 5 blocks each
+        Row(Modifier.align(Alignment.TopCenter).padding(top = h * 0.225f), horizontalArrangement = Arrangement.spacedBy(w * 0.06f)) {
+            for (cardPage in listOf(first, first + 1)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (cardPage < pages) "MEMORY CARD ${cardPage + 1}" else "NO CARD", color = Color(0xFFD9DCE3), fontSize = hs(h, 0.03f), fontWeight = FontWeight.Black, letterSpacing = hs(h, 0.004f))
+                Spacer(Modifier.height(h * 0.012f))
+                Column(Modifier.width(w * 0.33f).height(h * 0.54f).clip(RoundedCornerShape(5.dp)).background(Color(0xFF0B0D12))
+                    .border(3.dp, if (cardPage == page) Color(0xFFD9DCE3) else Color(0xFF5A6070), RoundedCornerShape(5.dp)).padding(h * 0.016f),
+                    verticalArrangement = Arrangement.spacedBy(h * 0.01f)) {
+                    for (r in 0 until per / cols) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(h * 0.01f)) {
+                        for (c in 0 until cols) {
+                            val i = cardPage * per + r * cols + c
+                            val game = if (cardPage < pages) p.games.getOrNull(i) else null
+                            val sel = game != null && i == cur.index
+                            Box(Modifier.weight(1f).fillMaxHeight().border(if (sel) 3.dp else 1.dp, if (sel) Color.White else Color(0xFF2E3442))
+                                .background(Color(0xFF151821)).then(if (game != null) Modifier.menuTap(p, cur, i) else Modifier)) {
+                                if (game != null) GameImage(game, p, Modifier.fillMaxSize().padding(3.dp), prefer = "cover")
+                                if (game != null && !sel) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                            }
+                        }
                     }
                 }
             }
         }
-        // Details of the selected save, PS1-style: white text in black boxes
-        val g = p.games.getOrNull(cur.index)
-        Column(Modifier.offset(x = w * 0.5f, y = h * 0.2f).width(w * 0.42f)) {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.Black).border(2.dp, Color(0xFF9AA0AE), RoundedCornerShape(4.dp)).padding(h * 0.025f)) {
-                Text(g?.title?.uppercase() ?: "", color = Color.White, fontSize = hs(h, 0.04f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // The commands along the bottom, like COPY / DELETE / EXIT on the real screen
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = h * 0.05f), horizontalArrangement = Arrangement.spacedBy(h * 0.025f), verticalAlignment = Alignment.CenterVertically) {
+            listOf(p.filterLabels.getOrElse(p.filter) { "ALL" }.uppercase() to { p.onFilter((p.filter + 1) % p.filterLabels.size.coerceAtLeast(1)) }, "SORT" to p.onSort, "EXIT" to p.onBack).forEach { (l, a) ->
+                Box(Modifier.height(h * 0.075f).width(w * 0.16f).clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(Color(0xFFE9EBF0), Color(0xFF9AA0AE)))).clickable { a() },
+                    contentAlignment = Alignment.Center) { Text(l, color = Color(0xFF1C2030), fontSize = hs(h, 0.028f), fontWeight = FontWeight.Black, maxLines = 1) }
             }
-            Spacer(Modifier.height(h * 0.03f))
-            Row {
-                if (g != null) Box(Modifier.size(h * 0.3f).border(2.dp, Color(0xFF9AA0AE))) { GameImage(g, p, Modifier.fillMaxSize().padding(4.dp), prefer = "cover") }
-                Column(Modifier.padding(start = 20.dp)) {
-                    listOfNotNull(g?.releaseYear?.let { "YEAR  $it" }, g?.developer?.uppercase(), g?.takeIf { it.playSeconds >= 60 }?.let { playLine(it).uppercase() }).forEach {
-                        Text(it, color = Color(0xFFD9DCE3), fontSize = hs(h, 0.03f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(h * 0.04f))
-            // The bottom commands, like COPY / DELETE / EXIT
-            Row(horizontalArrangement = Arrangement.spacedBy(h * 0.02f)) {
-                listOf("FILTER" to { p.onFilter((p.filter + 1) % p.filterLabels.size) }, "SORT" to p.onSort, "EXIT" to p.onBack).forEach { (l, a) ->
-                    Box(Modifier.height(h * 0.07f).width(w * 0.12f).clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(Color(0xFFE9EBF0), Color(0xFF9AA0AE)))).clickable { a() },
-                        contentAlignment = Alignment.Center) { Text(l, color = Color(0xFF1C2030), fontSize = hs(h, 0.028f), fontWeight = FontWeight.Black) }
-                }
-            }
-            Text(p.filterLabels.getOrElse(p.filter) { "" }.uppercase() + "  ·  " + p.sortLabel.uppercase(), color = Color(0xFF8C93A5), fontSize = hs(h, 0.024f), modifier = Modifier.padding(top = 10.dp))
         }
     }
 }

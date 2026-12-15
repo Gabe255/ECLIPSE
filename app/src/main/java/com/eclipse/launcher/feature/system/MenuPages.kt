@@ -333,7 +333,7 @@ internal fun Ps5Page(p: SkinProps) {
             }
         }
         // Logo or name, then Play and the more button
-        Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.12f)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.34f)) {
             if (g?.logoPath != null) GameImage(g, p, Modifier.height(h * 0.18f).width(w * 0.35f), prefer = "logo", fit = true)
             else Text(g?.title ?: "", color = Color.White, fontSize = hs(h, 0.07f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = w * 0.6f))
             Spacer(Modifier.height(h * 0.035f))
@@ -343,6 +343,22 @@ internal fun Ps5Page(p: SkinProps) {
                 }
                 Spacer(Modifier.width(16.dp))
                 g?.takeIf { it.playSeconds >= 60 }?.let { Text(playLine(it), color = Color.White.copy(alpha = 0.75f), fontSize = hs(h, 0.03f)) }
+            }
+        }
+        // Activity cards along the bottom, filled from what ECLIPSE really knows about the game
+        val cards = listOfNotNull(
+            g?.lastPlayedAt?.let { "Last played" to java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) },
+            g?.takeIf { it.playSeconds >= 60 }?.let { "Play time" to playLine(it) },
+            g?.releaseYear?.let { "Released" to it.toString() },
+            g?.genre?.let { "Genre" to it },
+            g?.developer?.let { "Developer" to it },
+        ).take(4)
+        Row(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.06f), horizontalArrangement = Arrangement.spacedBy(h * 0.025f)) {
+            cards.forEach { (label, value) ->
+                Column(Modifier.width(w * 0.2f).height(h * 0.17f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(h * 0.025f), verticalArrangement = Arrangement.SpaceBetween) {
+                    Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = hs(h, 0.024f))
+                    Text(value, color = Color.White, fontSize = hs(h, 0.032f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -356,60 +372,96 @@ private val XGreen = Color(0xFF7CB82F)
 
 @Composable
 internal fun Xbox360Page(p: SkinProps) {
-    val light = Brush.verticalGradient(listOf(Color(0xFFF2F2F2), Color(0xFFDCDCDC)))
+    val light = Brush.verticalGradient(listOf(Color(0xFFF4F4F4), Color(0xFFD9D9D9)))
     if (LocalConsolePart.current == ConsolePart.BOTTOM) { DetailsBottom(p, light, Color(0xFF2A2A2A), Color(0xFF777777), XGreen, Color.White, "play", Color(0xFFCFCFCF), 0.dp); return }
     val cur = rememberMenuCursor(p)
-    val rows = 2
-    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(cur.index) { grid.animateScrollToItem((cur.index / rows * rows - rows).coerceAtLeast(0)) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(light).menuKeys(p, cur) { k ->
-        when (k) {
-            Key.DirectionRight -> (cur.index + rows).coerceAtMost(p.games.size - 1)
-            Key.DirectionLeft -> (cur.index - rows).coerceAtLeast(0)
-            Key.DirectionDown -> if (cur.index % rows < rows - 1) (cur.index + 1).coerceAtMost(p.games.size - 1) else cur.index
-            Key.DirectionUp -> if (cur.index % rows > 0) cur.index - 1 else { p.onFilter((p.filter + 1) % p.filterLabels.size); cur.index }
+    // The 2011 dashboard: tiles in groups of five, one big tile and four small ones in a 2 × 2 block beside it.
+    val per = 5
+    val groups = (p.games.size + per - 1) / per
+    val list = rememberLazyListState()
+    LaunchedEffect(cur.index) { list.animateScrollToItem((cur.index / per - if (cur.index % per >= 3) 0 else 0).coerceAtLeast(0)) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(light).menuKeys(p, cur) { key ->
+        val g = cur.index / per; val k = cur.index % per
+        when (key) {
+            Key.DirectionRight -> when (k) { 0 -> cur.index + 1; 1 -> cur.index + 1; 3 -> cur.index + 1; else -> (g + 1) * per }
+            Key.DirectionLeft -> when (k) { 0 -> if (g > 0) (g - 1) * per + 2 else null; 1, 3 -> g * per; 2 -> cur.index - 1; else -> cur.index - 1 }
+            Key.DirectionDown -> if (k == 1 || k == 2) cur.index + 2 else null
+            Key.DirectionUp -> if (k == 3 || k == 4) cur.index - 2 else { p.onFilter((p.filter + 1) % p.filterLabels.size.coerceAtLeast(1)); cur.index }
             else -> null
-        }
+        }?.let { if (it >= p.games.size) (if (key == Key.DirectionRight && it >= (g + 1) * per) p.games.size - 1 else null) else it }
     }) {
         val w = maxWidth; val h = maxHeight
-        // Pale shapes in the background
+        // Soft white swooshes in the background, like the 2011 theme
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(Color.White.copy(alpha = 0.5f), size.height * 0.7f, Offset(size.width * 0.85f, size.height * 0.1f))
-            drawCircle(Color.White.copy(alpha = 0.35f), size.height * 0.5f, Offset(size.width * 0.1f, size.height * 1.05f))
-        }
-        // Tabs: the filters, lower-case, the current one dark; tap or press up to switch
-        Row(Modifier.offset(x = w * 0.06f, y = h * 0.09f), horizontalArrangement = Arrangement.spacedBy(w * 0.03f), verticalAlignment = Alignment.Bottom) {
-            p.filterLabels.forEachIndexed { i, l ->
-                Text(l.lowercase(), color = if (i == p.filter) Color(0xFF2A2A2A) else Color(0xFF9A9A9A), fontSize = hs(h, if (i == p.filter) 0.07f else 0.045f),
-                    fontWeight = FontWeight.Light, modifier = Modifier.clickable { p.onFilter(i) })
+            for (k in 0..5) {
+                val path = Path().apply {
+                    moveTo(-size.width * 0.1f, size.height * (0.55f + k * 0.07f))
+                    cubicTo(size.width * 0.3f, size.height * (0.35f + k * 0.05f), size.width * 0.6f, size.height * (0.95f - k * 0.04f), size.width * 1.1f, size.height * (0.6f + k * 0.05f))
+                }
+                drawPath(path, Color.White.copy(alpha = 0.55f - k * 0.07f), style = Stroke(size.height * (0.03f - k * 0.004f)))
             }
-            Text("sort: ${p.sortLabel.lowercase()}", color = Color(0xFF9A9A9A), fontSize = hs(h, 0.045f), fontWeight = FontWeight.Light, modifier = Modifier.clickable(onClick = p.onSort))
-            Text("back", color = Color(0xFF9A9A9A), fontSize = hs(h, 0.045f), fontWeight = FontWeight.Light, modifier = Modifier.clickable(onClick = p.onBack))
         }
-        Row(Modifier.align(Alignment.TopEnd).padding(top = h * 0.05f, end = w * 0.05f)) { LiveClock(Color(0xFF555555), hs(h, 0.034f).value, FontWeight.Light) }
-        // Tiles
-        val tileH = h * 0.27f; val tileW = tileH * 1.6f
-        androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(rows), state = grid,
-            modifier = Modifier.fillMaxWidth().offset(y = h * 0.25f).height(tileH * 2 + h * 0.1f),
-            contentPadding = PaddingValues(start = w * 0.06f, end = w * 0.3f), horizontalArrangement = Arrangement.spacedBy(h * 0.02f), verticalArrangement = Arrangement.spacedBy(h * 0.02f)) {
-            items(p.games.size) { i ->
-                val sel = i == cur.index
-                val s by animateFloatAsState(if (sel) 1.04f else 1f, spring(0.7f, 800f), label = "xt")
-                Column(Modifier.width(tileW).menuTap(p, cur, i)) {
-                    Box(Modifier.width(tileW).height(tileH * 0.82f).scale(s).then(if (sel) Modifier.border(4.dp, XGreen) else Modifier).shadow(if (sel) 8.dp else 1.dp)) {
-                        GameImage(p.games[i], p, Modifier.fillMaxSize(), prefer = "hero")
+        // The tabs across the top: one per filter, then sort and back; the current one dark
+        Row(Modifier.offset(x = w * 0.07f, y = h * 0.075f), horizontalArrangement = Arrangement.spacedBy(w * 0.028f), verticalAlignment = Alignment.Bottom) {
+            p.filterLabels.forEachIndexed { i, l ->
+                Text(l.lowercase(), color = if (i == p.filter) Color(0xFF1E1E1E) else Color(0xFFA3A3A3), fontSize = hs(h, 0.05f),
+                    fontWeight = if (i == p.filter) FontWeight.Normal else FontWeight.Light, modifier = Modifier.clickable { p.onFilter(i) })
+            }
+            Text("sort", color = Color(0xFFA3A3A3), fontSize = hs(h, 0.05f), fontWeight = FontWeight.Light, modifier = Modifier.clickable(onClick = p.onSort))
+            Text("back", color = Color(0xFFA3A3A3), fontSize = hs(h, 0.05f), fontWeight = FontWeight.Light, modifier = Modifier.clickable(onClick = p.onBack))
+        }
+        // Gamer picture and clock, top right
+        Row(Modifier.align(Alignment.TopEnd).padding(top = h * 0.065f, end = w * 0.06f), verticalAlignment = Alignment.CenterVertically) {
+            LiveClock(Color(0xFF555555), hs(h, 0.034f).value, FontWeight.Light)
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(h * 0.07f).background(Brush.linearGradient(listOf(Color(0xFF9BD45C), XGreen)))) {
+                Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White, size.width * 0.2f, Offset(size.width / 2, size.height * 0.4f)); drawArc(Color.White, 180f, 180f, true, Offset(size.width * 0.2f, size.height * 0.62f), Size(size.width * 0.6f, size.height * 0.6f)) }
+            }
+        }
+        // The tiles
+        val unitH = h * 0.235f; val unitW = unitH * 1.45f; val gap = h * 0.018f
+        LazyRow(state = list, modifier = Modifier.fillMaxWidth().offset(y = h * 0.21f).height(unitH * 2 + gap + h * 0.09f),
+            contentPadding = PaddingValues(start = w * 0.07f, end = w * 0.4f), horizontalArrangement = Arrangement.spacedBy(gap * 2)) {
+            items(groups) { gi ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    X360Tile(p, cur, gi * per, Modifier.width(unitW * 2 + gap).height(unitH * 2 + gap), h, big = true)
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        for (r in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            for (c in 0..1) X360Tile(p, cur, gi * per + 1 + r * 2 + c, Modifier.width(unitW).height(unitH), h, big = false)
+                        }
                     }
-                    Text(p.games[i].title, color = if (sel) Color(0xFF2A2A2A) else Color(0xFF6A6A6A), fontSize = hs(h, 0.028f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
+        // Name of the selected game under the tiles
+        val g = p.games.getOrNull(cur.index)
+        Column(Modifier.offset(x = w * 0.07f, y = h * 0.78f)) {
+            Text(g?.title ?: "", color = Color(0xFF2A2A2A), fontSize = hs(h, 0.042f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(g?.releaseYear?.toString(), g?.genre, g?.takeIf { it.playSeconds >= 60 }?.let { playLine(it) }).joinToString("  ·  "), color = Color(0xFF7A7A7A), fontSize = hs(h, 0.028f), maxLines = 1)
+        }
         // Button prompts in the controller's colours
-        Row(Modifier.align(Alignment.BottomStart).padding(start = w * 0.06f, bottom = h * 0.04f), verticalAlignment = Alignment.CenterVertically) {
-            listOf("A" to Color(0xFF5DB82F) to "select", "B" to Color(0xFFE0302C) to "back").forEach { (k, label) ->
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = w * 0.06f, bottom = h * 0.045f), verticalAlignment = Alignment.CenterVertically) {
+            listOf("A" to Color(0xFF5DB82F) to "select", "B" to Color(0xFFE0302C) to "back", "Y" to Color(0xFFF2B705) to "sort").forEach { (k, label) ->
                 Box(Modifier.size(h * 0.045f).clip(CircleShape).background(k.second), contentAlignment = Alignment.Center) { Text(k.first, color = Color.White, fontSize = hs(h, 0.026f), fontWeight = FontWeight.Bold) }
                 Text("  $label     ", color = Color(0xFF555555), fontSize = hs(h, 0.028f))
             }
         }
+    }
+}
+
+@Composable
+private fun X360Tile(p: SkinProps, cur: MenuCursor, i: Int, m: Modifier, h: Dp, big: Boolean) {
+    val g = p.games.getOrNull(i)
+    if (g == null) { Box(m.background(Color.White.copy(alpha = 0.35f))); return }
+    val sel = i == cur.index
+    val s by animateFloatAsState(if (sel) 1.035f else 1f, spring(0.7f, 800f), label = "xt")
+    Box(m.scale(s).shadow(if (sel) 10.dp else 1.dp).background(Color(0xFFBDBDBD)).menuTap(p, cur, i)) {
+        GameImage(g, p, Modifier.fillMaxSize(), prefer = if (big) "hero" else "cover", plain = true)
+        // Caption strip along the bottom of the tile
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))).padding(horizontal = 8.dp, vertical = 5.dp)) {
+            Text(g.title, color = Color.White, fontSize = hs(h, if (big) 0.032f else 0.022f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (sel) Box(Modifier.fillMaxSize().border(h * 0.007f, XGreen))
     }
 }
 
