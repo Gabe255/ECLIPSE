@@ -147,9 +147,12 @@ class HubActivity : ComponentActivity() {
 
     private fun swap() = app.dual.swapRoles()
 
+    /** The bottom screen only takes the controller while Home is on top; any other page up there gets the buttons. */
+    private fun mainHasController() = app.dual.mainSystem.value != null || !app.dual.mainOnHome
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // While a console page is open on the main screen, the buttons drive that page (X still swaps).
-        if (app.dual.mainSystem.value != null && event.keyCode != KeyEvent.KEYCODE_BUTTON_X) {
+        // Whichever screen was touched last, the controller drives the page you're using (X still swaps).
+        if (mainHasController() && event.keyCode != KeyEvent.KEYCODE_BUTTON_X && !app.dual.hubKeysOpen) {
             app.dual.forwardKeys.tryEmit(event); return true
         }
         if (hub.key(event)) return true
@@ -158,35 +161,24 @@ class HubActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    // Left stick and hat (some pads send the D-pad as a hat): turned into D-pad presses that repeat while held.
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var heldKey = 0
-    private val repeat = object : Runnable {
-        override fun run() { if (heldKey != 0) { press(heldKey); handler.postDelayed(this, 140) } }
-    }
-    private fun press(code: Int) {
-        val e = KeyEvent(KeyEvent.ACTION_DOWN, code)
-        if (app.dual.mainSystem.value != null) {
-            app.dual.forwardKeys.tryEmit(e); app.dual.forwardKeys.tryEmit(KeyEvent(KeyEvent.ACTION_UP, code))
-        } else hub.key(e)
+    // Left stick and hat: the same handling as the top screen, sent wherever the buttons go
+    private val stick = com.eclipse.launcher.core.input.StickPad { code ->
+        val now = android.os.SystemClock.uptimeMillis()
+        dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || ev.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(ev)
-        com.eclipse.launcher.core.input.RightStick.axes(ev).let { (rx, ry) -> com.eclipse.launcher.core.input.RightStick.update(rx, ry) }
-        val x = ev.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: ev.getAxisValue(MotionEvent.AXIS_X)
-        val y = ev.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: ev.getAxisValue(MotionEvent.AXIS_Y)
-        val code = when {
-            x < -0.5f -> KeyEvent.KEYCODE_DPAD_LEFT; x > 0.5f -> KeyEvent.KEYCODE_DPAD_RIGHT
-            y < -0.5f -> KeyEvent.KEYCODE_DPAD_UP; y > 0.5f -> KeyEvent.KEYCODE_DPAD_DOWN
-            else -> 0
-        }
-        if (code != heldKey) {
-            heldKey = code; handler.removeCallbacks(repeat)
-            if (code != 0) { press(code); handler.postDelayed(repeat, 320) }
-        }
+        val (rx, ry) = com.eclipse.launcher.core.input.RightStick.axes(ev)
+        com.eclipse.launcher.core.input.RightStick.update(rx, ry)
+        val hx = ev.getAxisValue(MotionEvent.AXIS_HAT_X); val hy = ev.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        stick.update(if (hx != 0f) hx else ev.getAxisValue(MotionEvent.AXIS_X), if (hy != 0f) hy else ev.getAxisValue(MotionEvent.AXIS_Y),
+            if (com.eclipse.launcher.core.input.RightStick.captured > 0) 0f else ry)
         return true
     }
+
+    override fun onStop() { stick.stop(); super.onStop() }
 }
 
 @Composable
@@ -210,6 +202,7 @@ internal fun HubScreen(
     val allApps = state?.let { (it.apps + it.streamApps + it.media.map { m -> m.app }).associateBy { a -> a.packageName } } ?: emptyMap()
     val pinned = state?.settings?.dockApps.orEmpty().mapNotNull { allApps[it] }
     var keys by remember { mutableStateOf(false) }
+    LaunchedEffect(keys) { dual.hubKeysOpen = keys }
     androidx.activity.compose.BackHandler(enabled = keys) { keys = false }
     val dock: List<DockEntry> = pinned.map { a -> DockEntry(a.label, null, a.packageName) { onLaunchApp(a.packageName) } } + listOf(
         DockEntry("Pin app", Icons.Rounded.Add) { dual.events.tryEmit(DualScreen.Event.Route("pinapps")) },

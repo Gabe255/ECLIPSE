@@ -47,6 +47,8 @@ class DualScreen(private val app: Context) {
 
     /** True while ECLIPSE's main screen is on Home (then the controller drives the bottom screen). */
     @Volatile var mainOnHome = false
+    /** The on-screen keyboard/trackpad is open on the bottom screen: it keeps the controller. */
+    @Volatile var hubKeysOpen = false
 
     /** The system whose console page the main screen is showing (Konsoru-style), or null. */
     val mainSystem = MutableStateFlow<String?>(null)

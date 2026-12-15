@@ -324,48 +324,30 @@ class MainActivity : ComponentActivity() {
     }
     private fun stopPadWatch() {
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padListener)
-        handler.removeCallbacks(stickRepeat); stickDir = 0
+        stick.stop()
         l2Down = false; r2Down = false
     }
 
-    // ---- Sticks: the left stick moves like the D-pad and speeds up while held; the right stick scrolls fast ----
-    private var stickDir = 0
-    private var stickSteps = 0
-    private val stickRepeat = object : Runnable {
-        override fun run() {
-            if (stickDir == 0) return
-            inject(stickDir)
-            stickSteps++
-            handler.postDelayed(this, if (fastStick) 45L else maxOf(55L, 150L - stickSteps * 12L))
-        }
+    // ---- Sticks: the left stick moves like the D-pad and speeds up while held; the right stick scrolls fast.
+    // Presses go through dispatchKeyEvent like real D-pad presses, so the stick always drives the same screen the buttons do.
+    private val stick = com.eclipse.launcher.core.input.StickPad { code ->
+        val now = android.os.SystemClock.uptimeMillis()
+        dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
     }
-    private var fastStick = false
 
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
         val joystick = ev.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && ev.action == android.view.MotionEvent.ACTION_MOVE
         if (!joystick) return super.dispatchGenericMotionEvent(ev)
-        if (ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0f || ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0f) {
-            triggers(ev)
-            return super.dispatchGenericMotionEvent(ev)   // a D-pad that reports as a hat: let Android handle it
-        }
         triggers(ev)
-        val lx = ev.getAxisValue(android.view.MotionEvent.AXIS_X); val ly = ev.getAxisValue(android.view.MotionEvent.AXIS_Y)
         val (rxAxis, ryAxis) = com.eclipse.launcher.core.input.RightStick.axes(ev)
         com.eclipse.launcher.core.input.RightStick.update(rxAxis, ryAxis)
+        // A D-pad that reports as a hat counts as a full push
+        val hx = ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_X); val hy = ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y)
+        val x = if (hx != 0f) hx else ev.getAxisValue(android.view.MotionEvent.AXIS_X)
+        val y = if (hy != 0f) hy else ev.getAxisValue(android.view.MotionEvent.AXIS_Y)
         // While a page shows a pointer, the right stick moves it instead of scrolling
-        val ry = if (com.eclipse.launcher.core.input.RightStick.captured > 0) 0f else ryAxis
-        val dead = 0.5f
-        val (dir, fast) = when {
-            kotlin.math.abs(ry) > dead -> (if (ry < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) to true
-            kotlin.math.abs(lx) < dead && kotlin.math.abs(ly) < dead -> 0 to false
-            kotlin.math.abs(lx) >= kotlin.math.abs(ly) -> (if (lx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) to false
-            else -> (if (ly < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) to false
-        }
-        if (dir != stickDir) {
-            handler.removeCallbacks(stickRepeat)
-            stickDir = dir; fastStick = fast; stickSteps = 0
-            if (dir != 0) { inject(dir); handler.postDelayed(stickRepeat, if (fast) 120L else 320L) }
-        }
+        stick.update(x, y, if (com.eclipse.launcher.core.input.RightStick.captured > 0) 0f else ryAxis)
         return true
     }
 }
