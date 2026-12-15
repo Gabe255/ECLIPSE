@@ -13,7 +13,7 @@ class InputMapTest {
     }
 
     @Test fun everyTabActionHasAButton() {
-        val reachable = (0..KeyEvent.getMaxKeyCode()).mapNotNull { InputMap.action(it) }.toSet()
+        val reachable = (0..400).mapNotNull { InputMap.action(it) }.toSet()
         for (a in listOf(UiAction.PAGE_LEFT, UiAction.PAGE_RIGHT, UiAction.OPTIONS, UiAction.MENU, UiAction.SWAP_SCREENS)) {
             assert(a in reachable) { "$a has no button" }
         }
