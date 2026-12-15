@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.eclipse.launcher.BuildConfig
@@ -103,14 +104,19 @@ fun SettingsScreen(
     displayUi: DisplayUi = DisplayUi(),
 ) {
     var sectionName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var lastSection by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val section = sectionName?.let { Section.valueOf(it) }
     androidx.activity.compose.BackHandler { if (section != null) sectionName = null else onBack() }
+    // When a category opens, its first row takes the controller's focus; going back lands on the category you came from.
+    val firstRow = remember(section) { FirstRow() }
+    LaunchedEffect(section) { if (section != null) { kotlinx.coroutines.delay(80); runCatching { firstRow.focus.requestFocus() } } }
     val c = Eclipse.colors
     CosmicBackground {
         if (section == null) {
-            SettingsHome(onPick = { sectionName = it.name }, onBack = onBack)
+            SettingsHome(onPick = { sectionName = it.name; lastSection = it.name }, onBack = onBack, initial = lastSection?.let { Section.valueOf(it) })
             return@CosmicBackground
         }
+        androidx.compose.runtime.CompositionLocalProvider(LocalFirstRow provides firstRow) {
         Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Settings", style = MaterialTheme.typography.titleMedium, color = c.textDim)
@@ -345,15 +351,17 @@ fun SettingsScreen(
                 }
             }
         }
+        }
     }
 }
 
 /** The first Settings page: every category as a large card, like Cocoon on a small screen. */
 @Composable
-private fun SettingsHome(onPick: (Section) -> Unit, onBack: () -> Unit) {
+private fun SettingsHome(onPick: (Section) -> Unit, onBack: () -> Unit, initial: Section? = null) {
     val c = Eclipse.colors
     val first = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val start = initial?.ordinal ?: 0
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, color = c.text)
@@ -366,7 +374,7 @@ private fun SettingsHome(onPick: (Section) -> Unit, onBack: () -> Unit) {
             items(Section.entries.size) { i ->
                 val sec = Section.entries[i]
                 com.eclipse.launcher.core.design.FocusCard(onClick = { onPick(sec) }, focusScale = 1.04f,
-                    modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).fillMaxWidth().height(120.dp)) { f ->
+                    modifier = (if (i == start) Modifier.focusRequester(first) else Modifier).fillMaxWidth().height(120.dp)) { f ->
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text(sec.glyph, style = MaterialTheme.typography.headlineMedium, color = if (f) c.accent else c.textDim)
                         Spacer(Modifier.weight(1f))
@@ -459,6 +467,10 @@ private fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: 
  * One settings line: a soft highlight with an accent bar when focused instead of zooming, so moving
  * through a long list stays calm. ◀/▶ can change the value without leaving the row.
  */
+internal class FirstRow { val focus = androidx.compose.ui.focus.FocusRequester(); var claimed = false }
+/** Set while a Settings category is open: the first row drawn in it takes the controller's focus. */
+internal val LocalFirstRow = androidx.compose.runtime.staticCompositionLocalOf<FirstRow?> { null }
+
 @Composable
 internal fun SettingRow(
     title: String,
@@ -473,6 +485,8 @@ internal fun SettingRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Eclipse.colors
+    val firstRow = LocalFirstRow.current
+    val isFirst = remember(firstRow) { firstRow != null && !firstRow.claimed.also { firstRow.claimed = true } }
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val sounds = com.eclipse.launcher.core.design.LocalUiSounds.current
@@ -481,7 +495,7 @@ internal fun SettingRow(
         when { focused -> c.accentSoft; selected -> c.text.copy(alpha = 0.06f); else -> androidx.compose.ui.graphics.Color.Transparent },
         androidx.compose.animation.core.tween(Eclipse.motion.ms(110)), label = "row")
     Row(
-        modifier.fillMaxWidth().heightIn(min = if (compact) 46.dp else 60.dp).clip(RoundedCornerShape(12.dp)).background(bg)
+        modifier.then(if (isFirst) Modifier.focusRequester(firstRow!!.focus) else Modifier).fillMaxWidth().heightIn(min = if (compact) 46.dp else 60.dp).clip(RoundedCornerShape(12.dp)).background(bg)
             .onPreviewKeyEvent { e ->
                 if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) false
                 else when (e.key) {

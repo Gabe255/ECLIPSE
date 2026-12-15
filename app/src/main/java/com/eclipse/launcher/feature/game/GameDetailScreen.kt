@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -83,6 +84,9 @@ fun GameDetailScreen(
     onChangeArt: () -> Unit = {},
 ) {
     val c = Eclipse.colors
+    // Play has the controller's focus as soon as the page opens
+    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(game.uri) { kotlinx.coroutines.delay(60); runCatching { playFocus.requestFocus() } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val ui = LocalUiActions.current
     LaunchedEffect(ui) {
@@ -109,7 +113,7 @@ fun GameDetailScreen(
                     else com.eclipse.launcher.core.design.ConsoleCard(system, Modifier.size(220.dp).clip(RoundedCornerShape(16.dp)))
                 }
                 Spacer(Modifier.height(16.dp))
-                EclipseButton("▶  Play", onPlay, Modifier.width(220.dp), primary = true)
+                EclipseButton("▶  Play", onPlay, Modifier.width(220.dp).focusRequester(playFocus), primary = true)
             }
             Spacer(Modifier.width(36.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {

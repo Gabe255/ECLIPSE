@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -64,6 +65,8 @@ fun SystemArtScreen(systems: List<SystemTile>, onPickImage: ((ByteArray) -> Unit
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { packs = art.packs() }
+    val doneFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { doneFocus.requestFocus() } }
     val installed = remember(version) { art.installedPack() }
 
     CosmicBackground {
@@ -77,7 +80,7 @@ fun SystemArtScreen(systems: List<SystemTile>, onPickImage: ((ByteArray) -> Unit
                     }
                     if (installed != null) EclipseButton("Use ECLIPSE art", { art.clearAll(); status = "Back to ECLIPSE's own art." })
                     Spacer(Modifier.size(10.dp))
-                    EclipseButton("Done", onBack, primary = true)
+                    EclipseButton("Done", onBack, Modifier.focusRequester(doneFocus), primary = true)
                 }
                 status?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = c.accent, modifier = Modifier.padding(top = 8.dp)) }
             }
