@@ -159,12 +159,14 @@ class MainActivity : ComponentActivity() {
     private var wasStopped = false
 
     override fun onStop() {
+        stopPadWatch()
         super.onStop()
         wasStopped = true
     }
 
     override fun onStart() {
         super.onStart()
+        startPadWatch()
         val s = vm.settings.value
         if (wasStopped && !com.eclipse.launcher.core.launch.OutsideLaunch.pending && s != null && s.bootAnimation && s.bootEvery && !s.fastBoot && !s.reducedMotion) bootAgain = true
         com.eclipse.launcher.core.launch.OutsideLaunch.pending = false
@@ -214,6 +216,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if ((event.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R2) && !synthTrigger) {
+            // This pad sends real trigger buttons: from now on ignore its trigger axes, and drop the button if the axis already pressed it
+            triggerKeysSeen = true
+            if (android.os.SystemClock.uptimeMillis() - lastSynth < 400) return true
+        }
         // Two screens and Home on top: the controller drives the bottom screen, whichever window got the button.
         if (app.dual.hubShowing.value && app.dual.mainOnHome) {
             app.dual.hub.confirmIsB = InputMap.swapConfirmBack
@@ -269,6 +276,58 @@ class MainActivity : ComponentActivity() {
         super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
     }
 
+    // ---- Analog triggers: many pads (Xbox-style, some handhelds) report L2/R2 only as axes, never as buttons.
+    // A pull past 60% counts as a press; pads that send real L2/R2 buttons as well are left to those.
+    private var triggerKeysSeen = false
+    private var synthTrigger = false
+    private var lastSynth = 0L
+    private var l2Down = false
+    private var r2Down = false
+    private fun triggers(ev: android.view.MotionEvent) {
+        if (triggerKeysSeen) return
+        val l = maxOf(ev.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(android.view.MotionEvent.AXIS_BRAKE))
+        val r = maxOf(ev.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(android.view.MotionEvent.AXIS_GAS))
+        val now = android.os.SystemClock.uptimeMillis()
+        fun edge(down: Boolean, v: Float, code: Int): Boolean {
+            val next = if (down) v > 0.3f else v > 0.6f   // a little hysteresis so a trembling finger doesn't double-press
+            if (next != down) {
+                synthTrigger = true
+                dispatchKeyEvent(KeyEvent(now, now, if (next) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0))
+                synthTrigger = false
+                lastSynth = now
+            }
+            return next
+        }
+        l2Down = edge(l2Down, l, KeyEvent.KEYCODE_BUTTON_L2)
+        r2Down = edge(r2Down, r, KeyEvent.KEYCODE_BUTTON_R2)
+    }
+
+    // ---- Controllers coming and going: a short notice, so it's clear the pad was seen ----
+    private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(id: Int) { notice(id, "connected") }
+        override fun onInputDeviceRemoved(id: Int) { padNames.remove(id)?.let { android.widget.Toast.makeText(this@MainActivity, "$it disconnected", android.widget.Toast.LENGTH_SHORT).show() } }
+        override fun onInputDeviceChanged(id: Int) {}
+    }
+    private val padNames = mutableMapOf<Int, String>()
+    private fun notice(id: Int, what: String) {
+        val d = android.view.InputDevice.getDevice(id) ?: return
+        val pad = d.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD
+        if (!pad || d.isVirtual) return
+        padNames[id] = d.name
+        android.widget.Toast.makeText(this, "${d.name} $what", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    private fun startPadWatch() {
+        val im = getSystemService(android.hardware.input.InputManager::class.java)
+        // Remember pads already plugged in (no notice for them), then listen for changes
+        im?.inputDeviceIds?.forEach { id -> android.view.InputDevice.getDevice(id)?.takeIf { !it.isVirtual && it.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD }?.let { padNames[id] = it.name } }
+        im?.registerInputDeviceListener(padListener, handler)
+    }
+    private fun stopPadWatch() {
+        getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padListener)
+        handler.removeCallbacks(stickRepeat); stickDir = 0
+        l2Down = false; r2Down = false
+    }
+
     // ---- Sticks: the left stick moves like the D-pad and speeds up while held; the right stick scrolls fast ----
     private var stickDir = 0
     private var stickSteps = 0
@@ -286,8 +345,10 @@ class MainActivity : ComponentActivity() {
         val joystick = ev.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && ev.action == android.view.MotionEvent.ACTION_MOVE
         if (!joystick) return super.dispatchGenericMotionEvent(ev)
         if (ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0f || ev.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0f) {
+            triggers(ev)
             return super.dispatchGenericMotionEvent(ev)   // a D-pad that reports as a hat: let Android handle it
         }
+        triggers(ev)
         val lx = ev.getAxisValue(android.view.MotionEvent.AXIS_X); val ly = ev.getAxisValue(android.view.MotionEvent.AXIS_Y)
         val (rxAxis, ryAxis) = com.eclipse.launcher.core.input.RightStick.axes(ev)
         com.eclipse.launcher.core.input.RightStick.update(rxAxis, ryAxis)

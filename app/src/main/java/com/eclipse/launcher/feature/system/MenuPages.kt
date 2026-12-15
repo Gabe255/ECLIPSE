@@ -55,6 +55,7 @@ internal fun menuButtons(p: SkinProps): List<MenuButton> {
         MenuButton("Show: ${p.filterLabels.getOrElse(p.filter) { "" }}", "filter") { p.onFilter((p.filter + 1) % p.filterLabels.size.coerceAtLeast(1)) },
         MenuButton("Sort: ${p.sortLabel}", "sort") { p.onSort() },
         if (fav >= 0) MenuButton("Favorites", "star") { p.onFilter(if (p.filter == fav) 0 else fav) } else null,
+        if (p.games.size > 1) MenuButton("Random game", "dice") { jumpCursor(p.system.id, p.games.indices.random()) } else null,
         MenuButton("Exit", "power") { p.onBack() },
     )
 }
@@ -73,6 +74,10 @@ internal fun DrawScope.menuGlyph(kind: String, c: Color) {
             val path = Path(); for (k in 0 until 10) { val r = if (k % 2 == 0) w * 0.4f else w * 0.17f; val a = -Math.PI / 2 + k * Math.PI / 5
                 val pt = ctr + Offset((kotlin.math.cos(a) * r).toFloat(), (kotlin.math.sin(a) * r).toFloat()); if (k == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y) }
             path.close(); drawPath(path, c)
+        }
+        "dice" -> {
+            drawRoundRect(c, Offset(w * 0.18f, w * 0.18f), Size(w * 0.64f, w * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.12f), style = Stroke(sw))
+            for ((x, y) in listOf(0.36f to 0.36f, 0.5f to 0.5f, 0.64f to 0.64f)) drawCircle(c, w * 0.06f, Offset(w * x, w * y))
         }
         else -> {
             drawArc(c, -60f, 300f, false, Offset(w * 0.2f, w * 0.2f), Size(w * 0.6f, w * 0.6f), style = Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
@@ -170,7 +175,7 @@ internal fun SwitchPage(p: SkinProps) {
         }
         // Round buttons: filter, sort, favorites, exit
         Row(Modifier.align(Alignment.TopCenter).offset(y = h * 0.7f), horizontalArrangement = Arrangement.spacedBy(h * 0.04f)) {
-            val colors = listOf(Color(0xFFE60012), Color(0xFFF26B1D), Color(0xFF1E88E5), Color(0xFF6E6E6E))
+            val colors = buttons.map { when (it.kind) { "filter" -> Color(0xFFE60012); "sort" -> Color(0xFFF26B1D); "star" -> Color(0xFF1E88E5); "dice" -> Color(0xFF8E44D9); else -> Color(0xFF6E6E6E) } }
             buttons.forEachIndexed { i, b ->
                 val sel = btn == i
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

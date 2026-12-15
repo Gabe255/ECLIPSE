@@ -95,6 +95,9 @@ val LocalConsolePart = androidx.compose.runtime.compositionLocalOf { ConsolePart
 /** One cursor per system, so the top and bottom screens (two windows) share the same selection. */
 private val cursors = mutableMapOf<String, MenuCursor>()
 
+/** Moves a system page's selection, e.g. to a random game. */
+internal fun jumpCursor(systemId: String, index: Int) { cursors[systemId]?.let { if (index in 0 until it.count) it.index = index } }
+
 /** Selection shared by the paged console menus: D-pad moves, A plays, a tap selects and a second tap plays. */
 @Composable
 internal fun rememberMenuCursor(p: SkinProps): MenuCursor {
