@@ -339,6 +339,13 @@ internal fun Ps5Page(p: SkinProps) {
         Column(Modifier.align(Alignment.BottomStart).padding(start = w * 0.045f, bottom = h * 0.16f)) {
             if (g?.logoPath != null) GameImage(g, p, Modifier.height(h * 0.18f).width(w * 0.35f), prefer = "logo", fit = true)
             else Text(g?.title ?: "", color = Color.White, fontSize = hs(h, 0.07f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = w * 0.6f))
+            // Real details only: year, genre, developer, last played (whatever ECLIPSE knows)
+            val meta = listOfNotNull(
+                g?.releaseYear?.toString(), g?.genre, g?.developer,
+                g?.lastPlayedAt?.let { "Last played " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) },
+            ).joinToString("  ·  ")
+            if (meta.isNotEmpty()) Text(meta, color = Color(0xFFC3C8D1), fontSize = hs(h, 0.028f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = h * 0.02f).widthIn(max = w * 0.7f))
             Spacer(Modifier.height(h * 0.035f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.height(h * 0.10f).width(w * 0.23f).clip(RoundedCornerShape(50)).background(Color.White).clickable { g?.let(p.onPlay) }, contentAlignment = Alignment.Center) {
