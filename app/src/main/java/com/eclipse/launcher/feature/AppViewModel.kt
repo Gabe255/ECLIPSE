@@ -148,6 +148,18 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         app.art.retryAll()
     }
 
+    /** Brings in covers, screenshots, logos and game info that ES-DE already downloaded. Only fills art a game doesn't have. */
+    fun importEsde(uri: Uri) = viewModelScope.launch {
+        runCatching { app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        message.value = "Reading ES-DE folder…"
+        runCatching { app.esde.run(uri) { message.value = it } }
+            .onSuccess { r ->
+                message.value = if (r.matchedGames == 0) "Found ES-DE, but none of its art matched your games. Scan your games in ECLIPSE first."
+                else "ES-DE: ${r.art} pictures and info for ${r.info} games added (${r.matchedGames} games, ${r.systems} systems)."
+            }
+            .onFailure { message.value = it.message ?: "Couldn't read that folder." }
+    }
+
     fun clearDataFolder() = viewModelScope.launch { app.settings.update { it.copy(dataFolder = null) } }
 
     /** Backup straight into the data folder, no file picker needed. */

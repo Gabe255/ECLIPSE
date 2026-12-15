@@ -542,6 +542,7 @@ class ArtDataUi(
     val screenScraperStatus: String? = null,
     val onScreenScraperDev: (String?, String?) -> Unit = { _, _ -> },
     val onScreenScraperTest: () -> Unit = {},
+    val onImportEsde: () -> Unit = {},
 )
 
 private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtDataUi, settings: EclipseSettings, onChange: ((EclipseSettings) -> EclipseSettings) -> Unit = {}) {
@@ -552,6 +553,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.artSection(a: ArtData
             style = MaterialTheme.typography.bodyMedium, color = Eclipse.colors.textFaint)
         Spacer(Modifier.height(8.dp))
         EclipseButton("Scrape all games", a.onGetArt, primary = true)
+    }
+    item {
+        Eyebrow("Import from ES-DE")
+        Text("Already scraped in ES-DE? Pick your ES-DE folder (or its downloaded_media folder) and ECLIPSE uses its covers, screenshots, logos and game info. Art you already chose is kept.",
+            style = MaterialTheme.typography.bodyLarge, color = Eclipse.colors.textDim)
+        Spacer(Modifier.height(8.dp))
+        EclipseButton("Import ES-DE art", a.onImportEsde)
     }
     item { Toggle("Find art automatically", "Look for art on its own after every scan. Off: new games have no art until you scrape or pick it.", settings.autoScrape) { v -> onChange { it.copy(autoScrape = v) } } }
     item {

@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         if (uri != null) vm.addSource(uri)
     }
 
+    private val pickEsde = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importEsde(uri) }
     private val pickDataFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.setDataFolder(uri) }
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.backup(uri) }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.restore(uri) }
@@ -140,7 +141,7 @@ class MainActivity : ComponentActivity() {
                     com.eclipse.launcher.core.design.LocalShowHints provides s.showHints,
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.eclipse.launcher.core.design.GlideIntoView) {
                     EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
-                        folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },
+                        folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) }, esde = { pickEsde.launch(null) },
                         backup = { saveBackup.launch("eclipse-backup.json") }, restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         image = { cb -> onImage = cb; openImage.launch(arrayOf("image/*")) }))
                     if (replay) com.eclipse.launcher.feature.boot.BootScreen { bootAgain = false }
@@ -359,7 +360,7 @@ private fun enc(s: String) = android.util.Base64.encodeToString(s.toByteArray(),
 private fun dec(s: String) = runCatching { String(android.util.Base64.decode(s, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)) }.getOrDefault(s)
 
 /** System file pickers, owned by the activity. */
-class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val backup: () -> Unit, val restore: () -> Unit, val image: ((ByteArray) -> Unit) -> Unit = {})
+class Pickers(val folder: () -> Unit, val dataFolder: () -> Unit, val esde: () -> Unit = {}, val backup: () -> Unit, val restore: () -> Unit, val image: ((ByteArray) -> Unit) -> Unit = {})
 
 private fun folderLabel(uri: String?): String? = uri?.let {
     runCatching { android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(it)).replace("primary:", "Internal storage/").replace(":", "/") }.getOrDefault(it)
@@ -582,7 +583,7 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
                     else -> ""
                 },
                 coverCount = covers, hasSteamGridKey = key, dataFolderLabel = folderLabel(s?.dataFolder), hidden = hidden,
-                onGetArt = vm::fetchArt, onSteamGridKey = vm::setSteamGridKey, onChooseDataFolder = pickers.dataFolder,
+                onGetArt = vm::fetchArt, onSteamGridKey = vm::setSteamGridKey, onChooseDataFolder = pickers.dataFolder, onImportEsde = pickers.esde,
                 onClearDataFolder = vm::clearDataFolder, onBackupToFolder = vm::backupToDataFolder, onBackupToFile = pickers.backup,
                 onRestore = pickers.restore, onUnhide = { vm.setHidden(it, false) }, onRunSetup = { nav.navigate("setup") },
                 screenScraperReady = vm.screenScraperReady.collectAsState().value,

@@ -32,3 +32,13 @@ class CoverArtTest {
         assertNull(playTimeText(30)); assertEquals("45 min", playTimeText(45 * 60)); assertEquals("2 h 5 min", playTimeText(125 * 60))
     }
 }
+
+class EsdeFolderTest {
+    @org.junit.Test fun mapsEsdeFolders() {
+        org.junit.Assert.assertEquals("3ds", com.eclipse.launcher.core.art.EsdeImport.systemFor("n3ds"))
+        org.junit.Assert.assertEquals("genesis", com.eclipse.launcher.core.art.EsdeImport.systemFor("megadrive"))
+        org.junit.Assert.assertEquals("gc", com.eclipse.launcher.core.art.EsdeImport.systemFor("GC"))
+        org.junit.Assert.assertEquals("arcade", com.eclipse.launcher.core.art.EsdeImport.systemFor("mame"))
+        org.junit.Assert.assertNull(com.eclipse.launcher.core.art.EsdeImport.systemFor("covers"))
+    }
+}

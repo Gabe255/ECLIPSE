@@ -25,6 +25,7 @@ class EclipseApp : Application(), coil.ImageLoaderFactory {
     val launcher by lazy { GameLauncher(this, emulators) }
     val systemArt by lazy { com.eclipse.launcher.core.art.SystemArt(this) }
     val secrets by lazy { com.eclipse.launcher.core.settings.Secrets(this) }
+    val esde by lazy { com.eclipse.launcher.core.art.EsdeImport(this, db, art) }
     val art by lazy { com.eclipse.launcher.core.art.CoverArt(this, db, secrets, { dataFolder() }, { settings.settings.first().let { s -> s.artSources.filter { it !in s.artSourcesOff } } }) }
 
     /** The user's data folder, if they chose one and Android still lets ECLIPSE use it. */

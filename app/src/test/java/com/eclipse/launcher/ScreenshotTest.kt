@@ -79,6 +79,14 @@ class ScreenshotTest {
             .map { (n, k) -> com.eclipse.launcher.core.apps.MediaApp(com.eclipse.launcher.core.apps.AppEntry("test.$n", n), k) }
         shot("entertainment") { com.eclipse.launcher.feature.entertainment.EntertainmentScreen(m, {}, {}) }
     }
+    @Test fun artPicker() {
+        val g = game("Super Metroid", "snes")
+        val picks = (1..9).map { com.eclipse.launcher.core.art.CoverArt.Choice("file:///none/$it.png", "file:///none/$it.png", if (it % 2 == 0) "SteamGridDB" else "libretro") }
+        shot("art_picker") { com.eclipse.launcher.feature.game.ArtPicker(g, true, {}, { Result.success(picks) }, { _, _ -> Result.success(Unit) }, { _, _ -> Result.success(Unit) }, {}) }
+    }
+    @Test fun artPickerEmpty() {
+        shot("art_picker_empty", ThemeMode.LIGHT) { com.eclipse.launcher.feature.game.ArtPicker(game("Chrono Trigger", "snes"), false, {}, { Result.success(emptyList()) }, { _, _ -> Result.success(Unit) }, { _, _ -> Result.success(Unit) }, {}) }
+    }
     @Test fun homeEmpty() { val s = EclipseSettings(); shot("home_empty") { Dashboards.byId("eclipse").Render(state(s, empty = true), noop) } }
     @Test fun systemScreen() {
         val games = listOf("Crash Bandicoot", "Final Fantasy VII", "Metal Gear Solid", "Spyro the Dragon", "Tekken 3", "Vagrant Story").map { game(it, "psx") }
