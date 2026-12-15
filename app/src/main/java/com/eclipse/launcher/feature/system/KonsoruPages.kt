@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.system
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.animateFloat
@@ -119,7 +120,7 @@ internal fun Modifier.menuKeys(p: SkinProps, cur: MenuCursor, confirm: (() -> Bo
     if (LocalConsolePart.current == ConsolePart.BOTTOM) return this
     val fr = remember { FocusRequester() }
     val sounds = LocalUiSounds.current
-    LaunchedEffect(p.active) { if (p.active) { delay(60); runCatching { fr.requestFocus() } } }
+    LaunchedEffect(p.active) { if (p.active) { fr.grab() } }
     LaunchedEffect(cur.index, p.games) { p.games.getOrNull(cur.index)?.let(p.onFocus) }
     return this.focusRequester(fr).focusable().onPreviewKeyEvent { e ->
         when (e.key) {

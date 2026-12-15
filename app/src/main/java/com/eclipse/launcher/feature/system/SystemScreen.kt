@@ -269,7 +269,7 @@ private fun Info(game: GameEntity, system: GameSystem, onPlay: (GameEntity) -> U
 private fun CoverRow(games: List<GameEntity>, system: GameSystem, filter: Any, focusedUri: String?, onFocus: (GameEntity) -> Unit, onPlay: (GameEntity) -> Unit) {
     val first = remember(filter) { FocusRequester() }
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)
-    LaunchedEffect(filter, games.isNotEmpty()) { runCatching { first.requestFocus() } }
+    LaunchedEffect(filter, games.isNotEmpty()) { first.grab() }
     LazyRow(
         contentPadding = PaddingValues(start = 34.dp, end = 40.dp, top = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -294,7 +294,7 @@ private fun GameGrid(games: List<GameEntity>, system: GameSystem, filter: Any, f
     val c = Eclipse.colors
     val first = remember(filter) { FocusRequester() }
     val start = games.indexOfFirst { it.uri == focusedUri }.coerceAtLeast(0)
-    LaunchedEffect(filter, games.isNotEmpty()) { runCatching { first.requestFocus() } }
+    LaunchedEffect(filter, games.isNotEmpty()) { first.grab() }
     LazyVerticalGrid(
         GridCells.Adaptive(tileDp.dp), modifier.fillMaxWidth().keepFocus(),
         contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 20.dp, bottom = 12.dp),

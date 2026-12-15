@@ -1,5 +1,7 @@
 package com.eclipse.launcher.feature.home
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -77,7 +79,7 @@ fun StatusPanel(open: Boolean, state: DashboardState?, onClose: () -> Unit) {
     BackHandler(enabled = open, onBack = onClose)
     Box(Modifier.fillMaxSize()) {
         if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
+            .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) })
         AnimatedVisibility(open, Modifier.align(Alignment.CenterEnd), enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
             val c = Eclipse.colors
             var now by remember { mutableStateOf(Date()) }

@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.pods
 
+import com.eclipse.launcher.core.design.grab
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,7 @@ fun LogPod(games: List<GameEntity>, onOpenGame: (GameEntity) -> Unit, onBack: ()
     val recent = remember(played) { played.filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }.take(10) }
     val bySystem = remember(played) { played.groupBy { it.systemId }.mapValues { e -> e.value.sumOf { it.playSeconds } }.entries.sortedByDescending { it.value }.take(6) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(top.isNotEmpty()) { if (top.isNotEmpty()) runCatching { first.requestFocus() } }
+    LaunchedEffect(top.isNotEmpty()) { if (top.isNotEmpty()) first.grab() }
     Column(Modifier.fillMaxSize().background(c.space)) {
         Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 24.dp), verticalAlignment = Alignment.Bottom) {
             Column {

@@ -316,7 +316,9 @@ fun Modifier.press(interaction: MutableInteractionSource, onClick: () -> Unit): 
 /** Gives focus once the target is on screen: lazy rows and grids place their items a frame or two after composition. */
 suspend fun FocusRequester.grab() {
     repeat(30) {
-        if (runCatching { requestFocus() }.isSuccess) return
+        // requestFocus throws before the target exists and, in newer Compose, returns false while it can't take focus yet
+        val ok: Any? = runCatching { requestFocus() as Any? }.getOrNull()
+        if (ok != null && ok != false) return
         androidx.compose.runtime.withFrameNanos { }
     }
 }

@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Search
@@ -65,7 +66,7 @@ object BlocksDashboard : DashboardPreset {
     override fun Render(state: DashboardState, actions: DashboardActions) {
         var bg by remember { mutableStateOf<GameEntity?>(state.systems.firstOrNull()?.face) }
         val first = remember { FocusRequester() }
-        LaunchedEffect(state.systems.isNotEmpty()) { runCatching { first.requestFocus() } }
+        LaunchedEffect(state.systems.isNotEmpty()) { first.grab() }
         val total = state.systems.sumOf { it.gameCount }
         Box(Modifier.fillMaxSize().background(Color(0xFF0E1012))) {
             GameBackdrop(bg, Modifier.fillMaxSize(), Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.45f to Color.Black.copy(alpha = 0.35f), 1f to Color(0xF20E1012)))

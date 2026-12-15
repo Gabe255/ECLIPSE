@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.settings
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +67,7 @@ fun SystemArtScreen(systems: List<SystemTile>, onPickImage: ((ByteArray) -> Unit
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { packs = art.packs() }
     val doneFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { doneFocus.requestFocus() } }
+    LaunchedEffect(Unit) { doneFocus.grab() }
     val installed = remember(version) { art.installedPack() }
 
     CosmicBackground {

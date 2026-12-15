@@ -62,11 +62,11 @@ fun DualShowcase(focus: Focus?, onTap: () -> Unit = {}) {
     val drift = rememberInfiniteTransition(label = "drift")
     val zoom by drift.animateFloat(1f, 1.06f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "z")
     val inMs = Eclipse.motion.ms(420); val outMs = Eclipse.motion.ms(300); val infoIn = Eclipse.motion.ms(300); val infoOut = Eclipse.motion.ms(150)
-    val key = when (focus) { is Focus.Game -> "g" + focus.game.uri; is Focus.System -> "s" + focus.tile.system.id + focus.tile.artVersion; is Focus.Dock -> "d"; null -> "" }
+    fun keyOf(f: Focus?) = when (f) { is Focus.Game -> "g" + f.game.uri; is Focus.System -> "s" + f.tile.system.id + f.tile.artVersion; is Focus.Dock -> "d"; null -> "" }
     // Tapping the top screen does what A does on the bottom screen (open the system, play the game)
     Box(Modifier.fillMaxSize().background(Color(0xFF05050A))
         .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onTap)) {
-        AnimatedContent(key, transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) }, label = "show") { _ ->
+        AnimatedContent(focus, contentKey = { keyOf(it) }, transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) }, label = "show") { focus ->
             Box(Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }) {
                 when (focus) {
                     is Focus.Game -> {
@@ -101,7 +101,7 @@ fun DualShowcase(focus: Focus?, onTap: () -> Unit = {}) {
         }
 
         // Title block, bottom left
-        AnimatedContent(key, Modifier.align(Alignment.BottomStart), transitionSpec = { fadeIn(tween(infoIn)) togetherWith fadeOut(tween(infoOut)) }, label = "info") { _ ->
+        AnimatedContent(focus, Modifier.align(Alignment.BottomStart), contentKey = { keyOf(it) }, transitionSpec = { fadeIn(tween(infoIn)) togetherWith fadeOut(tween(infoOut)) }, label = "info") { focus ->
             Row(Modifier.padding(start = 44.dp, end = 44.dp, bottom = 34.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f).widthIn(max = 760.dp)) {
                     when (focus) {

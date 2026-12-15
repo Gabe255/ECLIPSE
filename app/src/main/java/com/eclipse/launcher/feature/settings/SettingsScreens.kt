@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.settings
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.press
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
@@ -110,7 +111,7 @@ fun SettingsScreen(
     androidx.activity.compose.BackHandler { if (section != null) sectionName = null else onBack() }
     // When a category opens, its first row takes the controller's focus; going back lands on the category you came from.
     val firstRow = remember(section) { FirstRow() }
-    LaunchedEffect(section) { if (section != null) { kotlinx.coroutines.delay(80); runCatching { firstRow.focus.requestFocus() } } }
+    LaunchedEffect(section) { if (section != null) { firstRow.focus.grab() } }
     val c = Eclipse.colors
     CosmicBackground {
         if (section == null) {
@@ -362,7 +363,7 @@ private fun SettingsHome(onPick: (Section) -> Unit, onBack: () -> Unit, initial:
     val c = Eclipse.colors
     val first = remember { androidx.compose.ui.focus.FocusRequester() }
     val start = initial?.ordinal ?: 0
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.grab() }
     Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, color = c.text)

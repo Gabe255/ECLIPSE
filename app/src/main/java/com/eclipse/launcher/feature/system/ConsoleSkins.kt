@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.system
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -215,7 +216,7 @@ private fun Modifier.item(p: SkinProps, i: Int, first: FocusRequester, onFocused
 
 @Composable
 private fun GrabFocus(p: SkinProps, first: FocusRequester) {
-    LaunchedEffect(p.active, p.games.isNotEmpty()) { if (p.active && p.games.isNotEmpty()) { delay(60); runCatching { first.requestFocus() } } }
+    LaunchedEffect(p.active, p.games.isNotEmpty()) { if (p.active && p.games.isNotEmpty()) { first.grab() } }
 }
 
 @Composable

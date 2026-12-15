@@ -156,7 +156,7 @@ fun EntertainmentScreen(media: List<MediaApp>, onOpen: (String) -> Unit, onBack:
 
 @Composable
 private fun Featured(app: MediaApp?, onOpen: (String) -> Unit, modifier: Modifier) {
-    AnimatedContent(app?.app?.packageName, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "feat", modifier = modifier) { _ ->
+    AnimatedContent(app, contentKey = { it?.app?.packageName }, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "feat", modifier = modifier) { app ->
         if (app == null) return@AnimatedContent
         val art = rememberArt(app.app.packageName)
         val col = art?.color ?: Color(0xFF2A2F3A)

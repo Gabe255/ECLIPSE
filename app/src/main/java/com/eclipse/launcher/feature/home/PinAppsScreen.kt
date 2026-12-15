@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.home
 
+import com.eclipse.launcher.core.design.grab
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +48,7 @@ fun PinAppsScreen(apps: List<AppEntry>, pinned: List<String>, onToggle: (String)
                 style = MaterialTheme.typography.bodyMedium, color = c.textDim)
         }
         val first = remember { FocusRequester() }
-        LaunchedEffect(apps.isNotEmpty()) { if (apps.isNotEmpty()) runCatching { first.requestFocus() } }
+        LaunchedEffect(apps.isNotEmpty()) { if (apps.isNotEmpty()) first.grab() }
         LazyVerticalGrid(GridCells.Adaptive(118.dp), Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 34.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

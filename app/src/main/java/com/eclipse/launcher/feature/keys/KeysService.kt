@@ -47,8 +47,9 @@ class KeysService : AccessibilityService() {
         display = target
         val ctx: Context = createDisplayContext(target)
         val m = ctx.getSystemService(WindowManager::class.java)
-        val b = m.currentWindowMetrics.bounds
-        w = b.width().toFloat(); h = b.height().toFloat(); x = w / 2; y = h / 2
+        if (android.os.Build.VERSION.SDK_INT >= 30) { val b = m.currentWindowMetrics.bounds; w = b.width().toFloat(); h = b.height().toFloat() }
+        else { val pt = android.graphics.Point(); @Suppress("DEPRECATION") target.getRealSize(pt); w = pt.x.toFloat(); h = pt.y.toFloat() }
+        x = w / 2; y = h / 2
         val v = CursorView(ctx)
         val lp = WindowManager.LayoutParams(
             CURSOR, CURSOR, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

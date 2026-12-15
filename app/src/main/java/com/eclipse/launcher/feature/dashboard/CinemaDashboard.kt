@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Search
@@ -148,7 +149,7 @@ object CinemaDashboard : DashboardPreset {
     private fun TileRow(items: List<HomeItem>, focusedKey: String?, onFocus: (HomeItem) -> Unit, actions: DashboardActions, tab: Int) {
         val first = remember(tab) { FocusRequester() }
         val start = items.indexOfFirst { it.key == focusedKey }.coerceAtLeast(0)
-        LaunchedEffect(tab, items.isNotEmpty()) { runCatching { first.requestFocus() } }
+        LaunchedEffect(tab, items.isNotEmpty()) { first.grab() }
         LazyRow(contentPadding = PaddingValues(start = 26.dp, end = 40.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.Top, state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)), modifier = Modifier.keepFocus()) {
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->

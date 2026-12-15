@@ -1,5 +1,7 @@
 package com.eclipse.launcher.feature.start
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.press
 import androidx.activity.compose.BackHandler
@@ -59,10 +61,10 @@ fun StartMenu(settings: EclipseSettings, a: StartMenuActions, onClose: () -> Uni
     val c = Eclipse.colors
     var presetsOpen by remember { mutableStateOf(false) }
     BackHandler { if (presetsOpen) presetsOpen = false else onClose() }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose)) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }) {
         Column(Modifier.fillMaxHeight().width(340.dp).padding(16.dp).clip(RoundedCornerShape(22.dp))
             .background(c.space.copy(alpha = 0.92f)).border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
-            .clickable(remember { MutableInteractionSource() }, null) {}.padding(16.dp)) {
+            .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp)) {
             Text(if (presetsOpen) "Presets" else "Start", style = MaterialTheme.typography.headlineSmall, color = c.text)
             Text(if (presetsOpen) "A: switch to it  ·  Y: delete" else "B or START closes", style = MaterialTheme.typography.labelMedium, color = c.textFaint,
                 modifier = Modifier.padding(bottom = 12.dp))

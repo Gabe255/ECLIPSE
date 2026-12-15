@@ -250,7 +250,7 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
     val g = state.featured
     val total = state.systems.sumOf { it.gameCount }
     val motion = Eclipse.motion
-    AnimatedContent(tile?.system?.id ?: g?.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { _ ->
+    AnimatedContent(tile to g, contentKey = { it.first?.system?.id ?: it.second?.uri }, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(120))) }, label = "hero", modifier = modifier) { (tile, g) ->
         Row(verticalAlignment = Alignment.Bottom) {
         Column(Modifier.widthIn(max = 620.dp)) {
             val eyebrow: String; val title: String; val meta: String
@@ -294,8 +294,8 @@ private fun Hero(state: DashboardState, actions: DashboardActions, modifier: Mod
 @Composable
 private fun HeroBackdrop(game: com.eclipse.launcher.core.data.GameEntity, space: Color) {
     val motion = Eclipse.motion
-    AnimatedContent(game.uri, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(300))) }, label = "backdrop",
-        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { _ ->
+    AnimatedContent(game, contentKey = { it.uri }, transitionSpec = { fadeIn(tween(motion.ms(220))) togetherWith fadeOut(tween(motion.ms(300))) }, label = "backdrop",
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { game ->
         Box(Modifier.fillMaxSize()) {
             val hero = game.heroPath
             if (hero != null) coil.compose.AsyncImage(java.io.File(hero), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())

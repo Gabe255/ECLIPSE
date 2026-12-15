@@ -378,7 +378,7 @@ private fun Companion(tile: com.eclipse.launcher.feature.dashboard.SystemTile?, 
         if (bg != null) coil.compose.AsyncImage(java.io.File(bg), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), alpha = 0.40f)
         else if (tile != null) SystemArtImage(tile, Modifier.fillMaxSize(), showName = false)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to c.space.copy(alpha = 0.94f), 1f to c.space.copy(alpha = 0.40f))))
-        AnimatedContent(g?.uri, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "comp") { _ ->
+        AnimatedContent(g, contentKey = { it?.uri }, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "comp") { g ->
             Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (g != null) GameCover(g, SystemCatalog.byId(g.systemId), Modifier.width(132.dp).aspectRatio(0.72f).clip(RoundedCornerShape(12.dp)), titleSize = 14.sp)
                 Column(Modifier.padding(start = 20.dp).weight(1f)) {

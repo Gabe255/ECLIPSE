@@ -471,7 +471,8 @@ private fun EclipseNav(vm: AppViewModel, boot: Boolean, actions: MutableSharedFl
     val needsSetup = remember { vm.settings.value?.setupDone == false && vm.dashboard.value?.hasSources != true }
     val home = if (needsSetup) "setup" else "home"
     // Smooth screen changes: the new screen fades in and settles from slightly larger; going back reverses it.
-    val reduced = vm.settings.value?.reducedMotion == true
+    val reducedSetting by vm.settings.collectAsState()
+    val reduced = reducedSetting?.reducedMotion == true
     val ms = if (reduced) 0 else 170
     NavHost(nav, startDestination = if (boot) "boot" else home,
         enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms), initialScale = 1.03f) },

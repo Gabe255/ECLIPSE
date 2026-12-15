@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.game
 
+import com.eclipse.launcher.core.design.grab
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -86,7 +87,7 @@ fun GameDetailScreen(
     val c = Eclipse.colors
     // Play has the controller's focus as soon as the page opens
     val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(game.uri) { kotlinx.coroutines.delay(60); runCatching { playFocus.requestFocus() } }
+    LaunchedEffect(game.uri) { playFocus.grab() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val ui = LocalUiActions.current
     LaunchedEffect(ui) {

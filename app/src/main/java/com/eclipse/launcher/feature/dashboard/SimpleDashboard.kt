@@ -1,5 +1,6 @@
 package com.eclipse.launcher.feature.dashboard
 
+import com.eclipse.launcher.core.design.grab
 import com.eclipse.launcher.core.design.keepFocus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,7 @@ object SimpleDashboard : DashboardPreset {
             var focusedKey by rememberSaveable { mutableStateOf(items.firstOrNull()?.key) }
             val focused = items.firstOrNull { it.key == focusedKey }
             val first = remember { FocusRequester() }
-            LaunchedEffect(items.isNotEmpty()) { runCatching { first.requestFocus() } }
+            LaunchedEffect(items.isNotEmpty()) { first.grab() }
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
             val screenH = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
