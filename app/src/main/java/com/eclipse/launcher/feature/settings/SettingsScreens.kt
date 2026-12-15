@@ -271,6 +271,7 @@ fun SettingsScreen(
                         }
                     }
                     Section.CONTROLS -> {
+                        item { Toggle("Button prompts", "The A Open · B Back hints along the bottom of screens.", settings.showHints) { v -> onChange { it.copy(showHints = v) } } }
                         item { Toggle("Swap A and B", "Nintendo-style: the right button opens, the bottom button goes back.", settings.swapAB) { v -> onChange { it.copy(swapAB = v) } } }
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

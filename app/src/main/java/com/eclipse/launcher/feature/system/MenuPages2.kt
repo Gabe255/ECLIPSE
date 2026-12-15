@@ -130,7 +130,7 @@ internal fun VitaPage(p: SkinProps) {
             Key.DirectionDown -> if (r < rowsOf.size - 1) page * per + rowStart(r + 1) + c.coerceAtMost(rowsOf[r + 1] - 1) else if (page < pages - 1) (page + 1) * per + c.coerceAtMost(rowsOf[0] - 1) else null
             Key.DirectionUp -> if (r > 0) page * per + rowStart(r - 1) + c.coerceAtMost(rowsOf[r - 1] - 1) else if (page > 0) (page - 1) * per + rowStart(rowsOf.size - 1) + c.coerceAtMost(rowsOf.last() - 1) else null
             else -> null
-        }?.coerceIn(0, p.games.size - 1)
+        }?.coerceAtMost(p.games.size - 1)?.coerceAtLeast(0)
     }) {
         val w = maxWidth; val h = maxHeight
         // Soft light shapes in the wallpaper

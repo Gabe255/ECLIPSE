@@ -30,6 +30,8 @@ data class EclipseSettings(
     /** Apps pinned to Home's dock, in order. */
     val dockApps: List<String> = emptyList(),
     val showDock: Boolean = true,
+    /** The row of button prompts (A Open, B Back...) along the bottom of screens. */
+    val showHints: Boolean = true,
     /** Home grid rows, 1 to 5 (L3 cycles). 1 = one-row layout in [oneRowStyle]. */
     val homeRows: Int = 2,
     /** One-row layout: standard, carousel, coverflow or docket. */
@@ -111,6 +113,7 @@ class SettingsStore(private val context: Context) {
         private val APP_ADD = stringPreferencesKey("android_added")
         private val DOCK_APPS = stringPreferencesKey("dock_apps")
         private val SHOW_DOCK = booleanPreferencesKey("show_dock")
+        private val SHOW_HINTS = booleanPreferencesKey("show_hints")
         private val DUAL = booleanPreferencesKey("dual_screen")
         private val WIDGETS_KEY = stringPreferencesKey("widgets")
         private val BOOT_EVERY = booleanPreferencesKey("boot_every")
@@ -150,6 +153,7 @@ class SettingsStore(private val context: Context) {
         androidAdded = p[APP_ADD]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         dockApps = p[DOCK_APPS]?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
         showDock = p[SHOW_DOCK] ?: true,
+        showHints = p[SHOW_HINTS] ?: true,
         homeRows = (p[ROWS] ?: 2).coerceIn(1, 5),
         oneRowStyle = p[ONE_ROW] ?: "standard",
         tileShape = p[TILE_SHAPE] ?: "square",
@@ -205,6 +209,7 @@ class SettingsStore(private val context: Context) {
             p[APP_ADD] = next.androidAdded.joinToString(",")
             p[DOCK_APPS] = next.dockApps.joinToString(",")
             p[SHOW_DOCK] = next.showDock
+            p[SHOW_HINTS] = next.showHints
             p[ROWS] = next.homeRows.coerceIn(1, 5)
             p[ONE_ROW] = next.oneRowStyle
             p[TILE_SHAPE] = next.tileShape
@@ -237,7 +242,7 @@ class SettingsStore(private val context: Context) {
     suspend fun restore(values: Map<String, Any?>) {
         val known = listOf(THEME, ACCENT, EMUS, DASH, ORDER, HIDDEN, LAYOUT, DOCK_APPS, ONE_ROW, TILE_SHAPE, SOUND_PACK, SOUND_OFF, PRESETS, WIDGETS_KEY, WALL).associateBy { it.name }
         val ints = listOf(ROWS, SOUND_VOL).associateBy { it.name }
-        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE, GUIDE, CONSOLE_PAGES, TILE_NAMES, GLASS, WALL_MOTION).associateBy { it.name }
+        val bools = listOf(REDUCED, BOOT, SOUNDS, INTROS, EMPTY, SHOW_DOCK, SHOW_HINTS, DUAL, BOOT_EVERY, FAST_BOOT, INTRO_SOUNDS, SWAP_AB, AUTO_SCRAPE, GUIDE, CONSOLE_PAGES, TILE_NAMES, GLASS, WALL_MOTION).associateBy { it.name }
         context.store.edit { p ->
             for ((k, v) in values) {
                 known[k]?.let { key -> (v as? String)?.let { p[key] = it } }

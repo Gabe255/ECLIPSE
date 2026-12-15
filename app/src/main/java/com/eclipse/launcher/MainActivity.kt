@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalUiActions provides actions, com.eclipse.launcher.core.design.LocalUiSounds provides sounds,
                     com.eclipse.launcher.core.design.LocalCrowned provides crowned,
                     com.eclipse.launcher.feature.dashboard.LocalGlass provides s.glass,
+                    com.eclipse.launcher.core.design.LocalShowHints provides s.showHints,
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.eclipse.launcher.core.design.GlideIntoView) {
                     EclipseNav(vm, s.bootAnimation && !s.fastBoot && freshStart, actions, Pickers(
                         folder = { pickFolder.launch(null) }, dataFolder = { pickDataFolder.launch(null) },

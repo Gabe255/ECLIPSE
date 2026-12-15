@@ -259,10 +259,10 @@ internal fun HubScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Dock(dock, nav)
-            // What the buttons do here, always visible (Cocoon-style prompt bar)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+            Spacer(Modifier.height(6.dp))
+            if (state?.settings?.showDock != false) Dock(dock, nav)
+            // What the buttons do here (Cocoon-style prompt bar), unless turned off in Settings → Controls
+            if (state?.settings?.showHints != false) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
                 val inGames = nav.systemId != null
                 for ((k, v) in listOfNotNull("A" to (if (nav.zone == HubController.Zone.DOCK) "Open" else if (inGames) "Play" else "Open"),
                     ("B" to "Back").takeIf { inGames || nav.zone == HubController.Zone.DOCK }, ("Y" to "Details").takeIf { inGames }, "X" to "Swap screens", "▼" to "Dock")) {
@@ -356,18 +356,21 @@ private suspend fun keepVisible(grid: androidx.compose.foundation.lazy.grid.Lazy
 @Composable
 private fun Dock(items: List<DockEntry>, nav: HubController.State) {
     val c = Eclipse.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(c.text.copy(alpha = 0.07f)).padding(horizontal = 10.dp, vertical = 8.dp),
+    // Small icons only, until the D-pad moves into the dock; then full size with names
+    val open = nav.zone == HubController.Zone.DOCK
+    val icon by androidx.compose.animation.core.animateDpAsState(if (open) 46.dp else 32.dp, spring(0.85f, 900f), label = "dk")
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(c.text.copy(alpha = 0.07f)).padding(horizontal = 10.dp, vertical = if (open) 8.dp else 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { i, d ->
-            val focused = nav.zone == HubController.Zone.DOCK && nav.dockIndex == i
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)
+            val focused = open && nav.dockIndex == i
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(if (open) 64.dp else 44.dp)
                 .clickable(remember { MutableInteractionSource() }, null, onClick = d.onClick)) {
-                Box(Modifier.size(46.dp).hubFocus(focused, CircleShape, 2.5.dp).clip(CircleShape)
+                Box(Modifier.size(icon).hubFocus(focused, CircleShape, 2.5.dp).clip(CircleShape)
                     .background(if (focused) c.accent.copy(alpha = 0.35f) else c.text.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                    if (d.pkg != null) AppIcon(d.pkg, Modifier.size(30.dp))
-                    else d.icon?.let { Icon(it, d.label, tint = c.text, modifier = Modifier.size(24.dp)) }
+                    if (d.pkg != null) AppIcon(d.pkg, Modifier.size(if (open) 30.dp else 22.dp))
+                    else d.icon?.let { Icon(it, d.label, tint = c.text, modifier = Modifier.size(if (open) 24.dp else 18.dp)) }
                 }
-                Text(d.label, style = MaterialTheme.typography.labelSmall, color = if (focused) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                if (open) Text(d.label, style = MaterialTheme.typography.labelSmall, color = if (focused) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
             }
         }
     }

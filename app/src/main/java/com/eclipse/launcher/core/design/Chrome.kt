@@ -125,6 +125,7 @@ fun ButtonGlyph(name: String, inverted: Boolean = false) {
 /** Footer of controller hints. Left group = actions on the focused item, right group = screen-wide. */
 @Composable
 fun HintBar(left: List<Pair<String, String>>, right: List<Pair<String, String>> = emptyList(), modifier: Modifier = Modifier) {
+    if (!LocalShowHints.current) return
     val c = Eclipse.colors
     Row(modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((b, l) in left) { HintItem(b, l); Spacer(Modifier.width(22.dp)) }
@@ -271,3 +272,7 @@ fun EclipseSky(modifier: Modifier = Modifier, tint: Color? = null) {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun Modifier.keepFocus(): Modifier = this.focusRestorer()
+
+
+/** False when the user turned off the button prompts in Settings → Controls. */
+val LocalShowHints = androidx.compose.runtime.staticCompositionLocalOf { true }

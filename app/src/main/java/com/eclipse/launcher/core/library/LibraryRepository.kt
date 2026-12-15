@@ -162,7 +162,8 @@ class LibraryRepository(private val context: Context, private val db: EclipseDat
         return when (context?.id) {
             "ps3" -> if (inside.any { it == "ps3_game" || it == "param.sfo" || it == "usrdir" }) context else null
             "wiiu" -> if ("code" in inside && "content" in inside) context else null
-            "xbox360" -> null // extracted 360 games are found through their default.xex file
+            // Extracted 360 games (default.xex) and Games-on-Demand folders (00007000 / 00004000 inside) are one game each
+            "xbox360" -> if ("default.xex" in inside || "00007000" in inside || "00004000" in inside) context else null
             // Extracted Wii/GameCube discs (sys + files folders) are one game, not thousands of files
             "wii", "gc" -> if ("sys" in inside && "files" in inside) context else null
             // Unpacked Vita games (a PCSE00000-style folder with eboot.bin and sce_sys) are one game each

@@ -130,6 +130,7 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Eclipse.
 /** Button-hint chip shown in footers ("Ⓐ Open  Ⓑ Back"). */
 @Composable
 fun HintChip(button: String, label: String, modifier: Modifier = Modifier) {
+    if (!LocalShowHints.current) return
     val c = Eclipse.colors
     androidx.compose.foundation.layout.Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(

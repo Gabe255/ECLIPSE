@@ -52,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -182,9 +183,9 @@ object GridDashboard : DashboardPreset {
                         }
                     }
                 }
-                AutoDock(state, actions)
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for ((k, v) in listOf("A" to "Open", "L3" to "Rows ($rows)", "R3" to "Search", "START" to "Start menu", "▼" to "Dock")) {
+                if (st.showDock) Box(Modifier.fillMaxWidth().height(18.dp).wrapContentHeight(Alignment.Bottom, unbounded = true)) { AutoDock(state, actions) }
+                if (st.showHints) Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 6.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for ((k, v) in listOfNotNull("A" to "Open", "L3" to "Rows ($rows)", "R3" to "Search", "START" to "Start menu", ("▼" to "Dock").takeIf { st.showDock })) {
                         com.eclipse.launcher.core.design.HintChip(k, v)
                     }
                 }
@@ -372,7 +373,7 @@ private fun AutoDock(state: DashboardState, actions: DashboardActions) {
         Triple("Orbit", "★", actions::openPods),
         Triple("Settings", "⚙", actions::openSettings),
     )
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
         Row(Modifier.height(h).onFocusChanged { open = it.hasFocus }.clip(RoundedCornerShape(50))
             .background(if (LocalGlass.current) Color.White.copy(alpha = 0.10f) else c.space.copy(alpha = 0.7f)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
             .clickable(remember { MutableInteractionSource() }, null) { open = !open }

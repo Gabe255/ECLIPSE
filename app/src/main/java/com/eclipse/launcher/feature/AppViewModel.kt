@@ -36,6 +36,11 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     val message = MutableStateFlow<String?>(null)
 
+    /** PC game apps that run Windows games, and apps that play or stream Steam games. Shown as tiles in those systems. */
+    private fun pcApps(all: List<AppEntry>, words: List<String>) = all.filter { a -> val k = (a.packageName + " " + a.label).lowercase(); words.any { it in k } }
+    private val windowsWords = listOf("winlator", "winnative", "gamehub", "mobox", "exagear", "box64droid")
+    private val steamWords = listOf("gamenative", "steamlink", "steam link", "gamehub")
+
     private data class AppLists(val all: List<AppEntry> = emptyList(), val streaming: List<AppEntry> = emptyList(), val games: List<AppEntry> = emptyList(), val media: List<com.eclipse.launcher.core.apps.MediaApp> = emptyList())
     private val appLists = MutableStateFlow(AppLists())
 
@@ -174,7 +179,9 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
     ) { counts, recent, added, q, ex ->
         val apps = ex.apps; val artVersion = ex.artVersion
         val settings = q.settings
-        val countMap = counts.associate { it.systemId to it.count } + ("android" to apps.games.size) + (REMOTE to apps.streaming.size)
+        val scanned = counts.associate { it.systemId to it.count }
+        val countMap = scanned + ("android" to apps.games.size) + (REMOTE to apps.streaming.size) +
+            ("windows" to (scanned["windows"] ?: 0) + pcApps(apps.all, windowsWords).size) + ("steam" to (scanned["steam"] ?: 0) + pcApps(apps.all, steamWords).size)
         val ordered = SystemCatalog.all.sortedBy { s ->
             settings.systemOrder.indexOf(s.id).let { if (it < 0) 1000 + SystemCatalog.all.indexOf(s) else it }
         }
@@ -207,6 +214,8 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
         when (systemId) {
             ANDROID -> appLists.map { l -> l.games.map { androidGame(it, ANDROID) } }
             REMOTE -> appLists.map { l -> l.streaming.map { androidGame(it, REMOTE) } }
+            // Your shortcut files first, then the PC game apps themselves (Winlator, GameNative, GameHub...)
+            "windows", "steam" -> combine(games.forSystem(systemId), appLists) { g, l -> g + pcApps(l.all, if (systemId == "windows") windowsWords else steamWords).map { androidGame(it, systemId) } }
             else -> games.forSystem(systemId)
         }
 
@@ -297,7 +306,7 @@ class AppViewModel(private val app: EclipseApp) : ViewModel() {
 
     fun launch(game: GameEntity) {
         onLaunch?.invoke()
-        if (game.systemId in APP_SYSTEMS) { launchApp(game.fileName); return }
+        if (game.systemId in APP_SYSTEMS || game.uri.startsWith("app:")) { launchApp(game.fileName); return }
         val emulator = emulatorFor(game)
         if (emulator == null) {
             val sys = SystemCatalog.byId(game.systemId)?.name ?: "this system"
